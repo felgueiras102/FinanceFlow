@@ -1,0 +1,10 @@
+# IDE / SO
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+# Ambiente
+.env.local
+.env.*.local
+# Docker
+docker-compose.override.yml
