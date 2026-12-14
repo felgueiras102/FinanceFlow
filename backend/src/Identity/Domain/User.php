@@ -9,7 +9,7 @@ use Symfony\Bridge\Doctrine\Types\UuidType;
 use Symfony\Component\Uid\Uuid;
 
 #[ORM\Entity]
-class Example
+class User
 {
     #[ORM\Id]
     #[ORM\Column(type: UuidType::NAME)]
