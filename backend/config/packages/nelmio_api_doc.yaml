@@ -1,0 +1,9 @@
+nelmio_api_doc:
+  documentation:
+    info:
+      title: FinanceFlow API
+      description: API REST da aplicação FinanceFlow (gestão de finanças pessoais).
+      version: 1.0.0
+  areas:
+    path_patterns:
+      - ^/api/v1   # só as rotas da API; exclui /api/doc e /api/doc.json
