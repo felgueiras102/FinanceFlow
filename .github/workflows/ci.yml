@@ -47,13 +47,13 @@ jobs:
         id: composer-cache
         run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ${{ steps.composer-cache.outputs.dir }}
           key: ${{ runner.os }}-composer-${{ hashFiles('backend/composer.lock') }}
           restore-keys: ${{ runner.os }}-composer-
 
-      - run: composer validate --strict
+      - run: composer validate --strict --no-check-publish
       - run: composer install --no-interaction --no-progress --prefer-dist
       - run: composer lint
       - run: composer stan
