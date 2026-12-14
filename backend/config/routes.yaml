@@ -10,3 +10,8 @@
 controllers:
   resource: { path: ../src/, namespace: App }
   type: attribute
+  
+when@test:
+  test_fixtures:
+    resource: { path: ../tests/Shared/UI/Http/Fixtures/, namespace: App\Tests\Shared\UI\Http\Fixtures }
+    type: attribute
