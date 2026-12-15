@@ -60,6 +60,16 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         return $this->emailVerifiedAt;
     }
 
+    public function isEmailVerified(): bool
+    {
+        return null !== $this->emailVerifiedAt;
+    }
+
+    public function markEmailVerified(\DateTimeImmutable $at): void
+    {
+        $this->emailVerifiedAt ??= $at;   // idempotente: não altera a data da primeira verificação
+    }
+
     public function getTimezone(): string
     {
         return $this->timezone;

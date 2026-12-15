@@ -19,8 +19,10 @@
         "symfony/flex": "^2",
         "symfony/framework-bundle": "8.2.*",
         "symfony/intl": "8.2.*",
+        "symfony/mailer": "8.2.*",
         "symfony/property-access": "8.2.*",
         "symfony/property-info": "8.2.*",
+        "symfony/rate-limiter": "8.2.*",
         "symfony/runtime": "8.2.*",
         "symfony/security-bundle": "8.2.*",
         "symfony/security-csrf": "8.2.*",
@@ -28,7 +30,8 @@
         "symfony/twig-bundle": "8.2.*",
         "symfony/uid": "8.2.*",
         "symfony/validator": "8.2.*",
-        "symfony/yaml": "8.2.*"
+        "symfony/yaml": "8.2.*",
+        "symfonycasts/verify-email-bundle": "^1.19"
     },
     "require-dev": {
         "dama/doctrine-test-bundle": "^8.8",
