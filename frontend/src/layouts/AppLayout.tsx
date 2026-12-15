@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from 'react-router'
+import { UserMenu } from '@/features/auth/UserMenu'
 
 export function AppLayout() {
   return (
@@ -14,6 +15,9 @@ export function AppLayout() {
             Overview
           </NavLink>
         </nav>
+        <div className="ml-auto min-w-0">
+          <UserMenu />
+        </div>
       </header>
       <main className="p-6">
         <Outlet />

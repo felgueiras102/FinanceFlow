@@ -1,13 +1,14 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
-@import '@fontsource-variable/geist';
+@import '@fontsource-variable/fraunces';
+@import '@fontsource-variable/inter';
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-heading: var(--font-sans);
-  --font-sans: 'Geist Variable', sans-serif;
+  --font-heading: 'Fraunces Variable', serif;
+  --font-sans: 'Inter Variable', sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -48,25 +49,42 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/* Papéis do design system (Figma, "DS · Fundações") sem equivalente nas variáveis do shadcn. */
+@theme {
+  --color-fundo-inverso: #0e2a23;
+  --color-texto-suave: #7c8985;
+  --color-texto-destaque: #0f5a43;
+  --color-acento: #1f8a63;
+  --color-acento-claro: #7fd1ae;
+  --color-sucesso-fundo: #e3f3ea;
+  --color-sucesso-texto: #12573e;
+  --color-aviso: #d99a16;
+  --color-aviso-texto: #6b4a06;
+  --color-erro-fundo: #fbe6e2;
+  --color-erro-texto: #7a2214;
+  --color-info-fundo: #e4eef8;
+  --color-info-texto: #1c4475;
+}
+
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --background: #f6f3ec;
+  --foreground: #10231e;
+  --card: #ffffff;
+  --card-foreground: #10231e;
+  --popover: #ffffff;
+  --popover-foreground: #10231e;
+  --primary: #0e2a23;
+  --primary-foreground: #ffffff;
+  --secondary: #efebe1;
+  --secondary-foreground: #10231e;
+  --muted: #efebe1;
+  --muted-foreground: #4b5b56;
+  --accent: #ddefe5;
+  --accent-foreground: #0f5a43;
+  --destructive: #c2412d;
+  --border: #e5dfd2;
+  --input: #cec5b3;
+  --ring: #1f8a63;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -126,5 +144,10 @@
   }
   html {
     @apply font-sans;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-heading;
   }
 }
