@@ -1,0 +1,78 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Identity\UI\Http;
+
+use App\Identity\Application\HasTransactionsQuery;
+use App\Identity\Domain\User;
+use App\Identity\Domain\UserRepository;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+
+final class MeControllerTest extends WebTestCase
+{
+    private static function loggedInClient(): KernelBrowser
+    {
+        $client = static::createClient();
+        $client->disableReboot();
+        $user = new User('me-'.bin2hex(random_bytes(4)).'@example.test', 'Europe/Lisbon', 'pt-PT', 'EUR');
+        $user->setPasswordHash('irrelevant');
+        self::getContainer()->get(UserRepository::class)->save($user);
+        $client->loginUser($user, 'api');
+
+        return $client;
+    }
+
+    /** @param array<string, string> $payload */
+    private static function patch(KernelBrowser $client, array $payload): void
+    {
+        $client->request('GET', '/api/v1/auth/csrf');
+        $data = json_decode((string) $client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        self::assertIsArray($data);
+        $client->jsonRequest('PATCH', '/api/v1/me', $payload, ['HTTP_X_CSRF_TOKEN' => (string) $data['token']]);
+    }
+
+    public function testShowDoesNotExposeInternals(): void
+    {
+        $client = self::loggedInClient();
+        $client->request('GET', '/api/v1/me');
+
+        self::assertResponseIsSuccessful();
+        $content = (string) $client->getResponse()->getContent();
+        self::assertStringContainsString('"baseCurrency":"EUR"', $content);
+        self::assertStringNotContainsString('password', $content);
+        self::assertStringNotContainsString('status', $content);
+    }
+
+    public function testUpdatesPreferences(): void
+    {
+        $client = self::loggedInClient();
+        self::patch($client, ['timezone' => 'America/Sao_Paulo', 'locale' => 'pt-BR', 'baseCurrency' => 'BRL']);
+
+        self::assertResponseIsSuccessful();
+        self::assertStringContainsString('"timezone":"America\/Sao_Paulo"', (string) $client->getResponse()->getContent());
+    }
+
+    public function testInvalidValuesReturn422(): void
+    {
+        $client = self::loggedInClient();
+        self::patch($client, ['timezone' => 'Marte/Base', 'baseCurrency' => 'XYZ']);
+
+        self::assertResponseStatusCodeSame(422);
+        $content = (string) $client->getResponse()->getContent();
+        self::assertStringContainsString('"timezone"', $content);
+        self::assertStringContainsString('"baseCurrency"', $content);
+    }
+
+    public function testBaseCurrencyIsLockedWhenUserHasTransactions(): void
+    {
+        $client = self::loggedInClient();
+        self::getContainer()->set(HasTransactionsQuery::class, new class implements HasTransactionsQuery {
+            public function forUser(User $user): bool { return true; }
+        });
+
+        self::patch($client, ['baseCurrency' => 'USD']);
+        self::assertResponseStatusCodeSame(422);
+    }
+}

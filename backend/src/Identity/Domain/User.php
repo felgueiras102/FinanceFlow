@@ -112,4 +112,11 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     {
         $this->passwordHash = $hash;
     }
+
+    public function updatePreferences(?string $timezone, ?string $locale, ?string $baseCurrency): void
+    {
+        $this->timezone = $timezone ?? $this->timezone;
+        $this->locale = $locale ?? $this->locale;
+        $this->baseCurrency = $baseCurrency !== null ? strtoupper($baseCurrency) : $this->baseCurrency;
+    }
 }
