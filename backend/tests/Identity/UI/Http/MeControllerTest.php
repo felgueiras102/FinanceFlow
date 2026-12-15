@@ -30,7 +30,8 @@ final class MeControllerTest extends WebTestCase
         $client->request('GET', '/api/v1/auth/csrf');
         $data = json_decode((string) $client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
         self::assertIsArray($data);
-        $client->jsonRequest('PATCH', '/api/v1/me', $payload, ['HTTP_X_CSRF_TOKEN' => (string) $data['token']]);
+        self::assertIsString($data['token']);
+        $client->jsonRequest('PATCH', '/api/v1/me', $payload, ['HTTP_X_CSRF_TOKEN' => $data['token']]);
     }
 
     public function testShowDoesNotExposeInternals(): void
@@ -69,7 +70,10 @@ final class MeControllerTest extends WebTestCase
     {
         $client = self::loggedInClient();
         self::getContainer()->set(HasTransactionsQuery::class, new class implements HasTransactionsQuery {
-            public function forUser(User $user): bool { return true; }
+            public function forUser(User $user): bool
+            {
+                return true;
+            }
         });
 
         self::patch($client, ['baseCurrency' => 'USD']);
