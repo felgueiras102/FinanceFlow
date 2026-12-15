@@ -27,11 +27,13 @@ final class ProblemDetailsListener
         $status = $e instanceof HttpExceptionInterface ? $e->getStatusCode() : 500;
         $headers = $e instanceof HttpExceptionInterface ? $e->getHeaders() : [];
 
+        $title = Response::$statusTexts[$status] ?? 'Error';
+
         $body = [
             'type' => 'about:blank',
-            'title' => Response::$statusTexts[$status] ?? 'Error',
+            'title' => $title,
             'status' => $status,
-            'detail' => $status < 500 || $this->debug ? $e->getMessage() : 'Unexpected error.',
+            'detail' => $status < 500 || $this->debug ? ($e->getMessage() ?: $title) : 'Unexpected error.',
             'instance' => $event->getRequest()->getPathInfo(),
         ];
 

@@ -8,11 +8,13 @@ use App\Identity\Application\RegisterInput;
 use App\Identity\Application\RegisterUser;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
+use Symfony\Component\HttpKernel\Attribute\RateLimit;
 use Symfony\Component\Routing\Attribute\Route;
 
 final class RegisterController
 {
     #[Route('/api/v1/auth/register', name: 'auth_register', methods: ['POST'])]
+    #[RateLimit('register')]
     public function __invoke(#[MapRequestPayload] RegisterInput $in, RegisterUser $register): JsonResponse
     {
         $user = $register($in);

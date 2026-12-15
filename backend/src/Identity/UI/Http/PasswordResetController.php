@@ -12,6 +12,7 @@ use App\Identity\Infrastructure\Mail\PasswordResetEmailSender;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
+use Symfony\Component\HttpKernel\Attribute\RateLimit;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
@@ -30,6 +31,7 @@ final readonly class PasswordResetController
 
     // Responde sempre 202, para não revelar se a conta existe.
     #[Route('/api/v1/auth/password-reset/request', name: 'auth_password_reset_request', methods: ['POST'])]
+    #[RateLimit('password_reset')]
     public function request(
         #[MapRequestPayload] ResetRequestInput $in,
         PasswordResetEmailSender $sender,
@@ -59,6 +61,7 @@ final readonly class PasswordResetController
     }
 
     #[Route('/api/v1/auth/password-reset/confirm', name: 'auth_password_reset_confirm', methods: ['POST'])]
+    #[RateLimit('password_reset')]
     public function confirm(#[MapRequestPayload] ResetConfirmInput $in, UserPasswordHasherInterface $hasher): JsonResponse
     {
         try {
