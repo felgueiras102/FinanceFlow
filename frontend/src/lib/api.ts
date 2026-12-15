@@ -48,3 +48,9 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   }
   return res.status === 204 ? (undefined as T) : ((await res.json()) as T)
 }
+
+export async function refreshCsrfToken(): Promise<void> {
+  setCsrfToken(null)
+  const { token } = await apiFetch<{ token: string }>('/auth/csrf')
+  setCsrfToken(token)
+}

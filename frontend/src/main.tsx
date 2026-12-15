@@ -2,14 +2,22 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { RouterProvider } from 'react-router'
+import { refreshCsrfToken } from '@/lib/api'
 import { queryClient } from '@/lib/query-client'
 import { router } from '@/router'
 import './index.css'
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>
-  </StrictMode>,
-)
+// O token CSRF é pedido antes de montar a app, para os primeiros POST já o levarem.
+refreshCsrfToken()
+  .catch(() => {
+    /* API em baixo: os pedidos de leitura funcionam na mesma */
+  })
+  .finally(() => {
+    createRoot(document.getElementById('root')!).render(
+      <StrictMode>
+        <QueryClientProvider client={queryClient}>
+          <RouterProvider router={router} />
+        </QueryClientProvider>
+      </StrictMode>,
+    )
+  })
