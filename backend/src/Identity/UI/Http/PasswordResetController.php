@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Identity\UI\Http;
 
+use App\Audit\Application\AuditLogger;
 use App\Identity\Application\ResetConfirmInput;
 use App\Identity\Application\ResetRequestInput;
 use App\Identity\Application\SessionRevoker;
@@ -67,6 +68,7 @@ final readonly class PasswordResetController
         #[MapRequestPayload] ResetConfirmInput $in,
         UserPasswordHasherInterface $hasher,
         SessionRevoker $sessions,
+        AuditLogger $audit,
     ): JsonResponse {
         try {
             $user = $this->resetHelper->validateTokenAndFetchUser($in->token);
@@ -76,6 +78,7 @@ final readonly class PasswordResetController
         }
 
         $user->setPasswordHash($hasher->hashPassword($user, $in->password));
+        $audit->record($user, 'password.changed', 'user', $user->getId());
         $this->users->save($user);
         $sessions->revokeAllFor($user);
 
