@@ -1,0 +1,6 @@
+# yaml-language-server: $schema=../schema.json
+rate_limiter:
+    verify_email_resend:
+        policy: sliding_window
+        limit: 3
+        interval: '1 hour'

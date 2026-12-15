@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=../schema.json
+mailer:
+    dsn: '%env(MAILER_DSN)%'
+    headers:
+        From: 'FinanceFlow <no-reply@financeflow.test>'
+
+when@test:
+    mailer:
+        dsn: 'null://null' # os testes continuam a ver os emails com assertEmailCount()/getMailerMessage()
