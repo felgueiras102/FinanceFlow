@@ -150,6 +150,10 @@ final class PasswordResetTest extends WebTestCase
         $token = self::requestToken($client, $email);
         self::post($client, self::CONFIRM_PATH, ['token' => $token, 'password' => self::NEW]);
         self::assertResponseStatusCodeSame(204);
+        self::assertSame(0, self::getContainer()->get(Connection::class)->fetchOne(
+            'SELECT COUNT(*) FROM user_session s JOIN app_user u ON u.id = s.user_id WHERE u.email = :e',
+            ['e' => $email],
+        ));
 
         $client->getCookieJar()->clear();
         foreach ($openSession as $cookie) {
