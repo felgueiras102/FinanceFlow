@@ -35,3 +35,27 @@ Os limites estão em `backend/config/packages/rate_limiter.yaml`. Acima do limit
 - Um login certo repõe o limite do email, mas não apaga as tentativas do IP. Assim, um atacante com conta própria não consegue repor o limite.
 - O limite por email não depende do IP. Por isso, quem falhar 5 vezes com o email de outra pessoa bloqueia o login dessa pessoa até 15 minutos.
 - Atrás de um proxy é preciso definir `SYMFONY_TRUSTED_PROXIES`. Sem isso, todos os utilizadores partilham o IP do proxy e o mesmo limite.
+
+## Isolamento por utilizador
+
+Um utilizador só acede aos seus recursos. Um recurso de outro utilizador responde `404`, como se não existisse. Um `403` confirmaria que o ID é válido.
+
+- Todas as entidades com dono implementam `App\Shared\Domain\UserOwned`. A relação com o dono chama-se sempre `user`.
+- O código da API carrega estas entidades com `findOwned($id, $user)`, do trait `App\Shared\Infrastructure\Doctrine\FindsOwned`. Nunca usa `find($id)`.
+- As listas e as consultas em SQL também filtram por `user_id`.
+- O `OwnerVoter` (`VIEW` e `EDIT`) é uma segunda verificação. Se recusar, o controller responde também `404`. Por isso não se usa com `#[IsGranted]` nem com `denyAccessUnlessGranted()`, que respondem `403`.
+
+### Testar o isolamento
+
+Cada endpoint novo com `{id}` tem um teste que estende `App\Tests\Support\IsolationTestCase`:
+
+```php
+$client = static::createClient();
+$alice = $this->createUser();
+// criar um recurso de $alice e obter o $id
+$this->assertNotVisibleToOtherUser($client, 'DELETE', "/api/v1/accounts/$id");
+```
+
+- `assertNotVisibleToOtherUser()` cria um segundo utilizador, faz o pedido como ele e exige `404`. Também falha se a rota não existir, porque um URL errado dá `404` sem provar nada.
+- `requestAs()` faz um pedido como um utilizador à escolha, com o token CSRF. Serve para confirmar que o dono continua a ter acesso.
+- O exemplo completo está em `backend/tests/Identity/UI/Http/UserSessionIsolationTest.php`.

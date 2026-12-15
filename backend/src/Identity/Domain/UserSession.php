@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Identity\Domain;
 
 use App\Identity\Infrastructure\Doctrine\DoctrineUserSessionRepository;
+use App\Shared\Domain\UserOwned;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\Types\UuidType;
 use Symfony\Component\Uid\Uuid;
@@ -13,7 +14,7 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\Entity(repositoryClass: DoctrineUserSessionRepository::class)]
 #[ORM\Table(name: 'user_session')]
 #[ORM\Index(name: 'idx_user_session_user', columns: ['user_id'])]
-class UserSession
+class UserSession implements UserOwned
 {
     #[ORM\Id, ORM\Column(type: UuidType::NAME)] private Uuid $id;
     #[ORM\Column(length: 128, unique: true)] private string $sessionId;
