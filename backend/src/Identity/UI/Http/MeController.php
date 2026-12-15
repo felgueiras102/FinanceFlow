@@ -19,7 +19,8 @@ final readonly class MeController
     public function __construct(
         private UserRepository $users,
         private HasTransactionsQuery $hasTransactions,
-    ) {}
+    ) {
+    }
 
     #[Route('/api/v1/me', name: 'me_show', methods: ['GET'])]
     public function show(#[CurrentUser] User $user): JsonResponse
@@ -30,7 +31,7 @@ final readonly class MeController
     #[Route('/api/v1/me', name: 'me_update', methods: ['PATCH'])]
     public function update(#[CurrentUser] User $user, #[MapRequestPayload] UpdateMeInput $in): JsonResponse
     {
-        if ($in->baseCurrency !== null && strtoupper($in->baseCurrency) !== $user->getBaseCurrency()
+        if (null !== $in->baseCurrency && strtoupper($in->baseCurrency) !== $user->getBaseCurrency()
             && $this->hasTransactions->forUser($user)) {
             throw new UnprocessableEntityHttpException('Base currency cannot change after transactions exist.');
         }

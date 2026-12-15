@@ -117,6 +117,6 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     {
         $this->timezone = $timezone ?? $this->timezone;
         $this->locale = $locale ?? $this->locale;
-        $this->baseCurrency = $baseCurrency !== null ? strtoupper($baseCurrency) : $this->baseCurrency;
+        $this->baseCurrency = null !== $baseCurrency ? strtoupper($baseCurrency) : $this->baseCurrency;
     }
 }

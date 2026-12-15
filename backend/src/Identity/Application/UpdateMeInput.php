@@ -12,5 +12,6 @@ final readonly class UpdateMeInput
         #[Assert\Timezone] public ?string $timezone = null,
         #[Assert\Locale] public ?string $locale = null,
         #[Assert\Currency] public ?string $baseCurrency = null,
-    ) {}
+    ) {
+    }
 }
