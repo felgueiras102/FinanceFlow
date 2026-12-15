@@ -6,6 +6,7 @@ namespace App\Identity\UI\Http;
 
 use App\Identity\Application\ResetConfirmInput;
 use App\Identity\Application\ResetRequestInput;
+use App\Identity\Application\SessionRevoker;
 use App\Identity\Domain\User;
 use App\Identity\Domain\UserRepository;
 use App\Identity\Infrastructure\Mail\PasswordResetEmailSender;
@@ -62,8 +63,11 @@ final readonly class PasswordResetController
 
     #[Route('/api/v1/auth/password-reset/confirm', name: 'auth_password_reset_confirm', methods: ['POST'])]
     #[RateLimit('password_reset')]
-    public function confirm(#[MapRequestPayload] ResetConfirmInput $in, UserPasswordHasherInterface $hasher): JsonResponse
-    {
+    public function confirm(
+        #[MapRequestPayload] ResetConfirmInput $in,
+        UserPasswordHasherInterface $hasher,
+        SessionRevoker $sessions,
+    ): JsonResponse {
         try {
             $user = $this->resetHelper->validateTokenAndFetchUser($in->token);
             $this->resetHelper->removeResetRequest($in->token);   // uso único; remove todos os pedidos do utilizador
@@ -71,9 +75,9 @@ final readonly class PasswordResetController
             throw new BadRequestHttpException('Invalid or expired token.', $e);
         }
 
-        // Mudar o hash termina as sessões abertas: a firewall compara-o com o da sessão em cada pedido.
         $user->setPasswordHash($hasher->hashPassword($user, $in->password));
         $this->users->save($user);
+        $sessions->revokeAllFor($user);
 
         return new JsonResponse(null, 204);
     }
