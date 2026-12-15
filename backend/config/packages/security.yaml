@@ -24,6 +24,8 @@ security:
                 password_path: password
                 success_handler: App\Identity\UI\Http\JsonLoginSuccessHandler
                 failure_handler: App\Identity\UI\Http\JsonLoginFailureHandler
+            login_throttling:
+                limiter: App\Identity\Infrastructure\Security\LoginRateLimiter   # limites em rate_limiter.yaml
             logout:
                 path: /api/v1/auth/logout
 

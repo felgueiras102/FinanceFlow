@@ -1,6 +1,33 @@
 # yaml-language-server: $schema=../schema.json
 rate_limiter:
-    verify_email_resend:
+    login_ip: # todas as tentativas de login vindas do mesmo IP
+        policy: sliding_window
+        limit: 50
+        interval: '15 minutes'
+    login_email: # tentativas para o mesmo email, venham de onde vierem
+        policy: sliding_window
+        limit: 5
+        interval: '15 minutes'
+    register: # por IP
+        policy: sliding_window
+        limit: 5
+        interval: '1 hour'
+    password_reset: # por IP, contado em separado no pedido e na confirmação
+        policy: sliding_window
+        limit: 5
+        interval: '15 minutes'
+    verify_email_resend: # por utilizador
         policy: sliding_window
         limit: 3
         interval: '1 hour'
+    csv_upload: # por utilizador; usado na importação CSV (#54)
+        policy: sliding_window
+        limit: 20
+        interval: '1 hour'
+
+when@test:
+    rate_limiter:
+        # nos testes todos os pedidos vêm de 127.0.0.1: os limites por IP ficam altos para não bloquear a suite
+        login_ip: { limit: 100000 }
+        register: { limit: 100000 }
+        password_reset: { limit: 100000 }
