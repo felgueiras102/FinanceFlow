@@ -10,7 +10,7 @@ use Symfony\Component\Routing\Attribute\Route;
 
 final class ProbeController
 {
-    #[Route('/api/v1/_test/validation', methods: ['POST'])]
+    #[Route('/_test/validation', methods: ['POST'])]
     public function __invoke(#[MapRequestPayload] ProbeInput $input): JsonResponse
     {
         return new JsonResponse(['name' => $input->name], 201);
