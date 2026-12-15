@@ -6,6 +6,7 @@ namespace App\Identity\Infrastructure\Doctrine;
 
 use App\Identity\Domain\User;
 use App\Identity\Domain\UserSession;
+use App\Shared\Infrastructure\Doctrine\FindsOwned;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 use Symfony\Bridge\Doctrine\Types\UuidType;
@@ -13,6 +14,9 @@ use Symfony\Bridge\Doctrine\Types\UuidType;
 /** @extends ServiceEntityRepository<UserSession> */
 final class DoctrineUserSessionRepository extends ServiceEntityRepository
 {
+    /** @use FindsOwned<UserSession> */
+    use FindsOwned;
+
     // gc_maxlifetime (30 min) mais 1 min, porque o SessionTracker só grava o último acesso uma vez por minuto
     private const IDLE_TTL = '-31 minutes';
     private const ABSOLUTE_TTL = '-12 hours';   // igual ao SessionLifetimeListener
