@@ -31,7 +31,13 @@ final class LoginLogoutTest extends WebTestCase
         $client->request('GET', '/api/v1/me');
         self::assertResponseStatusCodeSame(200);
 
-        $client->request('POST', '/api/v1/auth/logout');
+        $client->request('GET', '/api/v1/auth/csrf');
+        self::assertResponseIsSuccessful();
+        $data = json_decode((string) $client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        self::assertIsArray($data);
+        self::assertIsString($data['token']);
+
+        $client->request('POST', '/api/v1/auth/logout', server: ['HTTP_X_CSRF_TOKEN' => $data['token']]);
         self::assertResponseStatusCodeSame(204);
 
         $client->request('GET', '/api/v1/me');
