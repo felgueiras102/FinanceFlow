@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Identity\UI\Http;
 
+use App\Audit\Application\AuditLogger;
 use App\Identity\Application\HasTransactionsQuery;
 use App\Identity\Application\UpdateMeInput;
 use App\Identity\Domain\User;
@@ -19,6 +20,7 @@ final readonly class MeController
     public function __construct(
         private UserRepository $users,
         private HasTransactionsQuery $hasTransactions,
+        private AuditLogger $audit,
     ) {
     }
 
@@ -36,9 +38,26 @@ final readonly class MeController
             throw new UnprocessableEntityHttpException('Base currency cannot change after transactions exist.');
         }
 
+        $before = self::preferences($user);
         $user->updatePreferences($in->timezone, $in->locale, $in->baseCurrency);
+
+        $changes = [];
+        foreach (self::preferences($user) as $field => $value) {
+            if ($before[$field] !== $value) {
+                $changes[$field] = ['from' => $before[$field], 'to' => $value];
+            }
+        }
+        if ([] !== $changes) {
+            $this->audit->record($user, 'profile.updated', 'user', $user->getId(), $changes);
+        }
         $this->users->save($user);
 
         return new JsonResponse(MeOutput::from($user));
+    }
+
+    /** @return array{timezone: string, locale: string, baseCurrency: string} */
+    private static function preferences(User $user): array
+    {
+        return ['timezone' => $user->getTimezone(), 'locale' => $user->getLocale(), 'baseCurrency' => $user->getBaseCurrency()];
     }
 }

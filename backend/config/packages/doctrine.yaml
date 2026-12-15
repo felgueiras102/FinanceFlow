@@ -25,6 +25,10 @@ doctrine:
                 is_bundle: false
                 dir: '%kernel.project_dir%/src/Ledger/Domain'
                 prefix: 'App\Ledger\Domain'
+            Audit:
+                type: attribute
+                dir: '%kernel.project_dir%/src/Audit/Domain'
+                prefix: 'App\Audit\Domain'
 
 when@test:
     doctrine:
