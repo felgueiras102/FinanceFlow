@@ -25,7 +25,7 @@ final class ProblemDetailsTest extends WebTestCase
     public function testInvalidPayloadReturns422WithFieldErrors(): void
     {
         $client = static::createClient();
-        $client->jsonRequest('POST', '/api/v1/_test/validation', ['name' => '', 'email' => 'not-an-email']);
+        $client->jsonRequest('POST', '/_test/validation', ['name' => '', 'email' => 'not-an-email']);
 
         self::assertResponseStatusCodeSame(422);
         self::assertResponseHeaderSame('content-type', 'application/problem+json');
@@ -39,7 +39,7 @@ final class ProblemDetailsTest extends WebTestCase
     public function testValidPayloadPasses(): void
     {
         $client = static::createClient();
-        $client->jsonRequest('POST', '/api/v1/_test/validation', ['name' => 'Ana', 'email' => 'ana@example.test']);
+        $client->jsonRequest('POST', '/_test/validation', ['name' => 'Ana', 'email' => 'ana@example.test']);
 
         self::assertResponseStatusCodeSame(201);
     }
