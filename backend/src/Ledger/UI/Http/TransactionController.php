@@ -7,10 +7,12 @@ namespace App\Ledger\UI\Http;
 use App\Identity\Domain\User;
 use App\Ledger\Application\Transaction\CreateTransactionInput;
 use App\Ledger\Application\Transaction\RecordTransaction;
+use App\Ledger\Application\Transaction\TransactionFilter;
 use App\Ledger\Application\Transaction\TransactionOutput;
 use App\Ledger\Infrastructure\TransactionRepository;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpKernel\Attribute\MapQueryString;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Attribute\Route;
@@ -21,6 +23,22 @@ use Symfony\Component\Uid\Uuid;
 #[Route('/api/v1/transactions')]
 final class TransactionController extends AbstractController
 {
+    #[Route('', methods: ['GET'])]
+    public function list(
+        #[CurrentUser] User $user,
+        TransactionRepository $transactions,
+        #[MapQueryString(validationFailedStatusCode: 422)] TransactionFilter $filter = new TransactionFilter(),
+    ): JsonResponse {
+        $page = $transactions->search($user, $filter);
+
+        return $this->json([
+            'items' => array_map(TransactionOutput::from(...), iterator_to_array($page, false)),
+            'page' => $filter->page,
+            'limit' => $filter->limit,
+            'total' => \count($page),
+        ]);
+    }
+
     #[Route('', methods: ['POST'])]
     public function create(#[CurrentUser] User $user, #[MapRequestPayload] CreateTransactionInput $in, RecordTransaction $record): JsonResponse
     {
