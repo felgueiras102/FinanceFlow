@@ -1,4 +1,5 @@
 import { createBrowserRouter } from 'react-router'
+import { AccountsPage } from '@/features/accounts/AccountsPage'
 import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { RegisterPage } from '@/features/auth/RegisterPage'
@@ -21,7 +22,10 @@ export const router = createBrowserRouter([
       {
         path: '/',
         element: <AppLayout />,
-        children: [{ index: true, element: <HomePage /> }],
+        children: [
+          { index: true, element: <HomePage /> },
+          { path: 'accounts', element: <AccountsPage /> },
+        ],
       },
     ],
   },

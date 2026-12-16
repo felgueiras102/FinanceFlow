@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { AuthLayout } from './AuthLayout'
 import { AuthLink } from './AuthLink'
 import { Notice } from './Notice'
-import { TextField } from './TextField'
+import { TextField } from '@/components/TextField'
 import { loginSchema, type LoginValues } from './schemas'
 import { startSession } from './useSession'
 

@@ -8,7 +8,7 @@ import { AuthLayout } from './AuthLayout'
 import { AuthLink } from './AuthLink'
 import { Notice } from './Notice'
 import { PasswordStrength } from './PasswordStrength'
-import { TextField } from './TextField'
+import { TextField } from '@/components/TextField'
 import { applyApiErrors } from './apply-api-errors'
 import { registerSchema, type RegisterValues } from './schemas'
 

@@ -1,27 +1,23 @@
-import { NavLink, Outlet } from 'react-router'
-import { UserMenu } from '@/features/auth/UserMenu'
+import { Outlet } from 'react-router'
+import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
+import { TooltipProvider } from '@/components/ui/tooltip'
+import { AppSidebar } from './AppSidebar'
+import { MobileHeader } from './MobileHeader'
 
 export function AppLayout() {
   return (
-    <div className="min-h-screen">
-      <header className="flex items-center gap-6 border-b px-6 py-3">
-        <span className="font-semibold">FinanceFlow</span>
-        <nav>
-          <NavLink
-            to="/"
-            end
-            className={({ isActive }) => (isActive ? 'font-medium' : 'text-muted-foreground')}
-          >
-            Overview
-          </NavLink>
-        </nav>
-        <div className="ml-auto min-w-0">
-          <UserMenu />
-        </div>
-      </header>
-      <main className="p-6">
-        <Outlet />
-      </main>
-    </div>
+    <TooltipProvider>
+      {/* aberto a partir de 1024 px; entre 768 e 1023 px só com ícones */}
+      <SidebarProvider defaultOpen={window.matchMedia('(min-width: 1024px)').matches}>
+        <AppSidebar />
+        {/* min-w-0: um filho largo, como uma tabela, não empurra a página para o lado */}
+        <SidebarInset className="min-w-0">
+          <MobileHeader />
+          <div className="min-w-0 flex-1 p-4 md:p-6 lg:p-8">
+            <Outlet />
+          </div>
+        </SidebarInset>
+      </SidebarProvider>
+    </TooltipProvider>
   )
 }

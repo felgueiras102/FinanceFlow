@@ -1,0 +1,23 @@
+import { House, Wallet, type LucideIcon } from 'lucide-react'
+
+type NavItem = {
+  to: string
+  label: string
+  icon: LucideIcon
+  /** A página usa o período (from e to) partilhado. */
+  period?: boolean
+  /** Outra secção que também destaca esta entrada. */
+  also?: string
+}
+
+// Cada entrada entra quando a página existir, para nenhum link dar 404.
+export const NAV_ITEMS: NavItem[] = [
+  { to: '/', label: 'Painel', icon: House, period: true },
+  { to: '/accounts', label: 'Contas', icon: Wallet, also: '/transfers' },
+]
+
+const isInSection = (pathname: string, section: string) =>
+  pathname === section || (section !== '/' && pathname.startsWith(`${section}/`))
+
+export const isCurrent = ({ to, also }: NavItem, pathname: string) =>
+  isInSection(pathname, to) || (!!also && isInSection(pathname, also))

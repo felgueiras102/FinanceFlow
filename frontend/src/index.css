@@ -52,21 +52,27 @@
 /* Papéis do design system (Figma, "DS · Fundações") sem equivalente nas variáveis do shadcn. */
 @theme {
   --color-fundo-inverso: #0e2a23;
-  --color-texto-suave: #7c8985;
-  --color-texto-destaque: #0f5a43;
   --color-acento: #1f8a63;
   --color-acento-claro: #7fd1ae;
-  --color-sucesso-fundo: #e3f3ea;
-  --color-sucesso-texto: #12573e;
-  --color-aviso: #d99a16;
-  --color-aviso-texto: #6b4a06;
-  --color-erro-fundo: #fbe6e2;
-  --color-erro-texto: #7a2214;
-  --color-info-fundo: #e4eef8;
-  --color-info-texto: #1c4475;
+}
+
+/* Os que mudam com o tema. */
+@theme inline {
+  --color-fundo-dialogo: var(--fundo-dialogo);
+  --color-texto-suave: var(--texto-suave);
+  --color-texto-destaque: var(--texto-destaque);
+  --color-sucesso-fundo: var(--sucesso-fundo);
+  --color-sucesso-texto: var(--sucesso-texto);
+  --color-aviso: var(--aviso);
+  --color-aviso-texto: var(--aviso-texto);
+  --color-erro-fundo: var(--erro-fundo);
+  --color-erro-texto: var(--erro-texto);
+  --color-info-fundo: var(--info-fundo);
+  --color-info-texto: var(--info-texto);
 }
 
 :root {
+  color-scheme: light;
   --background: #f6f3ec;
   --foreground: #10231e;
   --card: #ffffff;
@@ -91,48 +97,65 @@
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
   --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --sidebar: #0e2a23;
+  --sidebar-foreground: #9db5ac;
+  --sidebar-primary: #7fd1ae;
+  --sidebar-primary-foreground: #0e2a23;
+  --sidebar-accent: rgb(255 255 255 / 10%);
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: rgb(255 255 255 / 10%);
+  --sidebar-ring: #7fd1ae;
+  --fundo-dialogo: rgb(14 42 35 / 45%);
+  --texto-suave: #7c8985;
+  --texto-destaque: #0f5a43;
+  --sucesso-fundo: #e3f3ea;
+  --sucesso-texto: #12573e;
+  --aviso: #d99a16;
+  --aviso-texto: #6b4a06;
+  --erro-fundo: #fbe6e2;
+  --erro-texto: #7a2214;
+  --info-fundo: #e4eef8;
+  --info-texto: #1c4475;
 }
 
+/* Cores dos ecrãs "Tema escuro" do Figma. O erro-fundo não aparece lá: é derivado do tema claro. */
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
+  color-scheme: dark;
+  --background: #0c1613;
+  --foreground: #eaf3ef;
+  --card: #14231e;
+  --card-foreground: #eaf3ef;
+  --popover: #14231e;
+  --popover-foreground: #eaf3ef;
+  --primary: #8fd9b6;
+  --primary-foreground: #10231e;
+  --secondary: #1e322b;
+  --secondary-foreground: #eaf3ef;
+  --muted: #1e322b;
+  --muted-foreground: #b0c3bb;
+  --accent: #1c4034;
+  --accent-foreground: #8fe0b8;
+  --destructive: #e2705c;
+  --border: #263d35;
+  --input: #3d584d;
+  --ring: #4fbf92;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --sidebar: #08100d;
+  --fundo-dialogo: rgb(14 42 35 / 70%);
+  --texto-suave: #8ca298;
+  --texto-destaque: #8fd9b6;
+  --sucesso-fundo: #163a2c;
+  --sucesso-texto: #8fe0b8;
+  --aviso: #e0aa3e;
+  --aviso-texto: #f2cc7a;
+  --erro-fundo: #43201a;
+  --erro-texto: #f5afa3;
+  --info-fundo: #152b42;
+  --info-texto: #a9cbf0;
 }
 
 @layer base {
