@@ -1,0 +1,10 @@
+# Categorias criadas para cada utilizador no registo: tipo > categoria > subcategorias.
+EXPENSE:
+    Casa: [Renda, Eletricidade, Água, Internet]
+    Alimentação: [Supermercado, Restaurantes]
+    Transportes: [Combustível, Transportes públicos]
+    Saúde: []
+    Lazer: []
+INCOME:
+    Salário: []
+    Outros rendimentos: []

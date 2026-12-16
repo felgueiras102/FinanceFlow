@@ -1,0 +1,80 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Ledger\UI\Http;
+
+use App\Identity\Domain\User;
+use App\Ledger\Application\Category\CategoryOutput;
+use App\Ledger\Application\Category\CreateCategoryInput;
+use App\Ledger\Application\Category\UpdateCategoryInput;
+use App\Ledger\Domain\Category;
+use App\Ledger\Domain\CategoryKind;
+use App\Ledger\Infrastructure\CategoryRepository;
+use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
+use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Routing\Requirement\Requirement;
+use Symfony\Component\Security\Http\Attribute\CurrentUser;
+use Symfony\Component\Uid\Uuid;
+
+#[Route('/api/v1/categories')]
+final class CategoryController extends AbstractController
+{
+    public function __construct(private CategoryRepository $categories, private EntityManagerInterface $em)
+    {
+    }
+
+    #[Route('', methods: ['GET'])]
+    public function list(#[CurrentUser] User $user, #[MapQueryParameter] bool $includeArchived = false): JsonResponse
+    {
+        return $this->json(array_map(CategoryOutput::from(...), $this->categories->listFor($user, $includeArchived)));
+    }
+
+    #[Route('', methods: ['POST'])]
+    public function create(#[CurrentUser] User $user, #[MapRequestPayload] CreateCategoryInput $in): JsonResponse
+    {
+        $category = new Category($user, $in->name, CategoryKind::from($in->kind), $this->parent($in->parentId, $user));
+        $this->em->persist($category);
+        $this->em->flush();
+
+        return $this->json(CategoryOutput::from($category), 201);
+    }
+
+    #[Route('/{id}', methods: ['GET'], requirements: ['id' => Requirement::UUID])]
+    public function show(Uuid $id, #[CurrentUser] User $user): JsonResponse
+    {
+        return $this->json(CategoryOutput::from($this->get($id, $user)));
+    }
+
+    #[Route('/{id}', methods: ['PATCH'], requirements: ['id' => Requirement::UUID])]
+    public function update(Uuid $id, Request $request, #[CurrentUser] User $user, #[MapRequestPayload] UpdateCategoryInput $in): JsonResponse
+    {
+        $category = $this->get($id, $user);
+        if (null !== $in->name) {
+            $category->rename($in->name);
+        }
+        // "parentId" ausente não mexe no pai; "parentId": null passa a categoria de topo. O DTO não distingue os dois.
+        if ($request->getPayload()->has('parentId')) {
+            $category->moveTo($this->parent($in->parentId, $user));
+        }
+        $this->em->flush();
+
+        return $this->json(CategoryOutput::from($category));
+    }
+
+    private function parent(?string $id, User $user): ?Category
+    {
+        return null === $id ? null : $this->get(Uuid::fromString($id), $user);
+    }
+
+    private function get(Uuid $id, User $user): Category
+    {
+        return $this->categories->findOwned($id, $user) ?? throw new NotFoundHttpException('Category not found.');
+    }
+}
