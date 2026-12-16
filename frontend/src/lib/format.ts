@@ -1,0 +1,27 @@
+/** O perfil aceita "pt_PT", que o Intl rejeita. */
+const bcp47 = (locale: string) => locale.replace('_', '-')
+
+/** Só para mostrar: os valores que vão para a API continuam strings. */
+export function money(value: string | number, locale: string, currency: string) {
+  return new Intl.NumberFormat(bcp47(locale), {
+    style: 'currency',
+    currency,
+    // o pt-PT só separa os milhares a partir de 10 000
+    useGrouping: 'always',
+  }).format(Number(value))
+}
+
+/** YYYY-MM-DD no fuso do utilizador. */
+export const today = (timeZone?: string) => new Date().toLocaleDateString('sv-SE', { timeZone })
+
+/** "mar". Formata uma data YYYY-MM-DD sem a deslocar para o fuso do browser. */
+export const monthName = (date: string, locale: string, month: 'short' | 'long' = 'short') =>
+  new Intl.DateTimeFormat(bcp47(locale), { month, timeZone: 'UTC' })
+    .format(new Date(date))
+    .replace('.', '')
+
+/** "12 mar" ou, com o ano, "12 mar 2026". O formato curto do pt-PT seria "12/03". */
+export function shortDate(date: string, locale: string, withYear = false) {
+  const [year, , day] = date.split('-')
+  return `${day} ${monthName(date, locale)}${withYear ? ` ${year}` : ''}`
+}

@@ -158,3 +158,23 @@ test('shows the loading state and recovers from an error', async () => {
   await userEvent.click(await screen.findByRole('button', { name: 'Tentar de novo' }))
   expect(await screen.findByText('Ainda não tens contas')).toBeInTheDocument()
 })
+
+test('closing the new account dialog returns the focus to the button that opened it', async () => {
+  accounts = [account('1', 'Carteira')]
+  renderWithProviders(<AccountsPage />)
+  const button = await screen.findByRole('button', { name: 'Nova conta' })
+  await userEvent.click(button)
+  await screen.findByRole('dialog', { name: 'Nova conta' })
+  await userEvent.keyboard('{Escape}')
+  await waitFor(() => expect(button).toHaveFocus())
+})
+
+test('explains what archiving changes only while archived accounts are shown', async () => {
+  accounts = [account('1', 'Carteira'), account('2', 'Conta antiga', true)]
+  renderWithProviders(<AccountsPage />)
+  const toggle = await screen.findByRole('switch', { name: 'Mostrar arquivadas' })
+  const note = { name: 'O que muda numa conta arquivada' }
+  expect(screen.queryByRole('heading', note)).not.toBeInTheDocument()
+  await userEvent.click(toggle)
+  expect(screen.getByRole('heading', note)).toBeInTheDocument()
+})
