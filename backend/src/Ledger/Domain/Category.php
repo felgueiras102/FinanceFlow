@@ -49,6 +49,9 @@ class Category implements UserOwned
             if ($parent->kind !== $this->kind) {
                 throw new \DomainException('Parent must have the same kind.');
             }
+            if ($parent->archived) {
+                throw new \DomainException('Parent is archived.');
+            }
             if (null !== $parent->parent) {
                 throw new \DomainException('Maximum depth is 2.');
             }
@@ -70,6 +73,11 @@ class Category implements UserOwned
     public function archive(): void
     {
         $this->archived = true;
+    }
+
+    public function hasActiveChildren(): bool
+    {
+        return $this->children->exists(static fn (int $key, self $child): bool => !$child->archived);
     }
 
     public function getId(): Uuid

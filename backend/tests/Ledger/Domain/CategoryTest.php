@@ -74,6 +74,15 @@ final class CategoryTest extends TestCase
         $this->expense('Renda', $other);
     }
 
+    public function testArchivedParentIsRejected(): void
+    {
+        $home = $this->expense('Casa');
+        $home->archive();
+
+        $this->expectExceptionObject(new \DomainException('Parent is archived.'));
+        $this->expense('Renda', $home);
+    }
+
     public function testCategoryCannotBeItsOwnParent(): void
     {
         $home = $this->expense('Casa');

@@ -11,6 +11,11 @@ framework:
         cookie_lifetime: 0
         gc_maxlifetime: 1800
 
+    # Regras de negócio violadas: respondem 422 (ProblemDetailsListener), não são falhas da aplicação.
+    exceptions:
+        DomainException:
+            log_level: warning
+
     #esi: true
     #fragments: true
 

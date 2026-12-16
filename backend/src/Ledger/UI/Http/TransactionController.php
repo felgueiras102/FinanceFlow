@@ -1,0 +1,37 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Ledger\UI\Http;
+
+use App\Identity\Domain\User;
+use App\Ledger\Application\Transaction\CreateTransactionInput;
+use App\Ledger\Application\Transaction\RecordTransaction;
+use App\Ledger\Application\Transaction\TransactionOutput;
+use App\Ledger\Infrastructure\TransactionRepository;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Routing\Requirement\Requirement;
+use Symfony\Component\Security\Http\Attribute\CurrentUser;
+use Symfony\Component\Uid\Uuid;
+
+#[Route('/api/v1/transactions')]
+final class TransactionController extends AbstractController
+{
+    #[Route('', methods: ['POST'])]
+    public function create(#[CurrentUser] User $user, #[MapRequestPayload] CreateTransactionInput $in, RecordTransaction $record): JsonResponse
+    {
+        return $this->json(TransactionOutput::from($record($user, $in)), 201);
+    }
+
+    #[Route('/{id}', methods: ['GET'], requirements: ['id' => Requirement::UUID])]
+    public function show(Uuid $id, #[CurrentUser] User $user, TransactionRepository $transactions): JsonResponse
+    {
+        $transaction = $transactions->findOwned($id, $user) ?? throw new NotFoundHttpException('Transaction not found.');
+
+        return $this->json(TransactionOutput::from($transaction));
+    }
+}

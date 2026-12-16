@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Shared\UI\Http;
 
+use Psr\Log\AbstractLogger;
+use Psr\Log\LogLevel;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 final class ProblemDetailsTest extends WebTestCase
@@ -42,5 +44,27 @@ final class ProblemDetailsTest extends WebTestCase
         $client->jsonRequest('POST', '/_test/validation', ['name' => 'Ana', 'email' => 'ana@example.test']);
 
         self::assertResponseStatusCodeSame(201);
+    }
+
+    public function testDomainErrorsAreLoggedAsWarnings(): void
+    {
+        $client = static::createClient();
+        $logger = new class extends AbstractLogger {
+            /** @var list<mixed> */
+            public array $levels = [];
+
+            public function log($level, string|\Stringable $message, array $context = []): void
+            {
+                if (($context['exception'] ?? null) instanceof \DomainException) {
+                    $this->levels[] = $level;
+                }
+            }
+        };
+        self::getContainer()->set('logger', $logger);
+
+        $client->request('GET', '/_test/domain-error');
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame([LogLevel::WARNING], $logger->levels);
     }
 }
