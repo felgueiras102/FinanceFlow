@@ -7,6 +7,7 @@ namespace App\Ledger\UI\Http;
 use App\Identity\Domain\User;
 use App\Ledger\Application\Transaction\CreateTransactionInput;
 use App\Ledger\Application\Transaction\RecordTransaction;
+use App\Ledger\Application\Transaction\ReverseTransaction;
 use App\Ledger\Application\Transaction\TransactionFilter;
 use App\Ledger\Application\Transaction\TransactionOutput;
 use App\Ledger\Application\Transaction\UpdateTransaction;
@@ -59,5 +60,11 @@ final class TransactionController extends AbstractController
     public function update(Uuid $id, #[CurrentUser] User $user, #[MapRequestPayload] UpdateTransactionInput $in, UpdateTransaction $update): JsonResponse
     {
         return $this->json(TransactionOutput::from($update($user, $id, $in)));
+    }
+
+    #[Route('/{id}/reversal', methods: ['POST'], requirements: ['id' => Requirement::UUID])]
+    public function reverse(Uuid $id, #[CurrentUser] User $user, ReverseTransaction $reverse): JsonResponse
+    {
+        return $this->json(TransactionOutput::from($reverse($user, $id)), 201);
     }
 }

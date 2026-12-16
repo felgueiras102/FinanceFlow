@@ -19,6 +19,7 @@ final readonly class TransactionOutput
         public string $date,
         public string $description,
         public string $status,
+        public ?string $reversalOfId,
     ) {
     }
 
@@ -36,6 +37,7 @@ final readonly class TransactionOutput
             date: $t->getTransactionDate()->format('Y-m-d'),
             description: $t->getDescription(),
             status: $t->getStatus()->value,
+            reversalOfId: $t->getReversalOf()?->getId()->toRfc4122(),
         );
     }
 }

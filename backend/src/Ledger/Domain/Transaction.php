@@ -16,6 +16,7 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\Entity(repositoryClass: TransactionRepository::class)]
 #[ORM\Index(name: 'idx_tx_account_date', columns: ['account_id', 'transaction_date'])]
 #[ORM\Index(name: 'idx_tx_user_date', columns: ['user_id', 'transaction_date'])]
+#[ORM\UniqueConstraint(name: 'uniq_tx_reversal_of', columns: ['reversal_of_id'])]
 class Transaction implements UserOwned
 {
     #[ORM\Id, ORM\Column(type: UuidType::NAME)] private Uuid $id;
@@ -29,6 +30,8 @@ class Transaction implements UserOwned
     #[ORM\Column(type: 'date_immutable')] private \DateTimeImmutable $transactionDate;
     #[ORM\Column(length: 255)] private string $description;
     #[ORM\Column(enumType: TransactionStatus::class)] private TransactionStatus $status = TransactionStatus::CONFIRMED;
+    // a transação que esta compensa
+    #[ORM\ManyToOne(targetEntity: self::class)] private ?Transaction $reversalOf = null;
     #[ORM\Column] private \DateTimeImmutable $createdAt;
     private function __construct(User $user, Account $account, ?Category $category, TransactionType $type,
         Money $amount, \DateTimeImmutable $date, string $description)
@@ -76,6 +79,9 @@ class Transaction implements UserOwned
         if (TransactionStatus::REVERSED === $this->status) {
             throw new \DomainException('Reversed transactions cannot be edited.');
         }
+        if (null !== $this->reversalOf) {
+            throw new \DomainException('Reversals cannot be edited.');
+        }
         // manter a categoria atual é válido, mesmo que entretanto tenha sido arquivada
         if (null !== $category && $category !== $this->category) {
             self::assertCategoryOwner($category, $this->user);
@@ -88,6 +94,34 @@ class Transaction implements UserOwned
         $this->category = $category ?? $this->category;
         $this->transactionDate = $date ?? $this->transactionDate;
         $this->description = null === $description ? $this->description : trim($description);
+    }
+
+    /**
+     * Cria a transação compensatória e marca esta como estornada.
+     *
+     * Funciona com a conta ou a categoria arquivadas. A categoria mantém-se, apesar de o tipo
+     * ser o oposto, para o efeito líquido na categoria ser zero.
+     */
+    public function reverse(\DateTimeImmutable $today): self
+    {
+        if (TransactionStatus::REVERSED === $this->status) {
+            throw new TransactionAlreadyReversed('Transaction is already reversed.');
+        }
+        if (null !== $this->reversalOf) {
+            throw new \DomainException('A reversal cannot be reversed.');
+        }
+        $opposite = match ($this->type) {
+            TransactionType::INCOME => TransactionType::EXPENSE,
+            TransactionType::EXPENSE => TransactionType::INCOME,
+            default => throw new \DomainException('Transfer legs are reversed through the transfer.'),
+        };
+        $description = '' === $this->description ? 'Estorno' : mb_substr('Estorno: '.$this->description, 0, 255);
+
+        $reversal = new self($this->user, $this->account, $this->category, $opposite, $this->getAmount(), $today, $description);
+        $reversal->reversalOf = $this;
+        $this->status = TransactionStatus::REVERSED;
+
+        return $reversal;
     }
 
     /**
@@ -175,5 +209,10 @@ class Transaction implements UserOwned
     public function getStatus(): TransactionStatus
     {
         return $this->status;
+    }
+
+    public function getReversalOf(): ?self
+    {
+        return $this->reversalOf;
     }
 }
