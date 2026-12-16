@@ -1,0 +1,41 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Ledger\Application\Transaction;
+
+use App\Ledger\Domain\Transaction;
+use App\Shared\Domain\Money\MoneyFactory;
+
+final readonly class TransactionOutput
+{
+    public function __construct(
+        public string $id,
+        public string $type,
+        public string $accountId,
+        public ?string $categoryId,
+        public string $amount,
+        public string $currency,
+        public string $date,
+        public string $description,
+        public string $status,
+    ) {
+    }
+
+    public static function from(Transaction $t): self
+    {
+        $amount = $t->getAmount();
+
+        return new self(
+            id: (string) $t->getId(),
+            type: $t->getType()->value,
+            accountId: (string) $t->getAccount()->getId(),
+            categoryId: $t->getCategory()?->getId()->toRfc4122(),
+            amount: MoneyFactory::toApi($amount),
+            currency: $amount->getCurrency()->getCurrencyCode(),
+            date: $t->getTransactionDate()->format('Y-m-d'),
+            description: $t->getDescription(),
+            status: $t->getStatus()->value,
+        );
+    }
+}

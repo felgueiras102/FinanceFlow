@@ -36,6 +36,24 @@ Os limites estão em `backend/config/packages/rate_limiter.yaml`. Acima do limit
 - O limite por email não depende do IP. Por isso, quem falhar 5 vezes com o email de outra pessoa bloqueia o login dessa pessoa até 15 minutos.
 - Atrás de um proxy é preciso definir `SYMFONY_TRUSTED_PROXIES`. Sem isso, todos os utilizadores partilham o IP do proxy e o mesmo limite.
 
+## Ledger
+
+### Transações
+
+- O montante é sempre positivo: a direção vem do `type`. A base de dados garante-o com um `CHECK (amount > 0)`.
+- A moeda é copiada da conta.
+- O `kind` da categoria tem de corresponder ao `type`. Contas e categorias arquivadas não aceitam transações novas.
+
+### Arquivar categorias
+
+- As categorias nunca se apagam: arquivam-se com `POST /api/v1/categories/{id}/archive`.
+- Com `reassignToCategoryId`, as transações passam para a categoria destino. Mover e arquivar acontecem na mesma transação de base de dados.
+- Sem destino, as transações ficam ligadas à categoria arquivada.
+- O destino tem de ser do mesmo utilizador (senão, `404`). Tem também de ter o mesmo `kind`, estar ativo e ser diferente da origem (senão, `422`).
+- Uma categoria com subcategorias ativas não se arquiva e responde `409`. É preciso arquivar ou mover primeiro as subcategorias.
+- Uma categoria arquivada não aceita subcategorias novas (`422`).
+- `GET /api/v1/categories` só devolve as ativas. Com `?includeArchived=true`, devolve todas.
+
 ## Isolamento por utilizador
 
 Um utilizador só acede aos seus recursos. Um recurso de outro utilizador responde `404`, como se não existisse. Um `403` confirmaria que o ID é válido.

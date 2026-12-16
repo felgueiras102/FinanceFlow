@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Ledger\UI\Http;
 
 use App\Identity\Domain\User;
+use App\Ledger\Application\Category\ArchiveCategory;
+use App\Ledger\Application\Category\ArchiveCategoryInput;
 use App\Ledger\Application\Category\CategoryOutput;
 use App\Ledger\Application\Category\CreateCategoryInput;
 use App\Ledger\Application\Category\UpdateCategoryInput;
@@ -66,6 +68,16 @@ final class CategoryController extends AbstractController
         $this->em->flush();
 
         return $this->json(CategoryOutput::from($category));
+    }
+
+    #[Route('/{id}/archive', methods: ['POST'], requirements: ['id' => Requirement::UUID])]
+    public function archive(Uuid $id, #[CurrentUser] User $user, ArchiveCategory $archive,
+        #[MapRequestPayload] ArchiveCategoryInput $in = new ArchiveCategoryInput()): JsonResponse
+    {
+        $category = $this->get($id, $user);
+        $target = null === $in->reassignToCategoryId ? null : $this->get(Uuid::fromString($in->reassignToCategoryId), $user);
+
+        return $this->json(['archived' => true, 'movedTransactions' => $archive($category, $target, $user)]);
     }
 
     private function parent(?string $id, User $user): ?Category
