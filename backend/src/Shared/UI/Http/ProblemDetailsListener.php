@@ -24,7 +24,11 @@ final class ProblemDetailsListener
     public function __invoke(ExceptionEvent $event): void
     {
         $e = $event->getThrowable();
-        $status = $e instanceof HttpExceptionInterface ? $e->getStatusCode() : 500;
+        $status = match (true) {
+            $e instanceof HttpExceptionInterface => $e->getStatusCode(),
+            $e instanceof \DomainException => 422, // regra de negócio violada
+            default => 500,
+        };
         $headers = $e instanceof HttpExceptionInterface ? $e->getHeaders() : [];
 
         $title = Response::$statusTexts[$status] ?? 'Error';

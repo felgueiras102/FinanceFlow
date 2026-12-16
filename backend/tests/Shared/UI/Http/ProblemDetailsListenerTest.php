@@ -29,4 +29,22 @@ final class ProblemDetailsListenerTest extends TestCase
         self::assertStringNotContainsString('SQLSTATE', (string) $response->getContent());
         self::assertStringContainsString('Unexpected error.', (string) $response->getContent());
     }
+
+    public function testDomainExceptionsReturn422WithTheirMessage(): void
+    {
+        $event = new ExceptionEvent(
+            $this->createStub(HttpKernelInterface::class),
+            Request::create('/api/v1/anything'),
+            HttpKernelInterface::MAIN_REQUEST,
+            new \DomainException('Amount must be greater than zero.'),
+        );
+
+        (new ProblemDetailsListener(debug: false))($event);
+
+        $response = $event->getResponse();
+        self::assertNotNull($response);
+        self::assertSame(422, $response->getStatusCode());
+        self::assertSame('application/problem+json', $response->headers->get('Content-Type'));
+        self::assertStringContainsString('Amount must be greater than zero.', (string) $response->getContent());
+    }
 }
