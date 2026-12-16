@@ -4,6 +4,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { RouterProvider } from 'react-router'
 import { Toaster } from '@/components/ui/sonner'
 import { refreshCsrfToken } from '@/lib/api'
+import { ThemeProvider } from '@/lib/ThemeProvider'
 import { queryClient } from '@/lib/query-client'
 import { router } from '@/router'
 import './index.css'
@@ -17,8 +18,10 @@ refreshCsrfToken()
     createRoot(document.getElementById('root')!).render(
       <StrictMode>
         <QueryClientProvider client={queryClient}>
-          <RouterProvider router={router} />
-          <Toaster />
+          <ThemeProvider>
+            <RouterProvider router={router} />
+            <Toaster />
+          </ThemeProvider>
         </QueryClientProvider>
       </StrictMode>,
     )

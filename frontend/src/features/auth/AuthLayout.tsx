@@ -1,20 +1,7 @@
 import type { ReactNode } from 'react'
+import { Logo } from '@/components/Logo'
 
 const DEMO_BARS = [22, 30, 26, 38, 33, 46, 54]
-
-function Logo() {
-  return (
-    <div className="flex items-center gap-3 font-heading text-2xl font-semibold">
-      <span
-        aria-hidden="true"
-        className="grid size-10 place-items-center rounded-lg bg-acento text-base text-white"
-      >
-        ff
-      </span>
-      FinanceFlow
-    </div>
-  )
-}
 
 function BrandPanel() {
   return (

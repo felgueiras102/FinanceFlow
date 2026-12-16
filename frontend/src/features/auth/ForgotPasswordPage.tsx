@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { AuthLayout } from './AuthLayout'
 import { AuthLink } from './AuthLink'
 import { Notice } from './Notice'
-import { TextField } from './TextField'
+import { TextField } from '@/components/TextField'
 import { applyApiErrors } from './apply-api-errors'
 import { forgotSchema, type ForgotValues } from './schemas'
 
