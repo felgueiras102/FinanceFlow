@@ -47,10 +47,12 @@ abstract class LedgerTestCase extends IsolationTestCase
         return $this->create($client, $owner, '/api/v1/categories', ['name' => $name, 'kind' => $kind, 'parentId' => $parentId]);
     }
 
-    protected function createExpense(KernelBrowser $client, User $owner, string $accountId, string $categoryId): string
+    /** @param array<string, string> $overrides */
+    protected function createExpense(KernelBrowser $client, User $owner, string $accountId, string $categoryId, array $overrides = []): string
     {
         return $this->create($client, $owner, '/api/v1/transactions', [
             'type' => 'EXPENSE', 'accountId' => $accountId, 'categoryId' => $categoryId, 'amount' => '12.50', 'date' => '2026-03-01',
+            ...$overrides,
         ]);
     }
 }
