@@ -33,17 +33,12 @@ class Transaction implements UserOwned
     private function __construct(User $user, Account $account, ?Category $category, TransactionType $type,
         Money $amount, \DateTimeImmutable $date, string $description)
     {
-        if (!$amount->isPositive()) {
-            throw new \DomainException('Amount must be positive.');
-        }
-        if ($amount->getCurrency()->getCurrencyCode() !== $account->getCurrency()) {
-            throw new \DomainException('Currency must match the account currency.');
-        }
+        self::assertAmount($amount, $account);
         if (!$account->getOwnerId()->equals($user->getId())) {
             throw new \DomainException('Account belongs to another user.');
         }
-        if (null !== $category && !$category->getOwnerId()->equals($user->getId())) {
-            throw new \DomainException('Category belongs to another user.');
+        if (null !== $category) {
+            self::assertCategoryOwner($category, $user);
         }
         $this->id = Uuid::v7();
         $this->user = $user;
@@ -67,14 +62,74 @@ class Transaction implements UserOwned
         if ($account->isArchived()) {
             throw new \DomainException('Account is archived.');
         }
+        self::assertCategoryUsable($category, $type);
+
+        return new self($user, $account, $category, $type, $amount, $date, $description);
+    }
+
+    /** Null mantém o valor atual. Se alguma regra falhar, nada é alterado. */
+    public function edit(?string $description, ?Category $category, ?\DateTimeImmutable $date, ?Money $amount): void
+    {
+        if ($this->type->isTransferLeg()) {
+            throw new \DomainException('Transfer legs are edited through the transfer.');
+        }
+        if (TransactionStatus::REVERSED === $this->status) {
+            throw new \DomainException('Reversed transactions cannot be edited.');
+        }
+        // manter a categoria atual é válido, mesmo que entretanto tenha sido arquivada
+        if (null !== $category && $category !== $this->category) {
+            self::assertCategoryOwner($category, $this->user);
+            self::assertCategoryUsable($category, $this->type);
+        }
+        if (null !== $amount) {
+            self::assertAmount($amount, $this->account);
+            $this->amount = (string) $amount->getAmount();
+        }
+        $this->category = $category ?? $this->category;
+        $this->transactionDate = $date ?? $this->transactionDate;
+        $this->description = null === $description ? $this->description : trim($description);
+    }
+
+    /**
+     * Os campos editáveis, normalizados para se poderem comparar.
+     *
+     * @return array{description: string, categoryId: ?string, date: string, amount: string}
+     */
+    public function snapshot(): array
+    {
+        return [
+            'description' => $this->description,
+            'categoryId' => $this->category?->getId()->toRfc4122(),
+            'date' => $this->transactionDate->format('Y-m-d'),
+            'amount' => (string) $this->getAmount()->getAmount(),
+        ];
+    }
+
+    private static function assertAmount(Money $amount, Account $account): void
+    {
+        if (!$amount->isPositive()) {
+            throw new \DomainException('Amount must be positive.');
+        }
+        if ($amount->getCurrency()->getCurrencyCode() !== $account->getCurrency()) {
+            throw new \DomainException('Currency must match the account currency.');
+        }
+    }
+
+    private static function assertCategoryOwner(Category $category, User $user): void
+    {
+        if (!$category->getOwnerId()->equals($user->getId())) {
+            throw new \DomainException('Category belongs to another user.');
+        }
+    }
+
+    private static function assertCategoryUsable(Category $category, TransactionType $type): void
+    {
         if ($category->isArchived()) {
             throw new \DomainException('Category is archived.');
         }
         if ($category->getKind()->value !== $type->value) {
             throw new \DomainException('Category kind does not match transaction type.');
         }
-
-        return new self($user, $account, $category, $type, $amount, $date, $description);
     }
 
     public function getId(): Uuid

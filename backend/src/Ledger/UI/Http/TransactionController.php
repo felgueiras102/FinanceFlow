@@ -9,6 +9,8 @@ use App\Ledger\Application\Transaction\CreateTransactionInput;
 use App\Ledger\Application\Transaction\RecordTransaction;
 use App\Ledger\Application\Transaction\TransactionFilter;
 use App\Ledger\Application\Transaction\TransactionOutput;
+use App\Ledger\Application\Transaction\UpdateTransaction;
+use App\Ledger\Application\Transaction\UpdateTransactionInput;
 use App\Ledger\Infrastructure\TransactionRepository;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -51,5 +53,11 @@ final class TransactionController extends AbstractController
         $transaction = $transactions->findOwned($id, $user) ?? throw new NotFoundHttpException('Transaction not found.');
 
         return $this->json(TransactionOutput::from($transaction));
+    }
+
+    #[Route('/{id}', methods: ['PATCH'], requirements: ['id' => Requirement::UUID])]
+    public function update(Uuid $id, #[CurrentUser] User $user, #[MapRequestPayload] UpdateTransactionInput $in, UpdateTransaction $update): JsonResponse
+    {
+        return $this->json(TransactionOutput::from($update($user, $id, $in)));
     }
 }
