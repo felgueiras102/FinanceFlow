@@ -3,6 +3,7 @@ import { EmptyState, ErrorState } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
+import { useReturnFocus } from '@/lib/use-return-focus'
 import { AccountCard } from './AccountCard'
 import { AccountFormDialog } from './AccountFormDialog'
 import { useAccounts } from './api'
@@ -22,10 +23,15 @@ function summary(accounts: Account[]) {
 export function AccountsPage() {
   const [showArchived, setShowArchived] = useState(false)
   const [creating, setCreating] = useState(false)
+  const { opener, onCloseAutoFocus } = useReturnFocus<HTMLButtonElement>()
   // Pede sempre as arquivadas: o resumo conta-as mesmo quando estão escondidas.
   const { data: accounts, isError, isFetching, refetch } = useAccounts(true)
 
-  const newAccountButton = <Button onClick={() => setCreating(true)}>Nova conta</Button>
+  const newAccountButton = (
+    <Button ref={opener} onClick={() => setCreating(true)}>
+      Nova conta
+    </Button>
+  )
 
   function content() {
     if (!accounts) {
@@ -52,14 +58,25 @@ export function AccountsPage() {
       )
     }
     return (
-      <ul className={GRID}>
-        {visible.map((account) => (
-          // com a etiqueta "Arquivada", uma coluna em quatro não chega para o nome
-          <li key={account.id} className={account.archived ? 'xl:col-span-2' : undefined}>
-            <AccountCard account={account} />
-          </li>
-        ))}
-      </ul>
+      <div className={GRID}>
+        <ul className="contents">
+          {visible.map((account) => (
+            // com a etiqueta "Arquivada", uma só coluna não chega para o nome
+            <li key={account.id} className={account.archived ? 'sm:col-span-2' : undefined}>
+              <AccountCard account={account} />
+            </li>
+          ))}
+        </ul>
+        {visible.some((account) => account.archived) && (
+          <div className="space-y-1 self-center text-xs sm:col-span-2 xl:px-2">
+            <h2 className="font-sans text-sm font-semibold">O que muda numa conta arquivada</h2>
+            <p className="max-w-sm text-muted-foreground">
+              Não recebe novas transações nem aparece nos formulários. As transações antigas
+              continuam na lista e nos relatórios.
+            </p>
+          </div>
+        )}
+      </div>
     )
   }
 
@@ -84,7 +101,11 @@ export function AccountsPage() {
         )}
       </header>
       {content()}
-      <AccountFormDialog open={creating} onOpenChange={setCreating} />
+      <AccountFormDialog
+        open={creating}
+        onOpenChange={setCreating}
+        onCloseAutoFocus={onCloseAutoFocus}
+      />
     </section>
   )
 }

@@ -6,6 +6,8 @@ import { RegisterPage } from '@/features/auth/RegisterPage'
 import { RequireAuth } from '@/features/auth/RequireAuth'
 import { ResetPasswordPage } from '@/features/auth/ResetPasswordPage'
 import { VerifyEmailPage } from '@/features/auth/VerifyEmailPage'
+import { CategoryManager } from '@/features/categories/CategoryManager'
+import { TransactionsPage } from '@/features/transactions/TransactionsPage'
 import { AppLayout } from '@/layouts/AppLayout'
 import { HomePage } from '@/pages/HomePage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
@@ -24,7 +26,10 @@ export const router = createBrowserRouter([
         element: <AppLayout />,
         children: [
           { index: true, element: <HomePage /> },
+          { path: 'transactions', element: <TransactionsPage /> },
           { path: 'accounts', element: <AccountsPage /> },
+          // Sem entrada no menu: a #85 põe as categorias dentro das Definições.
+          { path: 'categories', element: <CategoryManager /> },
         ],
       },
     ],

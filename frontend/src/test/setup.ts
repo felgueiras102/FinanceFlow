@@ -22,3 +22,7 @@ window.ResizeObserver = class {
   unobserve() {}
   disconnect() {}
 }
+
+// Nem estes, que as listas de opções (Select) do Radix usam.
+Element.prototype.hasPointerCapture = () => false
+Element.prototype.scrollIntoView = () => {}

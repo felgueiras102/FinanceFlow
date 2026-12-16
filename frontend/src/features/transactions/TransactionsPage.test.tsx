@@ -1,0 +1,269 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { useLocation } from 'react-router'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { renderWithProviders } from '@/features/auth/test-utils'
+import { apiFetch, ApiError } from '@/lib/api'
+import { TransactionsPage } from './TransactionsPage'
+import type { Transaction } from './types'
+
+vi.mock('@/lib/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api')>()),
+  apiFetch: vi.fn(),
+}))
+
+const transaction = (id: string, rest: Partial<Transaction> = {}): Transaction => ({
+  id,
+  type: 'EXPENSE',
+  accountId: 'a1',
+  categoryId: 'c1',
+  amount: '12.50',
+  currency: 'EUR',
+  date: '2026-03-12',
+  description: id,
+  status: 'CONFIRMED',
+  reversalOfId: null,
+  ...rest,
+})
+
+const desktopWidth = window.innerWidth
+let transactions: Transaction[]
+let total: number | undefined
+
+/** API em memória: guarda as alterações para a lista seguinte já as trazer. */
+function fakeApi(path: string, init: RequestInit = {}): unknown {
+  if (path === '/me') return { timezone: 'Europe/Lisbon', locale: 'pt-PT', baseCurrency: 'EUR' }
+  if (path === '/accounts?includeArchived=true') {
+    return [{ id: 'a1', name: 'Conta à ordem', type: 'CHECKING', currency: 'EUR', archived: false }]
+  }
+  if (path === '/categories?includeArchived=true') {
+    return [
+      { id: 'c1', name: 'Supermercado', kind: 'EXPENSE', parentId: null, archived: false },
+      { id: 'c2', name: 'Salário', kind: 'INCOME', parentId: null, archived: false },
+    ]
+  }
+  if (!init.method && path.startsWith('/transactions?')) {
+    const page = Number(new URLSearchParams(path.split('?')[1]).get('page'))
+    return { items: transactions, page, limit: 25, total: total ?? transactions.length }
+  }
+  const body = init.body ? JSON.parse(init.body as string) : {}
+  const id = decodeURIComponent(path.split('/')[2] ?? '')
+  if (path === '/transactions') {
+    transactions = [transaction('new', body), ...transactions]
+  } else if (init.method === 'PATCH') {
+    transactions = transactions.map((t) => (t.id === id ? { ...t, ...body } : t))
+  } else if (path.endsWith('/reversal')) {
+    transactions = [
+      transaction('r', { type: 'INCOME', description: `Estorno: ${id}`, reversalOfId: id }),
+      ...transactions.map((t) => (t.id === id ? { ...t, status: 'REVERSED' as const } : t)),
+    ]
+  } else {
+    throw new Error(`Unexpected request: ${init.method} ${path}`)
+  }
+  return undefined
+}
+
+const calls = (method: string) =>
+  vi
+    .mocked(apiFetch)
+    .mock.calls.filter(([, init]) => init?.method === method)
+    .map(([path, init]) => [path, init?.body ? JSON.parse(init.body as string) : undefined])
+
+const lastListUrl = () =>
+  vi
+    .mocked(apiFetch)
+    .mock.calls.map(([path]) => path)
+    .findLast((path) => path.startsWith('/transactions?'))
+
+function Location() {
+  return <output aria-label="endereço">{useLocation().search}</output>
+}
+
+const url = () => screen.getByLabelText('endereço').textContent
+
+const renderPage = (search = '') =>
+  renderWithProviders(
+    <>
+      <TransactionsPage />
+      <Location />
+    </>,
+    `/transactions${search}`,
+  )
+
+const row = async (name: RegExp) => within(await screen.findByRole('row', { name }))
+
+beforeEach(() => {
+  transactions = [transaction('Pingo Doce')]
+  total = undefined
+  vi.mocked(apiFetch)
+    .mockReset()
+    .mockImplementation(async (path, init) => fakeApi(path, init) as never)
+})
+
+afterEach(() => {
+  window.innerWidth = desktopWidth
+})
+
+test('the filters come from the URL, so reloading keeps them', async () => {
+  renderPage('?type=EXPENSE&q=super&accountId=a1&from=2026-03-01&to=2026-03-31&page=2&sort=amount')
+  await screen.findByRole('table')
+  expect(lastListUrl()).toBe(
+    '/transactions?page=2&sort=amount&accountId=a1&type=EXPENSE&from=2026-03-01&to=2026-03-31&q=super',
+  )
+  expect(screen.getByRole('searchbox')).toHaveValue('super')
+  expect(screen.getByRole('combobox', { name: 'Tipo: Despesa' })).toBeInTheDocument()
+  expect(await screen.findByRole('combobox', { name: 'Conta: Conta à ordem' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Período: 01–31 mar 2026' })).toBeInTheDocument()
+})
+
+test('ignores values in the URL that the API would reject', async () => {
+  renderPage('?page=abc&sort=foo&direction=up&type=X&from=2026-13-45')
+  await screen.findByRole('table')
+  expect(lastListUrl()).toBe('/transactions?page=1')
+})
+
+test('filters, searches after a pause and goes back to the first page', async () => {
+  total = 60
+  renderPage('?page=3')
+  expect(await screen.findByText('Página 3 de 3')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Seguinte' })).toBeDisabled()
+
+  await userEvent.click(screen.getByRole('combobox', { name: 'Tipo: todos' }))
+  await userEvent.click(await screen.findByRole('option', { name: 'Despesa' }))
+  expect(url()).toBe('?type=EXPENSE')
+
+  await userEvent.type(screen.getByRole('searchbox'), 'super')
+  await waitFor(() => expect(url()).toBe('?type=EXPENSE&q=super'))
+  const searches = vi.mocked(apiFetch).mock.calls.filter(([path]) => path.includes('q='))
+  expect(searches).toHaveLength(1)
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Seguinte' }))
+  expect(url()).toBe('?type=EXPENSE&q=super&page=2')
+})
+
+test('sorts by clicking the headers', async () => {
+  renderPage()
+  expect(await screen.findByRole('columnheader', { name: 'Data' })).toHaveAttribute(
+    'aria-sort',
+    'descending',
+  )
+  await userEvent.click(screen.getByRole('button', { name: 'Montante' }))
+  expect(url()).toBe('?sort=amount&direction=desc')
+  await userEvent.click(await screen.findByRole('button', { name: 'Montante' }))
+  expect(url()).toBe('?sort=amount&direction=asc')
+  expect(screen.getByRole('columnheader', { name: 'Montante' })).toHaveAttribute(
+    'aria-sort',
+    'ascending',
+  )
+})
+
+test('clears the filters when nothing matches, including the search box', async () => {
+  transactions = []
+  renderPage('?q=ginásio')
+  expect(await screen.findByText(/Nada corresponde a «ginásio»/)).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Limpar filtros' }))
+  expect(url()).toBe('')
+  expect(screen.getByRole('searchbox')).toHaveValue('')
+  expect(await screen.findByText('Ainda não tens transações')).toBeInTheDocument()
+})
+
+test('creates an expense', async () => {
+  transactions = []
+  renderPage()
+  await screen.findByText('Ainda não tens transações')
+  await userEvent.click(screen.getByRole('button', { name: 'Adicionar transação' }))
+  const dialog = within(await screen.findByRole('dialog', { name: 'Nova transação' }))
+  await userEvent.type(dialog.getByLabelText('Montante'), '12,5')
+  await userEvent.click(dialog.getByRole('combobox', { name: 'Categoria' }))
+  await userEvent.click(await screen.findByRole('option', { name: 'Supermercado' }))
+  await userEvent.click(dialog.getByRole('button', { name: 'Guardar transação' }))
+
+  expect((await row(/Supermercado/)).getByText(/^−12,50/)).toHaveClass('text-erro-texto')
+  expect(calls('POST')).toEqual([
+    [
+      '/transactions',
+      {
+        type: 'EXPENSE',
+        accountId: 'a1',
+        categoryId: 'c1',
+        amount: '12.5',
+        date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+        description: '',
+      },
+    ],
+  ])
+})
+
+test('edits only what changed and keeps the account and the type locked', async () => {
+  renderPage()
+  const edit = (await row(/Pingo Doce/)).getByRole('button', { name: 'Editar: Pingo Doce' })
+  await userEvent.click(edit)
+  const dialog = within(await screen.findByRole('dialog', { name: 'Editar transação' }))
+  expect(dialog.getByLabelText('Conta')).toBeDisabled()
+  expect(dialog.getByLabelText('Conta')).toHaveValue('Conta à ordem')
+  expect(dialog.getByRole('radio', { name: 'Rendimento' })).toBeDisabled()
+  expect(dialog.getByLabelText('Montante')).toHaveValue('12,50')
+
+  await userEvent.type(dialog.getByLabelText('Descrição'), ' Porto')
+  await userEvent.click(dialog.getByRole('button', { name: 'Guardar' }))
+  expect(await screen.findByText('Pingo Doce Porto')).toBeInTheDocument()
+  expect(calls('PATCH')).toEqual([
+    ['/transactions/Pingo Doce', { description: 'Pingo Doce Porto' }],
+  ])
+  await waitFor(() => expect(edit).toHaveFocus())
+})
+
+test('reverses after confirmation; neither side can be changed again', async () => {
+  renderPage()
+  await userEvent.click(
+    (await row(/Pingo Doce/)).getByRole('button', { name: 'Estornar: Pingo Doce' }),
+  )
+  const dialog = within(await screen.findByRole('alertdialog'))
+  expect(calls('POST')).toEqual([])
+  await userEvent.click(dialog.getByRole('button', { name: 'Estornar' }))
+
+  const reversal = await row(/Estorno: Pingo Doce/)
+  expect(reversal.getByText(/^\+12,50/)).toHaveClass('text-sucesso-texto')
+  const original = within(screen.getByText('Pingo Doce').closest('tr')!)
+  expect(original.getByText('Pingo Doce')).toHaveClass('line-through')
+  expect(original.getAllByText('Estornada')).not.toHaveLength(0)
+  expect(screen.queryByRole('button', { name: /^(Editar|Estornar|Ações)/ })).toBeNull()
+  expect(calls('POST')).toEqual([['/transactions/Pingo Doce/reversal', undefined]])
+})
+
+test('transfer legs have no actions', async () => {
+  transactions = [transaction('Poupança mensal', { type: 'TRANSFER_OUT', categoryId: null })]
+  renderPage()
+  const leg = await row(/Poupança mensal/)
+  expect(leg.getByText('Transferência')).toBeInTheDocument()
+  expect(leg.queryByRole('button')).toBeNull()
+})
+
+test('shows the API error next to the field', async () => {
+  renderPage()
+  await userEvent.click(
+    (await row(/Pingo Doce/)).getByRole('button', { name: 'Editar: Pingo Doce' }),
+  )
+  const dialog = within(await screen.findByRole('dialog'))
+  await userEvent.clear(dialog.getByLabelText('Montante'))
+  await userEvent.type(dialog.getByLabelText('Montante'), '5')
+  vi.mocked(apiFetch).mockRejectedValueOnce(
+    new ApiError({ title: 'Unprocessable', status: 422, errors: { amount: ['Too small.'] } }),
+  )
+  await userEvent.click(dialog.getByRole('button', { name: 'Guardar' }))
+  expect(await dialog.findByText('Too small.')).toBeInTheDocument()
+  expect(dialog.getByLabelText('Montante')).toHaveAttribute('aria-invalid', 'true')
+})
+
+test('on mobile each transaction is a list item with a menu', async () => {
+  window.innerWidth = 375
+  renderPage('?type=EXPENSE')
+  const item = within((await screen.findByText('Pingo Doce')).closest('li')!)
+  expect(await item.findByText(/12 mar.* · Conta à ordem/)).toBeInTheDocument()
+  expect(screen.queryByRole('table')).toBeNull()
+  expect(screen.getByRole('button', { name: 'Filtros · 1' })).toBeInTheDocument()
+
+  await userEvent.click(item.getByRole('button', { name: 'Ações de Pingo Doce' }))
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'Editar' }))
+  expect(await screen.findByRole('dialog', { name: 'Editar transação' })).toBeInTheDocument()
+})

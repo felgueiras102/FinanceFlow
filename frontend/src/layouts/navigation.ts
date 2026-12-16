@@ -1,4 +1,4 @@
-import { House, Wallet, type LucideIcon } from 'lucide-react'
+import { House, List, Wallet, type LucideIcon } from 'lucide-react'
 
 type NavItem = {
   to: string
@@ -13,6 +13,7 @@ type NavItem = {
 // Cada entrada entra quando a página existir, para nenhum link dar 404.
 export const NAV_ITEMS: NavItem[] = [
   { to: '/', label: 'Painel', icon: House, period: true },
+  { to: '/transactions', label: 'Transações', icon: List, period: true },
   { to: '/accounts', label: 'Contas', icon: Wallet, also: '/transfers' },
 ]
 

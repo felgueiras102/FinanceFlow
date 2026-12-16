@@ -36,6 +36,7 @@ function renderLayout(url: string) {
 
 test.each([
   ['/', 'Painel'],
+  ['/transactions', 'Transações'],
   ['/accounts', 'Contas'],
   ['/accounts/1', 'Contas'],
   ['/transfers', 'Contas'],
@@ -51,6 +52,10 @@ test('only the period goes along, and only to the pages that use it', () => {
   expect(screen.getByRole('link', { name: 'Painel' })).toHaveAttribute(
     'href',
     '/?from=2026-03-01&to=2026-03-31',
+  )
+  expect(screen.getByRole('link', { name: 'Transações' })).toHaveAttribute(
+    'href',
+    '/transactions?from=2026-03-01&to=2026-03-31',
   )
   expect(screen.getByRole('link', { name: 'Contas' })).toHaveAttribute('href', '/accounts')
 })
