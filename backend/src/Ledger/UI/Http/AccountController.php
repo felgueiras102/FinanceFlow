@@ -11,6 +11,7 @@ use App\Ledger\Application\Account\CreateAccountInput;
 use App\Ledger\Application\Account\UpdateAccountInput;
 use App\Ledger\Domain\Account;
 use App\Ledger\Domain\AccountType;
+use App\Ledger\Infrastructure\AccountBalances;
 use App\Ledger\Infrastructure\AccountRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -18,6 +19,7 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpKernel\Attribute\MapQueryParameter;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Requirement\Requirement;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
@@ -26,26 +28,44 @@ use Symfony\Component\Uid\Uuid;
 #[Route('/api/v1/accounts')]
 final class AccountController extends AbstractController
 {
-    public function __construct(private AccountRepository $accounts, private EntityManagerInterface $em)
-    {
+    public function __construct(
+        private AccountRepository $accounts,
+        private AccountBalances $balances,
+        private EntityManagerInterface $em,
+    ) {
     }
 
+    /** ?asOf=YYYY-MM-DD dá o saldo no fim desse dia. */
     #[Route('', methods: ['GET'])]
-    public function list(#[CurrentUser] User $user, #[MapQueryParameter] bool $includeArchived = false): JsonResponse
-    {
-        return $this->json(array_map(AccountOutput::from(...), $this->accounts->listFor($user, $includeArchived)));
+    public function list(
+        #[CurrentUser] User $user,
+        #[MapQueryParameter] bool $includeArchived = false,
+        #[MapQueryParameter] ?string $asOf = null,
+    ): JsonResponse {
+        $balances = $this->balances->forUser($user, self::parseAsOf($asOf));   // uma query para todas as contas
+
+        return $this->json(array_map(
+            static fn (Account $a): AccountOutput => AccountOutput::from($a, $balances[$a->getId()->toRfc4122()]),
+            $this->accounts->listFor($user, $includeArchived),
+        ));
     }
 
     #[Route('', methods: ['POST'])]
     public function create(#[CurrentUser] User $user, #[MapRequestPayload] CreateAccountInput $in, CreateAccount $create): JsonResponse
     {
-        return $this->json(AccountOutput::from($create($user, $in)), 201);
+        $account = $create($user, $in);
+
+        // uma conta nova ainda não tem transações
+        return $this->json(AccountOutput::from($account, $account->getOpeningBalance()), 201);
     }
 
     #[Route('/{id}', methods: ['GET'], requirements: ['id' => Requirement::UUID])]
-    public function show(Uuid $id, #[CurrentUser] User $user): JsonResponse
+    public function show(Uuid $id, #[CurrentUser] User $user, #[MapQueryParameter] ?string $asOf = null): JsonResponse
     {
-        return $this->json(AccountOutput::from($this->get($id, $user)));
+        $date = self::parseAsOf($asOf);
+        $account = $this->get($id, $user);
+
+        return $this->json(AccountOutput::from($account, $this->balances->for($account, $date)));
     }
 
     #[Route('/{id}', methods: ['PATCH'], requirements: ['id' => Requirement::UUID])]
@@ -60,7 +80,7 @@ final class AccountController extends AbstractController
         }
         $this->em->flush();
 
-        return $this->json(AccountOutput::from($account));
+        return $this->json(AccountOutput::from($account, $this->balances->for($account)));
     }
 
     #[Route('/{id}/archive', methods: ['POST'], requirements: ['id' => Requirement::UUID])]
@@ -77,5 +97,18 @@ final class AccountController extends AbstractController
         $account = $this->accounts->findOwned($id, $user);
 
         return $account instanceof Account ? $account : throw new NotFoundHttpException('Account not found.');
+    }
+
+    private static function parseAsOf(?string $asOf): ?\DateTimeImmutable
+    {
+        if (null === $asOf) {
+            return null;
+        }
+        $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $asOf);
+        if (false === $date || $date->format('Y-m-d') !== $asOf) {
+            throw new UnprocessableEntityHttpException('asOf must be a date in YYYY-MM-DD format.');
+        }
+
+        return $date;
     }
 }

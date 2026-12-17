@@ -56,6 +56,7 @@ final class AccountControllerTest extends IsolationTestCase
             'openingDate' => '2026-01-01',
             'currency' => 'EUR',
             'archived' => false,
+            'balance' => '1000.00',
         ], self::json($client));
     }
 

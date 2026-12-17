@@ -44,6 +44,25 @@ Os limites estão em `backend/config/packages/rate_limiter.yaml`. Acima do limit
 - A moeda é copiada da conta.
 - O `kind` da categoria tem de corresponder ao `type`. Contas e categorias arquivadas não aceitam transações novas.
 
+### Transferências
+
+- Uma transferência (`transfer`) tem duas pernas em `transaction`: `TRANSFER_OUT` na conta de origem e `TRANSFER_IN` na de destino, ligadas por `transfer_id`. As pernas não têm categoria.
+- `POST /api/v1/transfers` grava a transferência e as duas pernas na mesma transação de base de dados: ou fica tudo, ou não fica nada.
+- As contas têm de ser do utilizador (senão, `404`), diferentes, ativas e com a mesma moeda (senão, `422`).
+- As pernas só nascem, mudam e se estornam através da transferência. `POST /transactions` não aceita `TRANSFER_IN`/`TRANSFER_OUT`; `PATCH` e `POST .../reversal` numa perna respondem `422`.
+- `PATCH /api/v1/transfers/{id}` altera valor, data e descrição nas duas pernas, com um evento de auditoria `transfer.updated` no mesmo commit. As contas não se mudam: estorna-se e cria-se outra.
+- `POST /api/v1/transfers/{id}/reversal` cria a transferência inversa (destino → origem, com a data de hoje no fuso do utilizador) e marca a original e as suas pernas como `REVERSED`. Funciona com contas arquivadas. Um segundo estorno responde `409`; o `UNIQUE (reversal_of_id)` garante-o também na base de dados.
+- A base de dados garante a coerência com `CHECK`s: uma linha tem `transfer_id` se e só se for uma perna, e as pernas não têm categoria.
+
+### Saldo das contas
+
+`saldo = opening_balance + Σ(INCOME, TRANSFER_IN) − Σ(EXPENSE, TRANSFER_OUT)`
+
+- É calculado em cada leitura (`App\Ledger\Infrastructure\AccountBalances`), nunca guardado. Assim não há um valor materializado para manter em sincronia em cada escrita.
+- Os estornos contam: a transação original e a compensatória anulam-se. Por isso a soma não filtra por `status`.
+- Uma só query agrega todas as contas do utilizador (`LEFT JOIN` + `GROUP BY`), sem N+1 na lista. Usa o índice `idx_tx_account_date (account_id, transaction_date)`.
+- `GET /api/v1/accounts` e `GET /api/v1/accounts/{id}` devolvem `balance`. Com `?asOf=YYYY-MM-DD` devolvem o saldo no fim desse dia (inclusivo). O filtro de data fica no `ON` do `LEFT JOIN`, para as contas sem movimentos até essa data continuarem no resultado. O saldo de abertura conta sempre, qualquer que seja a data.
+
 ### Arquivar categorias
 
 - As categorias nunca se apagam: arquivam-se com `POST /api/v1/categories/{id}/archive`.

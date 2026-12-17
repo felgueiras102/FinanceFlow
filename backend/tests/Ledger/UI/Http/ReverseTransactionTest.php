@@ -55,6 +55,7 @@ final class ReverseTransactionTest extends LedgerTestCase
             'description' => 'Estorno: Café',
             'status' => 'CONFIRMED',
             'reversalOfId' => $id,
+            'transferId' => null,
         ], $reversal);
         self::assertSame($before, self::balanceOf($account));
 
@@ -131,26 +132,20 @@ final class ReverseTransactionTest extends LedgerTestCase
         yield 'too long with the prefix' => [str_repeat('é', 255), 'Estorno: '.str_repeat('é', 246)];
     }
 
-    #[DataProvider('transferLegs')]
-    public function testTransferLegIsRejected(string $type): void
+    public function testTransferLegIsRejected(): void
     {
         $client = static::createClient();
         $alice = $this->createUser();
-        $id = $this->createExpense($client, $alice, $this->createAccount($client, $alice), $this->createCategory($client, $alice, 'Casa'));
-        // ainda não há endpoint para transferências
-        self::getContainer()->get(Connection::class)->executeStatement('UPDATE transaction SET type = ?, category_id = NULL WHERE id = ?', [$type, $id]);
+        $transfer = $this->createTransfer($client, $alice, $this->createAccount($client, $alice), $this->createAccount($client, $alice));
 
-        $this->requestAs($client, $alice, 'POST', self::uri($id));
+        foreach ($this->legsOf($client, $alice, $transfer) as $leg) {
+            $this->requestAs($client, $alice, 'POST', self::uri($leg));
 
-        self::assertProblem($client, 422, 'Transfer legs are reversed through the transfer.');
-        self::assertSame(0, self::countReversalsOf($id));
-    }
-
-    /** @return iterable<array{string}> */
-    public static function transferLegs(): iterable
-    {
-        yield ['TRANSFER_IN'];
-        yield ['TRANSFER_OUT'];
+            self::assertProblem($client, 422, 'Transfer legs are reversed through the transfer.');
+            self::assertSame(0, self::countReversalsOf($leg));
+        }
+        $this->requestAs($client, $alice, 'GET', '/api/v1/transfers/'.$transfer);
+        self::assertSame('CONFIRMED', self::json($client)['status']);
     }
 
     public function testOtherUserCannotReverse(): void

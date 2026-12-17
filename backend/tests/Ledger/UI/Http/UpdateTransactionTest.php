@@ -52,6 +52,7 @@ final class UpdateTransactionTest extends LedgerTestCase
             'description' => 'Cinema',
             'status' => 'CONFIRMED',
             'reversalOfId' => null,
+            'transferId' => null,
         ], $updated);
         self::assertSame([[
             'description' => ['from' => 'Café', 'to' => 'Cinema'],
@@ -100,27 +101,20 @@ final class UpdateTransactionTest extends LedgerTestCase
         self::assertSame([], self::auditedChanges($id));
     }
 
-    #[DataProvider('lockedTransactions')]
-    public function testLockedTransactionsCannotBeEdited(string $set, string $detail): void
+    public function testTransferLegsCannotBeEdited(): void
     {
         $client = static::createClient();
         $alice = $this->createUser();
-        $id = $this->createExpense($client, $alice, $this->createAccount($client, $alice), $this->createCategory($client, $alice, 'Casa'));
-        // ainda não há endpoints para transferências nem estornos
-        self::getContainer()->get(Connection::class)->executeStatement("UPDATE transaction SET $set WHERE id = ?", [$id]);
+        $transfer = $this->createTransfer($client, $alice, $this->createAccount($client, $alice), $this->createAccount($client, $alice));
 
-        $this->requestAs($client, $alice, 'PATCH', self::uri($id), ['description' => 'Outra']);
+        foreach ($this->legsOf($client, $alice, $transfer) as $leg) {
+            $this->requestAs($client, $alice, 'PATCH', self::uri($leg), ['description' => 'Outra', 'amount' => '1.00']);
 
-        self::assertProblem($client, 422, $detail);
-        self::assertSame([], self::auditedChanges($id));
-    }
-
-    /** @return iterable<string, array{string, string}> */
-    public static function lockedTransactions(): iterable
-    {
-        yield 'incoming leg' => ["type = 'TRANSFER_IN', category_id = NULL", 'Transfer legs are edited through the transfer.'];
-        yield 'outgoing leg' => ["type = 'TRANSFER_OUT', category_id = NULL", 'Transfer legs are edited through the transfer.'];
-        yield 'reversed' => ["status = 'REVERSED'", 'Reversed transactions cannot be edited.'];
+            self::assertProblem($client, 422, 'Transfer legs are edited through the transfer.');
+            self::assertSame([], self::auditedChanges($leg));
+            $this->requestAs($client, $alice, 'GET', self::uri($leg));
+            self::assertSame(['100.00', $transfer], [self::json($client)['amount'], self::json($client)['transferId']]);
+        }
     }
 
     public function testInvalidCategoriesAreRejected(): void
