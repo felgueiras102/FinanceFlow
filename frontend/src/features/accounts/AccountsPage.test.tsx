@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { renderWithProviders } from '@/features/auth/test-utils'
 import { apiFetch, ApiError } from '@/lib/api'
+import { money } from '@/lib/format'
 import { AccountsPage } from './AccountsPage'
 import type { Account } from './types'
 
@@ -19,6 +20,7 @@ const account = (id: string, name: string, archived = false): Account => ({
   openingDate: '2026-01-01',
   currency: 'EUR',
   archived,
+  balance: '0.00',
 })
 
 let accounts: Account[]
@@ -27,6 +29,7 @@ let accounts: Account[]
 function fakeApi(path: string, init: RequestInit = {}): unknown {
   if (path === '/me') return { timezone: 'Europe/Lisbon', baseCurrency: 'EUR' }
   if (path === '/accounts?includeArchived=true') return accounts
+  if (path.startsWith('/transfers?')) return { items: [], page: 1, limit: 3, total: 0 }
   const body = init.body ? JSON.parse(init.body as string) : {}
   const id = path.split('/')[2]
   if (init.method === 'POST' && path === '/accounts') {
@@ -177,4 +180,48 @@ test('explains what archiving changes only while archived accounts are shown', a
   expect(screen.queryByRole('heading', note)).not.toBeInTheDocument()
   await userEvent.click(toggle)
   expect(screen.getByRole('heading', note)).toBeInTheDocument()
+})
+
+test('shows each balance and the net worth, and both balances update after a transfer', async () => {
+  // o Testing Library troca os espaços especiais do Intl por espaços normais
+  const eur = (value: string) => money(value, 'pt-PT', 'EUR').replace(/\s/g, ' ')
+  accounts = [
+    { ...account('a', 'Conta à ordem'), balance: '1000.00' },
+    { ...account('b', 'Cartão'), type: 'CREDIT_CARD', balance: '-250.50' },
+  ]
+  vi.mocked(apiFetch).mockImplementation(async (path, init) => {
+    if (path !== '/transfers' || init?.method !== 'POST') return fakeApi(path, init) as never
+    const { fromAccountId, toAccountId, amount } = JSON.parse(init.body as string)
+    const shift = (a: Account) =>
+      a.id === fromAccountId || a.id === toAccountId
+        ? {
+            ...a,
+            balance: String(Number(a.balance) + (a.id === toAccountId ? 1 : -1) * Number(amount)),
+          }
+        : a
+    accounts = accounts.map(shift)
+    return {} as never
+  })
+  renderWithProviders(<AccountsPage />)
+
+  const card = (name: string) => screen.getByRole('heading', { name }).closest('li')!
+  await screen.findByRole('heading', { name: 'Cartão' })
+  expect(card('Cartão')).toHaveTextContent(`Saldo: ${eur('-250.5')}`)
+  expect(within(card('Cartão')).getByText(eur('-250.5'))).toHaveClass('text-erro-texto')
+  expect(await screen.findByText(eur('749.5'))).toBeInTheDocument() // património líquido
+  expect(await screen.findByText('Ainda não fizeste transferências.')).toBeInTheDocument()
+
+  await userEvent.click(screen.getByRole('button', { name: 'Transferir entre contas' }))
+  const dialog = within(await screen.findByRole('dialog', { name: 'Nova transferência' }))
+  await userEvent.click(dialog.getByRole('combobox', { name: 'De' }))
+  await userEvent.click(await screen.findByRole('option', { name: new RegExp('^Conta à ordem') }))
+  await userEvent.click(dialog.getByRole('combobox', { name: 'Para' }))
+  await userEvent.click(await screen.findByRole('option', { name: new RegExp('^Cartão') }))
+  await userEvent.type(dialog.getByLabelText('Montante'), '250,50')
+  await userEvent.click(dialog.getByRole('button', { name: 'Transferir' }))
+
+  // sem recarregar a página
+  await waitFor(() => expect(card('Conta à ordem')).toHaveTextContent(`Saldo: ${eur('749.5')}`))
+  expect(card('Cartão')).toHaveTextContent(`Saldo: ${eur('0')}`)
+  expect(screen.getAllByText(eur('749.5'))).toHaveLength(2) // o total não muda
 })

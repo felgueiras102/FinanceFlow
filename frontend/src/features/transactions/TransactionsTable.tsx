@@ -1,4 +1,5 @@
-import { ArrowDown, ArrowLeftRight, ArrowUp, ArrowUpDown } from 'lucide-react'
+import { ArrowDown, ArrowLeftRight, ArrowUp, ArrowUpDown, ExternalLink } from 'lucide-react'
+import { Link } from 'react-router'
 import { Badge } from '@/components/ui/badge'
 import {
   Table,
@@ -48,6 +49,19 @@ function toRows({ transactions, accounts, categories, locale, today }: ListProps
 }
 
 type Row = ReturnType<typeof toRows>[number]
+
+/** As pernas editam-se e estornam-se na página das transferências. */
+function TransferLink({ compact = false }: { compact?: boolean }) {
+  return (
+    <Link
+      to="/transfers"
+      aria-label={compact ? 'Ver transferência' : undefined}
+      className="inline-flex items-center gap-1 text-sm font-medium whitespace-nowrap text-texto-destaque hover:underline"
+    >
+      {compact ? <ExternalLink aria-hidden="true" className="size-4" /> : 'Ver transferência'}
+    </Link>
+  )
+}
 
 function Icon({ category, isTransfer }: Row) {
   if (category) return <CategoryIcon category={category} />
@@ -152,6 +166,8 @@ export function TransactionsTable({ filters, update, ...list }: TableProps) {
                       <TransactionActions {...row.actions} variant="menu" />
                     </div>
                   </>
+                ) : row.transaction.transferId ? (
+                  <TransferLink />
                 ) : (
                   <span className="text-muted-foreground">—</span>
                 )}
@@ -212,6 +228,8 @@ export function TransactionsList(props: ListProps) {
           </div>
           {row.actions ? (
             <TransactionActions {...row.actions} variant="menu" />
+          ) : row.transaction.transferId ? (
+            <TransferLink compact />
           ) : (
             <span className="size-7 shrink-0" />
           )}

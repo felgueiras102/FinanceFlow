@@ -12,6 +12,7 @@ import { Notice } from '@/features/auth/Notice'
 import { applyApiErrors } from '@/features/auth/apply-api-errors'
 import { CategoryOptions } from '@/features/categories/CategoryOptions'
 import { KIND_LABEL, KIND_OPTIONS, type Category } from '@/features/categories/tree'
+import { ENTRY_OPTIONS, type EntryType } from './entry'
 import { transactionSchema, type TransactionValues } from './schema'
 
 type Props = {
@@ -23,6 +24,8 @@ type Props = {
   /** Se falhar, os erros da API aparecem nos campos. */
   onSubmit: (values: TransactionValues) => unknown
   onCancel?: () => void
+  /** Com ela, o tipo tem uma terceira opção, "Transferência", que troca de formulário. */
+  onPickTransfer?: () => void
 }
 
 export function TransactionForm({
@@ -32,6 +35,7 @@ export function TransactionForm({
   editing = false,
   onSubmit,
   onCancel,
+  onPickTransfer,
 }: Props) {
   const accounts = allAccounts.filter((a) => !a.archived)
   const form = useForm<TransactionValues>({
@@ -65,12 +69,13 @@ export function TransactionForm({
   return (
     <form onSubmit={submit} noValidate className="space-y-4">
       {errors.root && <Notice tone="error">{errors.root.message}</Notice>}
-      <SegmentedRadio
+      <SegmentedRadio<EntryType>
         label="Tipo"
-        options={KIND_OPTIONS}
+        options={onPickTransfer ? ENTRY_OPTIONS : KIND_OPTIONS}
         value={type}
         disabled={editing}
         onValueChange={(next) => {
+          if (next === 'TRANSFER') return onPickTransfer?.()
           form.setValue('type', next)
           // a categoria escolhida é do outro tipo
           form.setValue('categoryId', '')

@@ -23,6 +23,7 @@ const transaction = (id: string, rest: Partial<Transaction> = {}): Transaction =
   description: id,
   status: 'CONFIRMED',
   reversalOfId: null,
+  transferId: null,
   ...rest,
 })
 
@@ -266,4 +267,72 @@ test('on mobile each transaction is a list item with a menu', async () => {
   await userEvent.click(item.getByRole('button', { name: 'Ações de Pingo Doce' }))
   await userEvent.click(await screen.findByRole('menuitem', { name: 'Editar' }))
   expect(await screen.findByRole('dialog', { name: 'Editar transação' })).toBeInTheDocument()
+})
+
+test('the new transaction dialog also creates transfers', async () => {
+  vi.mocked(apiFetch).mockImplementation(async (path, init) => {
+    if (path === '/accounts?includeArchived=true') {
+      return [
+        {
+          id: 'a1',
+          name: 'Conta à ordem',
+          type: 'CHECKING',
+          currency: 'EUR',
+          archived: false,
+          balance: '10.00',
+        },
+        {
+          id: 'a2',
+          name: 'Poupança',
+          type: 'SAVINGS',
+          currency: 'EUR',
+          archived: false,
+          balance: '0.00',
+        },
+      ] as never
+    }
+    if (path === '/transfers') return {} as never
+    return fakeApi(path, init) as never
+  })
+  renderPage()
+  await screen.findByRole('table')
+  await userEvent.click(screen.getByRole('button', { name: 'Adicionar transação' }))
+  const dialog = within(await screen.findByRole('dialog', { name: 'Nova transação' }))
+  await userEvent.click(dialog.getByRole('radio', { name: 'Transferência' }))
+
+  expect(dialog.queryByRole('combobox', { name: 'Categoria' })).toBeNull()
+  expect(dialog.getByRole('radio', { name: 'Transferência' })).toBeChecked()
+  await userEvent.click(dialog.getByRole('combobox', { name: 'De' }))
+  await userEvent.click(await screen.findByRole('option', { name: /^Conta à ordem/ }))
+  await userEvent.click(dialog.getByRole('combobox', { name: 'Para' }))
+  await userEvent.click(await screen.findByRole('option', { name: /^Poupança/ }))
+  await userEvent.type(dialog.getByLabelText('Montante'), '5')
+  await userEvent.click(dialog.getByRole('button', { name: 'Transferir' }))
+
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  expect(calls('POST')).toEqual([
+    [
+      '/transfers',
+      expect.objectContaining({ fromAccountId: 'a1', toAccountId: 'a2', amount: '5' }),
+    ],
+  ])
+
+  // e volta a abrir numa despesa
+  await userEvent.click(screen.getByRole('button', { name: 'Adicionar transação' }))
+  const again = within(await screen.findByRole('dialog', { name: 'Nova transação' }))
+  expect(again.getByRole('radio', { name: 'Despesa' })).toBeChecked()
+  await userEvent.click(again.getByRole('radio', { name: 'Rendimento' }))
+  await userEvent.click(again.getByRole('radio', { name: 'Transferência' }))
+  await userEvent.click(again.getByRole('radio', { name: 'Rendimento' }))
+  expect(again.getByRole('radio', { name: 'Rendimento' })).toBeChecked()
+  expect(again.getByRole('combobox', { name: 'Categoria' })).toBeInTheDocument()
+})
+
+test('transfer legs link to the transfers page', async () => {
+  transactions = [
+    transaction('Poupança mensal', { type: 'TRANSFER_OUT', categoryId: null, transferId: 't1' }),
+  ]
+  renderPage()
+  const leg = await row(/Poupança mensal/)
+  expect(leg.getByRole('link', { name: 'Ver transferência' })).toHaveAttribute('href', '/transfers')
 })

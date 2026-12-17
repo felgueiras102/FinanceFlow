@@ -26,6 +26,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { money } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { AccountFormDialog } from './AccountFormDialog'
 import { useArchiveAccount } from './api'
@@ -38,7 +39,7 @@ const ICONS: Record<AccountType, LucideIcon> = {
   CREDIT_CARD: CreditCard,
 }
 
-export function AccountCard({ account }: { account: Account }) {
+export function AccountCard({ account, locale }: { account: Account; locale: string }) {
   const [openDialog, setOpenDialog] = useState<'edit' | 'archive' | null>(null)
   const menuButton = useRef<HTMLButtonElement>(null)
   const archive = useArchiveAccount()
@@ -87,6 +88,16 @@ export function AccountCard({ account }: { account: Account }) {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      {/* o sinal dos negativos vem do Intl, por isso a cor não é a única pista */}
+      <p
+        className={cn(
+          'mt-3 font-heading text-2xl font-semibold tabular-nums',
+          Number(account.balance) < 0 && !account.archived && 'text-erro-texto',
+        )}
+      >
+        <span className="sr-only">Saldo: </span>
+        {money(account.balance, locale, account.currency)}
+      </p>
 
       <AccountFormDialog
         account={account}

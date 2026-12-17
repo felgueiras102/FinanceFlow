@@ -9,6 +9,8 @@ export type Account = {
   openingDate: string // YYYY-MM-DD
   currency: string
   archived: boolean
+  /** Calculado pela API: abertura + entradas − saídas. Pode ser negativo. */
+  balance: string
 }
 
 export const ACCOUNT_TYPE_LABEL: Record<AccountType, string> = {

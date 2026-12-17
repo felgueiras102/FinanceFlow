@@ -1,13 +1,17 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
+import { SegmentedRadio } from '@/components/SegmentedRadio'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { toApiAmount } from '@/features/accounts/schema'
 import type { Account } from '@/features/accounts/types'
 import { useSession } from '@/features/auth/useSession'
 import type { Category } from '@/features/categories/tree'
+import { TransferDialogBody } from '@/features/transfers/TransferDialog'
 import { today } from '@/lib/format'
 import { useCreateTransaction, useUpdateTransaction, type TransactionChanges } from './api'
 import type { TransactionValues } from './schema'
+import { ENTRY_OPTIONS, type EntryType } from './entry'
 import { TransactionForm } from './TransactionForm'
 import type { Transaction } from './types'
 
@@ -32,7 +36,13 @@ export function TransactionFormDialog({
   const { data: me } = useSession()
   const create = useCreateTransaction()
   const update = useUpdateTransaction()
-  const close = () => onOpenChange(false)
+  // Ao criar, o tipo "Transferência" troca para o formulário das transferências.
+  const [entry, setEntry] = useState<EntryType>('EXPENSE')
+  const changeOpen = (next: boolean) => {
+    if (!next) setEntry('EXPENSE') // cada abertura começa numa despesa
+    onOpenChange(next)
+  }
+  const close = () => changeOpen(false)
 
   const defaultValues: Partial<TransactionValues> = transaction
     ? {
@@ -43,7 +53,7 @@ export function TransactionFormDialog({
         date: transaction.date,
         description: transaction.description,
       }
-    : { date: today(me?.timezone) }
+    : { date: today(me?.timezone), ...(entry !== 'TRANSFER' && { type: entry }) }
 
   async function save(values: TransactionValues) {
     const body = { ...values, amount: toApiAmount(values.amount) }
@@ -62,7 +72,7 @@ export function TransactionFormDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={changeOpen}>
       <DialogContent
         // Sem descrição: cada campo tem a sua ajuda.
         aria-describedby={undefined}
@@ -74,14 +84,29 @@ export function TransactionFormDialog({
             {transaction ? 'Editar transação' : 'Nova transação'}
           </DialogTitle>
         </DialogHeader>
-        {transaction || accounts.some((a) => !a.archived) ? (
+        {!transaction && entry === 'TRANSFER' ? (
+          <TransferDialogBody
+            onDone={close}
+            typeSwitch={
+              <SegmentedRadio<EntryType>
+                label="Tipo"
+                options={ENTRY_OPTIONS}
+                value="TRANSFER"
+                onValueChange={setEntry}
+              />
+            }
+          />
+        ) : transaction || accounts.some((a) => !a.archived) ? (
           <TransactionForm
+            // um formulário novo ao voltar da transferência, já com o tipo escolhido
+            key={entry}
             accounts={accounts}
             categories={categories}
             defaultValues={defaultValues}
             editing={!!transaction}
             onSubmit={save}
             onCancel={close}
+            onPickTransfer={transaction ? undefined : () => setEntry('TRANSFER')}
           />
         ) : (
           <div className="space-y-4">

@@ -12,6 +12,8 @@ export type Transaction = {
   description: string
   status: 'CONFIRMED' | 'REVERSED'
   reversalOfId: string | null
+  /** Só nas pernas: editam-se e estornam-se através da transferência. */
+  transferId: string | null
 }
 
 export type Page<T> = { items: T[]; page: number; limit: number; total: number }

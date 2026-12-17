@@ -18,6 +18,7 @@ const account = (id: string, archived = false): Account => ({
   openingDate: '2026-01-01',
   currency: 'EUR',
   archived,
+  balance: '0.00',
 })
 
 const save = () => userEvent.click(screen.getByRole('button', { name: 'Guardar transação' }))
