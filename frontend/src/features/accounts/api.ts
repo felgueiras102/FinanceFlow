@@ -3,8 +3,11 @@ import { toast } from 'sonner'
 import { apiFetch } from '@/lib/api'
 import type { Account } from './types'
 
-type CreateAccountBody = Pick<Account, 'name' | 'type' | 'openingBalance' | 'openingDate'>
-type UpdateAccountBody = Pick<Account, 'id' | 'name' | 'type'>
+type CreateAccountBody = Pick<Account, 'name' | 'type' | 'openingBalance' | 'openingDate'> & {
+  creditLimit?: string
+}
+/** creditLimit: sem o campo não muda; "" apaga o limite. */
+type UpdateAccountBody = Pick<Account, 'id' | 'name' | 'type'> & { creditLimit?: string }
 
 export function useAccounts(includeArchived: boolean) {
   return useQuery({

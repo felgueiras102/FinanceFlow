@@ -4,17 +4,23 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { periodLabel, periodPresets, type Period } from './period'
+import { periodLabel, periodPresets, type Period, type PeriodPreset } from './period'
 
 type Props = {
   value: Period
   onChange: (period: Period) => void
   locale: string
   today: string
+  /** Por omissão: este mês, mês passado, este ano e todo o período. */
+  presets?: PeriodPreset[]
 }
 
-export function PeriodFilter({ value, onChange, locale, today }: Props) {
+export function PeriodFilter({ value, onChange, locale, today, presets }: Props) {
   const [open, setOpen] = useState(false)
+  const options = presets ?? periodPresets(today)
+  const label =
+    options.find((p) => p.named && p.from === value.from && p.to === value.to)?.label ??
+    periodLabel(value, locale)
   const choose = ({ from, to }: Period) => {
     onChange({ from, to })
     setOpen(false)
@@ -31,21 +37,17 @@ export function PeriodFilter({ value, onChange, locale, today }: Props) {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          className="px-3 font-medium"
-          aria-label={`Período: ${periodLabel(value, locale)}`}
-        >
+        <Button variant="outline" className="px-3 font-medium" aria-label={`Período: ${label}`}>
           <CalendarDays aria-hidden="true" className="text-muted-foreground" />
-          {periodLabel(value, locale)}
+          {label}
           <ChevronDown aria-hidden="true" className="text-muted-foreground" />
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" aria-label="Período" className="gap-3 p-3">
         <div className="grid grid-cols-2 gap-2">
-          {periodPresets(today).map(({ label, ...period }) => (
-            <Button key={label} variant="outline" size="sm" onClick={() => choose(period)}>
-              {label}
+          {options.map(({ label: name, from, to }) => (
+            <Button key={name} variant="outline" size="sm" onClick={() => choose({ from, to })}>
+              {name}
             </Button>
           ))}
         </div>

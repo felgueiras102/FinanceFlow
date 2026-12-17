@@ -58,7 +58,6 @@ export function TransferForm({
     name: ['fromAccountId', 'toAccountId', 'amount'],
   })
   const nameOf = (id: string) => allAccounts.find((a) => a.id === id)?.name ?? ''
-  const option = (a: Account) => `${a.name} — ${money(a.balance, locale, a.currency)}`
 
   const submit = form.handleSubmit(async (values) => {
     try {
@@ -95,7 +94,7 @@ export function TransferForm({
             <SelectField form={form} name="fromAccountId" label="De" placeholder="Conta de origem">
               {accounts.map((a) => (
                 <SelectItem key={a.id} value={a.id}>
-                  {option(a)}
+                  {a.name}
                 </SelectItem>
               ))}
             </SelectField>
@@ -105,13 +104,18 @@ export function TransferForm({
                 .filter((a) => a.id !== fromId)
                 .map((a) => (
                   <SelectItem key={a.id} value={a.id}>
-                    {option(a)}
+                    {a.name}
                   </SelectItem>
                 ))}
             </SelectField>
           </>
         )}
       </div>
+      {!transfer && (
+        <p className="-mt-2 text-xs text-muted-foreground">
+          Só aparecem contas ativas. A conta de origem não aparece no destino.
+        </p>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField
           form={form}

@@ -1,23 +1,15 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { ChevronDown, Search, SlidersHorizontal } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Input } from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { SelectItem } from '@/components/ui/select'
 import type { Account } from '@/features/accounts/types'
 import { CategoryOptions } from '@/features/categories/CategoryOptions'
 import type { Category } from '@/features/categories/tree'
+import { FilterSelect } from '@/components/FilterSelect'
 import { PeriodFilter } from './PeriodFilter'
 import { TRANSACTION_TYPE_LABEL, TRANSACTION_TYPES, type TransactionFilters } from './types'
-
-// O Radix não aceita um item com o valor vazio.
-const ALL = 'all'
 
 type Props = {
   filters: TransactionFilters
@@ -115,38 +107,6 @@ export function TransactionFiltersBar({
       </div>
       <CollapsibleContent className="flex flex-col gap-2 *:w-full">{selects}</CollapsibleContent>
     </Collapsible>
-  )
-}
-
-type FilterSelectProps = {
-  label: string
-  all: string
-  value?: string
-  /** Nome da opção escolhida. */
-  selected?: string
-  onChange: (value?: string) => void
-  children: ReactNode
-}
-
-function FilterSelect({ label, all, value, selected, onChange, children }: FilterSelectProps) {
-  return (
-    <Select
-      value={value ?? ALL}
-      onValueChange={(next) => onChange(next === ALL ? undefined : next)}
-    >
-      <SelectTrigger
-        aria-label={`${label}: ${selected ?? all}`}
-        className="font-medium md:max-w-60"
-      >
-        <SelectValue>
-          {label}: {selected ?? all}
-        </SelectValue>
-      </SelectTrigger>
-      <SelectContent position="popper">
-        <SelectItem value={ALL}>{all[0].toUpperCase() + all.slice(1)}</SelectItem>
-        {children}
-      </SelectContent>
-    </Select>
   )
 }
 

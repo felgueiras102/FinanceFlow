@@ -12,12 +12,28 @@ export type CreateTransferBody = Pick<
 /** Só o que mudou. As contas não se trocam: estorna-se e cria-se outra. */
 export type TransferChanges = Partial<Pick<Transfer, 'amount' | 'date' | 'description'>>
 
-export const useTransfers = (page: number, limit = 25) =>
-  useQuery({
-    queryKey: ['transfers', { page, limit }],
-    queryFn: () => apiFetch<Page<Transfer>>(`/transfers?page=${page}&limit=${limit}`),
-    placeholderData: keepPreviousData, // não pisca ao paginar
+/** A API deixa de fora os estornos: a original já aparece como "Estornada". */
+export type TransferQuery = {
+  page: number
+  limit?: number
+  /** De ou para esta conta. */
+  accountId?: string
+  from?: string
+  to?: string
+}
+
+export function useTransfers({ limit = 25, ...rest }: TransferQuery) {
+  const query = { ...rest, limit }
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== '') params.set(key, String(value))
+  }
+  return useQuery({
+    queryKey: ['transfers', query],
+    queryFn: () => apiFetch<Page<Transfer>>(`/transfers?${params}`),
+    placeholderData: keepPreviousData, // não pisca ao paginar nem ao filtrar
   })
+}
 
 /** Uma transferência muda os saldos das contas e as transações: volta a pedir tudo. */
 function useOnLedgerChanged(message: string) {

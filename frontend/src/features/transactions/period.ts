@@ -1,6 +1,8 @@
 import { monthName, shortDate } from '@/lib/format'
 
 export type Period = { from?: string; to?: string }
+/** `named`: quando o período escolhido é este, o botão mostra o nome em vez das datas. */
+export type PeriodPreset = Period & { label: string; named?: boolean }
 
 /** O último dia do mês de uma data YYYY-MM-DD. */
 function endOfMonth(date: string) {
@@ -8,7 +10,7 @@ function endOfMonth(date: string) {
   return new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10)
 }
 
-export function periodPresets(today: string) {
+export function periodPresets(today: string): PeriodPreset[] {
   const [year, month] = today.split('-').map(Number)
   const thisMonth = `${today.slice(0, 7)}-01`
   const lastMonth = new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 10)
@@ -18,6 +20,13 @@ export function periodPresets(today: string) {
     { label: 'Este ano', from: `${year}-01-01`, to: `${year}-12-31` },
     { label: 'Todo o período', from: undefined, to: undefined },
   ]
+}
+
+/** Os últimos `months` meses até hoje, inclusive: de 17 set a 17 dez. */
+export function lastMonths(today: string, months: number): PeriodPreset {
+  const [year, month, day] = today.split('-').map(Number)
+  const from = new Date(Date.UTC(year, month - 1 - months, day)).toISOString().slice(0, 10)
+  return { label: `Últimos ${months} meses`, from, to: today, named: true }
 }
 
 /** "01–31 mar 2026", "01 mar 2026 – 15 abr 2026", "Desde 01 mar 2026"… */

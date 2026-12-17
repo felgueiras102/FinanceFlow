@@ -14,6 +14,9 @@ use Doctrine\DBAL\Connection;
  *
  * Calculado em cada leitura, nunca guardado. Os estornos contam: a original e a compensatória
  * anulam-se, por isso não se filtra por status.
+ *
+ * A mesma query conta as transações de cada conta (todas as linhas, estornos e pernas incluídos,
+ * tal como aparecem na lista de transações).
  */
 final readonly class AccountBalances
 {
@@ -30,10 +33,21 @@ final readonly class AccountBalances
      */
     public function forUser(User $user, ?\DateTimeImmutable $asOf = null): array
     {
-        return $this->query($user, null, $asOf);
+        return array_map(static fn (AccountSummary $s): Money => $s->balance, $this->summariesForUser($user, $asOf));
     }
 
     public function for(Account $account, ?\DateTimeImmutable $asOf = null): Money
+    {
+        return $this->summaryFor($account, $asOf)->balance;
+    }
+
+    /** @return array<string, AccountSummary> saldo e número de transações por id de conta */
+    public function summariesForUser(User $user, ?\DateTimeImmutable $asOf = null): array
+    {
+        return $this->query($user, null, $asOf);
+    }
+
+    public function summaryFor(Account $account, ?\DateTimeImmutable $asOf = null): AccountSummary
     {
         $id = $account->getId()->toRfc4122();
 
@@ -51,7 +65,7 @@ final readonly class AccountBalances
         return $total;
     }
 
-    /** @return array<string, Money> */
+    /** @return array<string, AccountSummary> */
     private function query(User $user, ?string $accountId, ?\DateTimeImmutable $asOf): array
     {
         $params = ['userId' => $user->getId()->toRfc4122()];
@@ -68,24 +82,25 @@ final readonly class AccountBalances
             $params['asOf'] = $asOf->format('Y-m-d');
         }
 
-        /** @var list<array{id: string, currency: string, balance: numeric-string}> $rows */
+        /** @var list<array{id: string, currency: string, balance: numeric-string, transactions: int|numeric-string}> $rows */
         $rows = $this->conn->fetchAllAssociative(<<<SQL
             SELECT a.id, a.currency,
                    a.opening_balance
                    + COALESCE(SUM(CASE WHEN t.type IN ('INCOME', 'TRANSFER_IN') THEN t.amount
-                                       WHEN t.type IN ('EXPENSE', 'TRANSFER_OUT') THEN -t.amount END), 0) AS balance
+                                       WHEN t.type IN ('EXPENSE', 'TRANSFER_OUT') THEN -t.amount END), 0) AS balance,
+                   COUNT(t.id) AS transactions
             FROM account a
             LEFT JOIN transaction t ON t.account_id = a.id {$dateFilter}
             WHERE a.user_id = :userId {$accountFilter}
             GROUP BY a.id, a.currency, a.opening_balance
             SQL, $params);
 
-        $balances = [];
+        $summaries = [];
         foreach ($rows as $row) {
             // "1234.5600" → 1234.56 na escala da moeda
-            $balances[$row['id']] = Money::of($row['balance'], $row['currency']);
+            $summaries[$row['id']] = new AccountSummary(Money::of($row['balance'], $row['currency']), (int) $row['transactions']);
         }
 
-        return $balances;
+        return $summaries;
     }
 }

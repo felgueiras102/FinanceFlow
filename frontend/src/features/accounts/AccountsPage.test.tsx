@@ -21,6 +21,11 @@ const account = (id: string, name: string, archived = false): Account => ({
   currency: 'EUR',
   archived,
   balance: '0.00',
+  transactionCount: 0,
+  archivedAt: null,
+  creditLimit: null,
+  creditUsed: null,
+  creditAvailable: null,
 })
 
 let accounts: Account[]
@@ -69,21 +74,20 @@ test('creates the first account and updates the list', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Nova conta' }))
   const dialog = within(await screen.findByRole('dialog', { name: 'Nova conta' }))
   expect(dialog.getByLabelText('Moeda')).toBeDisabled()
-  await waitFor(() => expect(dialog.getByLabelText('Moeda')).toHaveValue('EUR'))
+  await waitFor(() => expect(dialog.getByLabelText('Moeda')).toHaveValue('EUR · Euro (€)'))
   await userEvent.click(dialog.getByRole('button', { name: 'Criar conta' }))
-  expect(await dialog.findByText('Indica um nome.')).toBeInTheDocument()
+  expect(await dialog.findByText('Dá um nome à conta.')).toBeInTheDocument()
   expect(calls('POST')).toEqual([])
 
   await userEvent.type(dialog.getByLabelText('Nome'), 'Conta à ordem')
   await userEvent.clear(dialog.getByLabelText('Saldo inicial'))
   await userEvent.type(dialog.getByLabelText('Saldo inicial'), '1250,50')
-  await userEvent.clear(dialog.getByLabelText('Data de abertura'))
-  await userEvent.type(dialog.getByLabelText('Data de abertura'), '2026-01-01')
+  expect(dialog.queryByLabelText('Data de abertura')).toBeNull()
   await userEvent.click(dialog.getByRole('button', { name: 'Criar conta' }))
 
   expect(await screen.findByRole('listitem')).toHaveTextContent('Conta à ordemÀ ordem')
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  expect(screen.getByText('1 conta ativa')).toBeInTheDocument()
+  expect(screen.getByText(/^1 conta ativa · património líquido/)).toBeInTheDocument()
   expect(calls('POST')).toEqual([
     [
       '/accounts',
@@ -91,7 +95,8 @@ test('creates the first account and updates the list', async () => {
         name: 'Conta à ordem',
         type: 'CHECKING',
         openingBalance: '1250.50',
-        openingDate: '2026-01-01',
+        // o saldo inicial é o de hoje
+        openingDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
       },
     ],
   ])
@@ -125,7 +130,7 @@ test('archives after confirmation and shows archived accounts on demand', async 
   const dialog = within(await screen.findByRole('alertdialog', { name: 'Arquivar a conta Velha?' }))
   await userEvent.click(dialog.getByRole('button', { name: 'Arquivar' }))
 
-  expect(await screen.findByText('1 conta ativa e 1 arquivada')).toBeInTheDocument()
+  expect(await screen.findByText(/^1 conta ativa e 1 arquivada ·/)).toBeInTheDocument()
   expect(screen.getAllByRole('listitem')).toHaveLength(1)
 
   await userEvent.click(screen.getByRole('switch', { name: 'Mostrar arquivadas' }))
@@ -224,4 +229,141 @@ test('shows each balance and the net worth, and both balances update after a tra
   await waitFor(() => expect(card('Conta à ordem')).toHaveTextContent(`Saldo: ${eur('749.5')}`))
   expect(card('Cartão')).toHaveTextContent(`Saldo: ${eur('0')}`)
   expect(screen.getAllByText(eur('749.5'))).toHaveLength(2) // o total não muda
+})
+
+const pickType = async (dialog: ReturnType<typeof within>, label: string) => {
+  await userEvent.click(dialog.getByRole('combobox', { name: 'Tipo' }))
+  await userEvent.click(await screen.findByRole('option', { name: label }))
+}
+
+test('the credit limit only shows for credit cards, and changing the type clears it', async () => {
+  renderWithProviders(<AccountsPage />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Nova conta' }))
+  const dialog = within(await screen.findByRole('dialog', { name: 'Nova conta' }))
+  expect(dialog.queryByLabelText('Limite de crédito (opcional)')).toBeNull()
+
+  await pickType(dialog, 'Cartão de crédito')
+  const limit = dialog.getByLabelText('Limite de crédito (opcional)')
+  await userEvent.type(limit, '0')
+  await userEvent.type(dialog.getByLabelText('Nome'), 'Visa')
+  await userEvent.click(dialog.getByRole('button', { name: 'Criar conta' }))
+  expect(await dialog.findByText('O limite tem de ser maior do que zero.')).toBeInTheDocument()
+
+  await pickType(dialog, 'Dinheiro')
+  expect(dialog.queryByLabelText('Limite de crédito (opcional)')).toBeNull()
+  await pickType(dialog, 'Cartão de crédito')
+  expect(dialog.getByLabelText('Limite de crédito (opcional)')).toHaveValue('')
+
+  await userEvent.type(dialog.getByLabelText('Limite de crédito (opcional)'), '1500,00')
+  await userEvent.click(dialog.getByRole('button', { name: 'Criar conta' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  expect(calls('POST')).toEqual([
+    ['/accounts', expect.objectContaining({ type: 'CREDIT_CARD', creditLimit: '1500.00' })],
+  ])
+})
+
+test('a card without a limit sends none, and a limit can be changed or removed', async () => {
+  accounts = [
+    {
+      ...account('c', 'Visa'),
+      type: 'CREDIT_CARD',
+      creditLimit: '1500.00',
+      creditUsed: '0.00',
+      creditAvailable: '1500.00',
+    },
+  ]
+  renderWithProviders(<AccountsPage />)
+
+  // sem mexer no limite, ele não vai no pedido
+  await openMenu('Visa', 'Editar')
+  let dialog = within(await screen.findByRole('dialog', { name: 'Editar conta' }))
+  expect(dialog.getByLabelText('Limite de crédito (opcional)')).toHaveValue('1500,00')
+  await userEvent.click(dialog.getByRole('button', { name: 'Guardar' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+  await openMenu('Visa', 'Editar')
+  dialog = within(await screen.findByRole('dialog', { name: 'Editar conta' }))
+  await userEvent.clear(dialog.getByLabelText('Limite de crédito (opcional)'))
+  await userEvent.click(dialog.getByRole('button', { name: 'Guardar' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+  expect(calls('PATCH')).toEqual([
+    ['/accounts/c', { name: 'Visa', type: 'CREDIT_CARD' }],
+    ['/accounts/c', { name: 'Visa', type: 'CREDIT_CARD', creditLimit: '' }],
+  ])
+})
+
+test('shows how much of the limit is used, and says so when it was passed', async () => {
+  accounts = [
+    {
+      ...account('a', 'Visa'),
+      type: 'CREDIT_CARD',
+      balance: '-412.80',
+      creditLimit: '1500.00',
+      creditUsed: '412.80',
+      creditAvailable: '1087.20',
+    },
+    {
+      ...account('b', 'Amex'),
+      type: 'CREDIT_CARD',
+      balance: '-1600.00',
+      creditLimit: '1500.00',
+      creditUsed: '1600.00',
+      creditAvailable: '-100.00',
+    },
+    { ...account('c', 'Sem limite'), type: 'CREDIT_CARD', balance: '-50.00' },
+  ]
+  renderWithProviders(<AccountsPage />)
+  // o Testing Library troca os espaços especiais do Intl por espaços normais
+  const eur = (value: string) => money(value, 'pt-PT', 'EUR').replace(/\s/g, ' ')
+  const card = (name: string) => within(screen.getByRole('heading', { name }).closest('li')!)
+  await screen.findByRole('heading', { name: 'Visa' })
+
+  expect(card('Visa').getByRole('progressbar', { name: 'Limite usado de Visa' })).toHaveValue(28)
+  expect(card('Visa').getByText(`${eur('412.80')} de ${eur('1500')} · 28 %`)).toBeInTheDocument()
+  expect(card('Visa').queryByText(/Limite ultrapassado/)).toBeNull()
+
+  expect(card('Amex').getByRole('progressbar')).toHaveValue(100)
+  expect(card('Amex').getByText('· Limite ultrapassado')).toBeInTheDocument()
+  expect(card('Amex').getByText(/107 %/)).toBeInTheDocument()
+
+  expect(card('Sem limite').queryByRole('progressbar')).toBeNull()
+})
+
+test('each card shows how many transactions it has, and when it was archived', async () => {
+  accounts = [
+    { ...account('a', 'Conta à ordem'), transactionCount: 86 },
+    { ...account('b', 'Carteira'), transactionCount: 1 },
+    {
+      ...account('c', 'Antiga', true),
+      transactionCount: 214,
+      archivedAt: '2026-01-15T10:00:00+00:00',
+    },
+    { ...account('d', 'Mais antiga', true), transactionCount: 0 },
+  ]
+  renderWithProviders(<AccountsPage />)
+  await userEvent.click(await screen.findByRole('switch'))
+  const card = (name: string) => screen.getByRole('heading', { name }).closest('li')!
+
+  expect(card('Conta à ordem')).toHaveTextContent('86 transações')
+  expect(card('Carteira')).toHaveTextContent('1 transação')
+  expect(card('Antiga')).toHaveTextContent('214 transações · arquivada em janeiro de 2026')
+  // arquivada antes de a data ser guardada
+  expect(card('Mais antiga')).toHaveTextContent(/0 transações$/)
+})
+
+test('editing explains that the balance comes from the transactions', async () => {
+  accounts = [account('a', 'Carteira')]
+  renderWithProviders(<AccountsPage />)
+  await openMenu('Carteira', 'Editar')
+
+  const dialog = await screen.findByRole('dialog', { name: 'Editar conta' })
+  expect(dialog).toHaveAccessibleDescription('Carteira')
+  expect(
+    within(dialog).getByText(
+      'O saldo é calculado a partir das transações. Para o corrigires, regista uma transação.',
+    ),
+  ).toBeInTheDocument()
+  expect(within(dialog).queryByLabelText('Moeda')).toBeNull()
+  expect(within(dialog).queryByLabelText('Saldo inicial')).toBeNull()
 })

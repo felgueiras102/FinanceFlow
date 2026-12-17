@@ -32,7 +32,7 @@ final class TransferController extends AbstractController
         TransferRepository $transfers,
         #[MapQueryString(validationFailedStatusCode: 422)] TransferFilter $filter = new TransferFilter(),
     ): JsonResponse {
-        $page = $transfers->search($user, $filter->page, $filter->limit);
+        $page = $transfers->search($user, $filter);
 
         return $this->json([
             'items' => array_map(TransferOutput::from(...), iterator_to_array($page, false)),

@@ -26,10 +26,11 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { money } from '@/lib/format'
+import { money, monthName } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { AccountFormDialog } from './AccountFormDialog'
 import { useArchiveAccount } from './api'
+import { CreditUsage } from './CreditUsage'
 import { ACCOUNT_TYPE_LABEL, type Account, type AccountType } from './types'
 
 const ICONS: Record<AccountType, LucideIcon> = {
@@ -37,6 +38,14 @@ const ICONS: Record<AccountType, LucideIcon> = {
   SAVINGS: PiggyBank,
   CASH: Coins,
   CREDIT_CARD: CreditCard,
+}
+
+/** "86 transações", e nas arquivadas "214 transações · arquivada em janeiro de 2026". */
+function details({ transactionCount, archived, archivedAt }: Account, locale: string) {
+  const count = `${transactionCount} ${transactionCount === 1 ? 'transação' : 'transações'}`
+  if (!archived || !archivedAt) return count
+  const month = monthName(archivedAt.slice(0, 10), locale, 'long')
+  return `${count} · arquivada em ${month} de ${archivedAt.slice(0, 4)}`
 }
 
 export function AccountCard({ account, locale }: { account: Account; locale: string }) {
@@ -98,6 +107,8 @@ export function AccountCard({ account, locale }: { account: Account; locale: str
         <span className="sr-only">Saldo: </span>
         {money(account.balance, locale, account.currency)}
       </p>
+      <p className="mt-1 text-xs text-muted-foreground">{details(account, locale)}</p>
+      <CreditUsage account={account} locale={locale} />
 
       <AccountFormDialog
         account={account}

@@ -22,6 +22,11 @@ const account = (id: string, name: string, balance: string, archived = false): A
   currency: 'EUR',
   archived,
   balance,
+  transactionCount: 0,
+  archivedAt: null,
+  creditLimit: null,
+  creditUsed: null,
+  creditAvailable: null,
 })
 
 const transfer = (id: string, rest: Partial<Transfer> = {}): Transfer => ({
@@ -56,7 +61,9 @@ function fakeApi(path: string, init: RequestInit = {}): unknown {
   if (path === '/me') return { timezone: 'Europe/Lisbon', locale: 'pt-PT', baseCurrency: 'EUR' }
   if (path === '/accounts?includeArchived=true') return accounts
   if (!init.method && path.startsWith('/transfers?')) {
-    return { items: transfers, page: 1, limit: 25, total: transfers.length }
+    // como a API: os estornos não vêm na lista
+    const items = transfers.filter((t) => !t.reversalOfId)
+    return { items, page: 1, limit: 25, total: items.length }
   }
   const body = init.body ? JSON.parse(init.body as string) : {}
   const id = path.split('/')[2]
@@ -120,6 +127,9 @@ test('lists the transfers with the account names under the Accounts breadcrumb',
 test('creates a transfer: the origin is not a destination and the balances are previewed', async () => {
   transfers = []
   renderWithProviders(<TransfersPage />, '/transfers')
+  // por omissão, os últimos 3 meses
+  expect(await screen.findByText('Nenhuma transferência com estes filtros')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Ver todas as transferências' }))
   expect(await screen.findByText('Ainda não fizeste transferências')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Nova transferência' }))
   const dialog = within(await screen.findByRole('dialog', { name: 'Nova transferência' }))
@@ -129,14 +139,12 @@ test('creates a transfer: the origin is not a destination and the balances are p
   expect(calls('POST')).toEqual([])
 
   await userEvent.click(dialog.getByRole('combobox', { name: 'De' }))
-  // só as contas ativas, com o saldo
+  // só as contas ativas, pelo nome
   expect(screen.queryByRole('option', { name: /Antiga/ })).toBeNull()
-  await userEvent.click(
-    await screen.findByRole('option', { name: /^Conta à ordem — 1\s000,00\s€$/ }),
-  )
+  await userEvent.click(await screen.findByRole('option', { name: 'Conta à ordem' }))
   await userEvent.click(dialog.getByRole('combobox', { name: 'Para' }))
   expect(screen.queryByRole('option', { name: /Conta à ordem/ })).toBeNull()
-  await userEvent.click(await screen.findByRole('option', { name: /^Poupança — 0,00\s€$/ }))
+  await userEvent.click(await screen.findByRole('option', { name: 'Poupança' }))
   await userEvent.type(dialog.getByLabelText('Montante'), '250,5')
 
   const preview = within(dialog.getByRole('region', { name: 'Saldos depois da transferência' }))
@@ -201,7 +209,7 @@ test('edits only what changed, with the accounts locked', async () => {
   await waitFor(() => expect(edit).toHaveFocus())
 })
 
-test('reverses after confirmation; neither transfer can be changed again', async () => {
+test('reverses after confirmation; the original shows as reversed and cannot change', async () => {
   renderWithProviders(<TransfersPage />, '/transfers')
   await userEvent.click(
     (await row(/Poupança mensal/)).getByRole('button', {
@@ -214,10 +222,44 @@ test('reverses after confirmation; neither transfer can be changed again', async
   expect(calls('POST')).toEqual([])
   await userEvent.click(dialog.getByRole('button', { name: 'Estornar' }))
 
-  const reversal = await row(/Estorno: Poupança mensal/)
-  expect(reversal.getByText('Estorno')).toBeInTheDocument()
+  // o estorno não aparece: a original passa a "Estornada"
   const original = await row(/^.*Poupança mensal.*Estornada/)
+  expect(screen.queryByText(/Estorno:/)).toBeNull()
   expect(original.getByText('Poupança mensal')).toHaveClass('line-through')
   expect(screen.queryByRole('button', { name: /^(Editar|Estornar)/ })).toBeNull()
   expect(calls('POST')).toEqual([['/transfers/Poupança mensal/reversal', undefined]])
+})
+
+test('filters by account and period through the address, defaulting to the last 3 months', async () => {
+  renderWithProviders(<TransfersPage />, '/transfers')
+  const lastRequest = () =>
+    new URLSearchParams(
+      String(
+        vi
+          .mocked(apiFetch)
+          .mock.calls.filter(([path]) => path.startsWith('/transfers?'))
+          .at(-1)?.[0],
+      ).split('?')[1],
+    )
+
+  expect(
+    await screen.findByRole('button', { name: 'Período: Últimos 3 meses' }),
+  ).toBeInTheDocument()
+  expect(
+    screen.getByText('Movimentos entre as tuas contas. Não contam como receita nem como despesa.'),
+  ).toBeInTheDocument()
+  await waitFor(() => expect(lastRequest().get('from')).toMatch(/^\d{4}-\d{2}-\d{2}$/))
+  expect(lastRequest().has('accountId')).toBe(false)
+
+  await userEvent.click(screen.getByRole('combobox', { name: 'Conta: todas' }))
+  await userEvent.click(await screen.findByRole('option', { name: 'Poupança' }))
+  await waitFor(() => expect(lastRequest().get('accountId')).toBe('a2'))
+  expect(screen.getByRole('combobox', { name: 'Conta: Poupança' })).toBeInTheDocument()
+
+  await userEvent.click(screen.getByRole('button', { name: 'Período: Últimos 3 meses' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Todo o período' }))
+  await waitFor(() => expect(lastRequest().has('from')).toBe(false))
+  expect(lastRequest().has('to')).toBe(false)
+  expect(lastRequest().get('accountId')).toBe('a2')
+  expect(screen.getByRole('button', { name: 'Período: Todo o período' })).toBeInTheDocument()
 })

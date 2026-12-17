@@ -1,9 +1,13 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
+import { FilterSelect } from '@/components/FilterSelect'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/states'
 import { Button } from '@/components/ui/button'
+import { SelectItem } from '@/components/ui/select'
 import { useAccounts } from '@/features/accounts/api'
 import { useSession } from '@/features/auth/useSession'
+import { PeriodFilter } from '@/features/transactions/PeriodFilter'
+import { lastMonths, periodPresets, type Period } from '@/features/transactions/period'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { today as todayIn } from '@/lib/format'
 import { useReturnFocus } from '@/lib/use-return-focus'
@@ -14,24 +18,72 @@ import { TransfersList, TransfersTable } from './TransfersTable'
 
 const NEW = 'Nova transferência'
 
+/** Uma data válida YYYY-MM-DD; qualquer outra coisa escrita à mão no endereço é ignorada. */
+const date = (value: string | null) =>
+  value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) ? value : undefined
+
+/**
+ * Os filtros vivem no endereço. Sem período no endereço, são os últimos 3 meses;
+ * "Todo o período" fica como ?period=all, para não voltar ao período por omissão.
+ */
+function useTransferFilters(today: string) {
+  const [params, setParams] = useSearchParams()
+  const recent = lastMonths(today, 3)
+  const [from, to] = [date(params.get('from')), date(params.get('to'))]
+  const period: Period =
+    params.get('period') === 'all'
+      ? {}
+      : from || to
+        ? { from, to }
+        : { from: recent.from, to: recent.to }
+  const page = Math.max(1, Math.trunc(Number(params.get('page'))) || 1)
+  const accountId = params.get('accountId') || undefined
+
+  /** Qualquer filtro novo volta à página 1. */
+  const update = (patch: { accountId?: string; period?: Period; page?: number }) =>
+    setParams((prev) => {
+      const next = new URLSearchParams(prev)
+      next.delete('page')
+      if ('accountId' in patch) {
+        if (patch.accountId) next.set('accountId', patch.accountId)
+        else next.delete('accountId')
+      }
+      if (patch.period) {
+        for (const key of ['from', 'to', 'period']) next.delete(key)
+        const { from, to } = patch.period
+        if (!from && !to) next.set('period', 'all')
+        else if (from !== recent.from || to !== recent.to) {
+          if (from) next.set('from', from)
+          if (to) next.set('to', to)
+        }
+      }
+      if (patch.page && patch.page > 1) next.set('page', String(patch.page))
+      return next
+    })
+
+  return { page, accountId, period, presets: [recent, ...periodPresets(today)], update }
+}
+
 /** Sem entrada no menu: chega-se pelo "Ver todas" da página de Contas. */
 export function TransfersPage() {
   const isMobile = useIsMobile()
   const { data: me } = useSession()
-  const [search, setSearch] = useSearchParams()
-  const page = Math.max(1, Math.trunc(Number(search.get('page'))) || 1)
+  const locale = me?.locale ?? 'pt-PT'
+  const today = todayIn(me?.timezone)
+  const filters = useTransferFilters(today)
+  const { page, accountId, period, update } = filters
   const [creating, setCreating] = useState(false)
   const { opener, onCloseAutoFocus } = useReturnFocus<HTMLButtonElement>()
-  const { data, isError, isFetching, isPlaceholderData, refetch } = useTransfers(page)
+  const { data, isError, isFetching, isPlaceholderData, refetch } = useTransfers({
+    page,
+    accountId,
+    ...period,
+  })
   // Com as arquivadas, para as transferências antigas mostrarem os nomes.
   const { data: accounts = [] } = useAccounts(true)
 
-  const goTo = (next: number) => setSearch(next === 1 ? {} : { page: String(next) })
-  const shared = {
-    accounts,
-    locale: me?.locale ?? 'pt-PT',
-    today: todayIn(me?.timezone),
-  }
+  const goTo = (next: number) => update({ page: next })
+  const shared = { accounts, locale, today }
 
   function content() {
     if (!data) {
@@ -50,6 +102,18 @@ export function TransfersPage() {
               action={
                 <Button variant="outline" onClick={() => goTo(1)}>
                   Ir para a primeira página
+                </Button>
+              }
+            />
+          ) : accountId || period.from || period.to ? (
+            <EmptyState
+              title="Nenhuma transferência com estes filtros"
+              action={
+                <Button
+                  variant="outline"
+                  onClick={() => update({ accountId: undefined, period: {} })}
+                >
+                  Ver todas as transferências
                 </Button>
               }
             />
@@ -108,16 +172,36 @@ export function TransfersPage() {
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-semibold">Transferências</h1>
-          {!!data?.total && (
-            <p className="text-sm text-muted-foreground">
-              {data.total === 1 ? '1 transferência' : `${data.total} transferências`}
-            </p>
-          )}
+          <p className="text-sm text-muted-foreground">
+            Movimentos entre as tuas contas. Não contam como receita nem como despesa.
+          </p>
         </div>
         <Button ref={opener} onClick={() => setCreating(true)}>
           {NEW}
         </Button>
       </header>
+      <div className="flex flex-wrap items-center gap-2">
+        <FilterSelect
+          label="Conta"
+          all="todas"
+          value={accountId}
+          selected={accounts.find((a) => a.id === accountId)?.name}
+          onChange={(next) => update({ accountId: next })}
+        >
+          {accounts.map((a) => (
+            <SelectItem key={a.id} value={a.id}>
+              {a.archived ? `${a.name} (arquivada)` : a.name}
+            </SelectItem>
+          ))}
+        </FilterSelect>
+        <PeriodFilter
+          value={period}
+          onChange={(next) => update({ period: next })}
+          locale={locale}
+          today={today}
+          presets={filters.presets}
+        />
+      </div>
       {content()}
       <TransferDialog
         open={creating}
