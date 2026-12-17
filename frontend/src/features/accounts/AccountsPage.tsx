@@ -1,9 +1,16 @@
 import { useState } from 'react'
+import { ArrowLeftRight } from 'lucide-react'
 import { EmptyState, ErrorState } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
+import { useSession } from '@/features/auth/useSession'
+import { RecentTransfers } from '@/features/transfers/RecentTransfers'
+import { TransferDialog } from '@/features/transfers/TransferDialog'
+import { fromCents, toCents } from '@/features/transfers/types'
+import { money } from '@/lib/format'
 import { useReturnFocus } from '@/lib/use-return-focus'
+import { cn } from '@/lib/utils'
 import { AccountCard } from './AccountCard'
 import { AccountFormDialog } from './AccountFormDialog'
 import { useAccounts } from './api'
@@ -20,18 +27,25 @@ function summary(accounts: Account[]) {
     : `${text} e ${archived} ${archived === 1 ? 'arquivada' : 'arquivadas'}`
 }
 
+/** Soma de todos os saldos, em cêntimos inteiros. Todas as contas estão na moeda base. */
+const netWorth = (accounts: Account[]) =>
+  fromCents(accounts.reduce((sum, account) => sum + toCents(account.balance), 0))
+
 export function AccountsPage() {
   const [showArchived, setShowArchived] = useState(false)
-  const [creating, setCreating] = useState(false)
+  const [dialog, setDialog] = useState<'account' | 'transfer' | null>(null)
   const { opener, onCloseAutoFocus } = useReturnFocus<HTMLButtonElement>()
   // Pede sempre as arquivadas: o resumo conta-as mesmo quando estão escondidas.
   const { data: accounts, isError, isFetching, refetch } = useAccounts(true)
+  const { data: me } = useSession()
+  const locale = me?.locale ?? 'pt-PT'
+  const onOpenChange = (open: boolean) => !open && setDialog(null)
 
-  const newAccountButton = (
-    <Button ref={opener} onClick={() => setCreating(true)}>
-      Nova conta
-    </Button>
-  )
+  const open = (next: 'account' | 'transfer') => (event: { currentTarget: HTMLButtonElement }) => {
+    opener.current = event.currentTarget
+    setDialog(next)
+  }
+  const newAccountButton = <Button onClick={open('account')}>Nova conta</Button>
 
   function content() {
     if (!accounts) {
@@ -41,7 +55,7 @@ export function AccountsPage() {
         <div role="status" className={GRID}>
           <span className="sr-only">A carregar…</span>
           {Array.from({ length: 4 }, (_, i) => (
-            <Skeleton key={i} className="h-17 rounded-xl" />
+            <Skeleton key={i} className="h-28 rounded-xl" />
           ))}
         </div>
       )
@@ -63,7 +77,7 @@ export function AccountsPage() {
           {visible.map((account) => (
             // com a etiqueta "Arquivada", uma só coluna não chega para o nome
             <li key={account.id} className={account.archived ? 'sm:col-span-2' : undefined}>
-              <AccountCard account={account} />
+              <AccountCard account={account} locale={locale} />
             </li>
           ))}
         </ul>
@@ -80,14 +94,29 @@ export function AccountsPage() {
     )
   }
 
+  const total = accounts?.length ? netWorth(accounts) : undefined
+
   return (
     <section className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-semibold">Contas</h1>
-          {!!accounts?.length && (
-            <p className="text-sm text-muted-foreground">{summary(accounts)}</p>
-          )}
+          {accounts?.length ? (
+            <>
+              <p className="text-sm text-muted-foreground">{summary(accounts)}</p>
+              <p className="text-sm text-muted-foreground">
+                Património líquido{' '}
+                <span
+                  className={cn(
+                    'font-semibold text-foreground tabular-nums',
+                    total !== undefined && total < 0 && 'text-erro-texto',
+                  )}
+                >
+                  {money(total ?? 0, locale, accounts[0].currency)}
+                </span>
+              </p>
+            </>
+          ) : null}
         </div>
         {!!accounts?.length && (
           <div className="flex flex-wrap items-center gap-4">
@@ -95,15 +124,27 @@ export function AccountsPage() {
               <Switch checked={showArchived} onCheckedChange={setShowArchived} />
               Mostrar arquivadas
             </label>
+            <Button variant="outline" onClick={open('transfer')}>
+              <ArrowLeftRight aria-hidden="true" />
+              Transferir entre contas
+            </Button>
             {/* Sem contas à vista, o botão está no estado vazio. */}
             {accounts.some((account) => showArchived || !account.archived) && newAccountButton}
           </div>
         )}
       </header>
       {content()}
+      {!!accounts?.length && (
+        <RecentTransfers accounts={accounts} locale={locale} timezone={me?.timezone} />
+      )}
       <AccountFormDialog
-        open={creating}
-        onOpenChange={setCreating}
+        open={dialog === 'account'}
+        onOpenChange={onOpenChange}
+        onCloseAutoFocus={onCloseAutoFocus}
+      />
+      <TransferDialog
+        open={dialog === 'transfer'}
+        onOpenChange={onOpenChange}
         onCloseAutoFocus={onCloseAutoFocus}
       />
     </section>
