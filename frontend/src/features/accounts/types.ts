@@ -11,6 +11,16 @@ export type Account = {
   archived: boolean
   /** Calculado pela API: abertura + entradas − saídas. Pode ser negativo. */
   balance: string
+  /** Todas as transações da conta, estornos e pernas de transferências incluídos. */
+  transactionCount: number
+  /** ISO 8601. null se não está arquivada, ou se foi arquivada antes de a data ser guardada. */
+  archivedAt: string | null
+  /** Só nos cartões, e opcional. Os três vêm a null quando não há limite. */
+  creditLimit: string | null
+  /** O que se deve: o saldo negativo, ou zero se o cartão foi pago a mais. */
+  creditUsed: string | null
+  /** Limite − usado. Negativo quando o limite foi ultrapassado. */
+  creditAvailable: string | null
 }
 
 export const ACCOUNT_TYPE_LABEL: Record<AccountType, string> = {

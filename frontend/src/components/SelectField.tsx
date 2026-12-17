@@ -21,6 +21,8 @@ type Props<T extends FieldValues> = {
   /** Texto da opção que deixa o campo vazio. Sem ele, o campo é de escolha obrigatória. */
   emptyOption?: string
   disabled?: boolean
+  /** Chamado depois de o valor mudar, para acertar outros campos. */
+  onValueChange?: (value: string) => void
   /** SelectItem, ou um componente que os devolva. */
   children: ReactNode
 }
@@ -34,6 +36,7 @@ export function SelectField<T extends FieldValues>({
   placeholder,
   emptyOption,
   disabled,
+  onValueChange,
   children,
 }: Props<T>) {
   const messageId = `${name}-message`
@@ -49,7 +52,11 @@ export function SelectField<T extends FieldValues>({
           </FieldLabel>
           <Select
             value={emptyOption && !value ? EMPTY : value}
-            onValueChange={(next) => onChange(next === EMPTY ? '' : next)}
+            onValueChange={(next) => {
+              const value = next === EMPTY ? '' : next
+              onChange(value)
+              onValueChange?.(value)
+            }}
             disabled={disabled}
           >
             <SelectTrigger

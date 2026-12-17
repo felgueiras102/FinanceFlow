@@ -35,6 +35,9 @@ final class CreateAccount
             $openingBalance,
             new \DateTimeImmutable($in->openingDate),
         );
+        if (null !== $in->creditLimit) {
+            $account->changeCreditLimit(Money::of($in->creditLimit, $currency));
+        }
         $this->em->persist($account);
         $this->em->flush();
 

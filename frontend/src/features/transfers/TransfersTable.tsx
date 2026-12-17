@@ -37,12 +37,8 @@ function toRows({ transfers, accounts, locale, today, readOnly }: ListProps) {
       label: `${from} → ${to}`,
       date: shortDate(transfer.date, locale, transfer.date.slice(0, 4) !== today.slice(0, 4)),
       reversed: transfer.status === 'REVERSED',
-      status:
-        transfer.status === 'REVERSED'
-          ? 'Estornada'
-          : transfer.reversalOfId
-            ? 'Estorno'
-            : undefined,
+      // as listas não trazem os estornos: a original diz que foi estornada
+      status: transfer.status === 'REVERSED' ? 'Estornada' : undefined,
       amount: money(transfer.amount, locale, transfer.currency),
       editable: !readOnly && isEditable(transfer),
     }
@@ -58,9 +54,18 @@ function Description({ transfer, reversed }: Row) {
   )
 }
 
+function StatusBadge({ status }: { status: string }) {
+  return (
+    <Badge variant="secondary" className="gap-1.5">
+      <span aria-hidden="true" className="size-1.5 rounded-full bg-current opacity-60" />
+      {status}
+    </Badge>
+  )
+}
+
 function Status({ status }: Row) {
   return status ? (
-    <Badge variant="secondary">{status}</Badge>
+    <StatusBadge status={status} />
   ) : (
     <span className="text-muted-foreground">Confirmada</span>
   )
@@ -148,7 +153,7 @@ export function TransfersList(props: ListProps) {
               <ArrowRight aria-hidden="true" className="size-3.5" />
               <span className="sr-only">para</span>
               {row.to}
-              {row.status && <Badge variant="secondary">{row.status}</Badge>}
+              {row.status && <StatusBadge status={row.status} />}
             </p>
             <p className="text-xs text-muted-foreground">
               {row.date} · <Description {...row} />

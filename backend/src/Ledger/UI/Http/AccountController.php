@@ -13,6 +13,8 @@ use App\Ledger\Domain\Account;
 use App\Ledger\Domain\AccountType;
 use App\Ledger\Infrastructure\AccountBalances;
 use App\Ledger\Infrastructure\AccountRepository;
+use App\Ledger\Infrastructure\AccountSummary;
+use Brick\Money\Money;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -42,10 +44,10 @@ final class AccountController extends AbstractController
         #[MapQueryParameter] bool $includeArchived = false,
         #[MapQueryParameter] ?string $asOf = null,
     ): JsonResponse {
-        $balances = $this->balances->forUser($user, self::parseAsOf($asOf));   // uma query para todas as contas
+        $summaries = $this->balances->summariesForUser($user, self::parseAsOf($asOf));   // uma query para todas as contas
 
         return $this->json(array_map(
-            static fn (Account $a): AccountOutput => AccountOutput::from($a, $balances[$a->getId()->toRfc4122()]),
+            static fn (Account $a): AccountOutput => AccountOutput::from($a, $summaries[$a->getId()->toRfc4122()]),
             $this->accounts->listFor($user, $includeArchived),
         ));
     }
@@ -56,7 +58,7 @@ final class AccountController extends AbstractController
         $account = $create($user, $in);
 
         // uma conta nova ainda não tem transações
-        return $this->json(AccountOutput::from($account, $account->getOpeningBalance()), 201);
+        return $this->json(AccountOutput::from($account, new AccountSummary($account->getOpeningBalance(), 0)), 201);
     }
 
     #[Route('/{id}', methods: ['GET'], requirements: ['id' => Requirement::UUID])]
@@ -65,7 +67,7 @@ final class AccountController extends AbstractController
         $date = self::parseAsOf($asOf);
         $account = $this->get($id, $user);
 
-        return $this->json(AccountOutput::from($account, $this->balances->for($account, $date)));
+        return $this->json(AccountOutput::from($account, $this->balances->summaryFor($account, $date)));
     }
 
     #[Route('/{id}', methods: ['PATCH'], requirements: ['id' => Requirement::UUID])]
@@ -75,12 +77,16 @@ final class AccountController extends AbstractController
         if (null !== $in->name) {
             $account->rename($in->name);
         }
+        // primeiro o tipo: assim muda-se para cartão e define-se o limite no mesmo pedido
         if (null !== $in->type) {
             $account->changeType(AccountType::from($in->type));
         }
+        if (null !== $in->creditLimit) {
+            $account->changeCreditLimit('' === $in->creditLimit ? null : Money::of($in->creditLimit, $account->getCurrency()));
+        }
         $this->em->flush();
 
-        return $this->json(AccountOutput::from($account, $this->balances->for($account)));
+        return $this->json(AccountOutput::from($account, $this->balances->summaryFor($account)));
     }
 
     #[Route('/{id}/archive', methods: ['POST'], requirements: ['id' => Requirement::UUID])]

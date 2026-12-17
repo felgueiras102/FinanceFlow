@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { LockedField } from '@/components/LockedField'
 import { SelectField } from '@/components/SelectField'
 import { TextField } from '@/components/TextField'
@@ -8,6 +8,7 @@ import {
   Dialog,
   DialogClose,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -16,8 +17,7 @@ import { SelectItem } from '@/components/ui/select'
 import { Notice } from '@/features/auth/Notice'
 import { applyApiErrors } from '@/features/auth/apply-api-errors'
 import { useSession } from '@/features/auth/useSession'
-import { today } from '@/lib/format'
-import { cn } from '@/lib/utils'
+import { currencyLabel, today } from '@/lib/format'
 import { useCreateAccount, useUpdateAccount } from './api'
 import { accountSchema, toApiAmount, type AccountValues } from './schema'
 import { ACCOUNT_TYPE_LABEL, ACCOUNT_TYPES, type Account } from './types'
@@ -34,13 +34,16 @@ export function AccountFormDialog({ account, open, onOpenChange, onCloseAutoFocu
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        // Sem descrição: cada campo tem a sua ajuda.
-        aria-describedby={undefined}
+        // Na criação não há descrição: cada campo tem a sua ajuda.
+        {...(!account && { 'aria-describedby': undefined })}
         onCloseAutoFocus={onCloseAutoFocus}
         className="p-6 max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-135"
       >
         <DialogHeader>
           <DialogTitle className="text-xl">{account ? 'Editar conta' : 'Nova conta'}</DialogTitle>
+          {account && (
+            <DialogDescription className="wrap-anywhere">{account.name}</DialogDescription>
+          )}
         </DialogHeader>
         {/* Só é montado com o diálogo aberto, por isso cada abertura começa com os valores iniciais. */}
         <AccountForm account={account} onSaved={() => onOpenChange(false)} />
@@ -58,22 +61,35 @@ function AccountForm({ account, onSaved }: { account?: Account; onSaved: () => v
     defaultValues: {
       name: account?.name ?? '',
       type: account?.type ?? 'CHECKING',
-      // Ao editar, estes dois campos não aparecem nem são enviados.
+      // Ao editar, o saldo inicial não aparece nem é enviado.
       openingBalance: '0,00',
-      openingDate: today(me?.timezone),
+      creditLimit: account?.creditLimit?.replace('.', ',') ?? '',
     },
   })
+  const isCard = useWatch({ control: form.control, name: 'type' }) === 'CREDIT_CARD'
 
-  const onSubmit = form.handleSubmit(async ({ name, type, openingBalance, openingDate }) => {
+  const onSubmit = form.handleSubmit(async ({ name, type, openingBalance, ...rest }) => {
+    // Fora dos cartões o campo não se vê: a API apaga o limite quando o tipo deixa de ser cartão.
+    const creditLimit = type === 'CREDIT_CARD' ? toApiAmount(rest.creditLimit) : ''
     try {
       if (account) {
-        await update.mutateAsync({ id: account.id, name, type })
+        const changed =
+          type === 'CREDIT_CARD' && Number(creditLimit || 0) !== Number(account.creditLimit ?? 0)
+        await update.mutateAsync({
+          id: account.id,
+          name,
+          type,
+          // "" apaga o limite; sem o campo, fica como está
+          ...(changed && { creditLimit }),
+        })
       } else {
         await create.mutateAsync({
           name,
           type,
           openingBalance: toApiAmount(openingBalance),
-          openingDate,
+          // o saldo inicial é o de hoje: "quanto tem a conta neste momento"
+          openingDate: today(me?.timezone),
+          ...(creditLimit && { creditLimit }),
         })
       }
       onSaved()
@@ -83,6 +99,7 @@ function AccountForm({ account, onSaved }: { account?: Account; onSaved: () => v
   })
 
   const { errors, isSubmitting } = form.formState
+  const currency = me?.baseCurrency
 
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-4">
@@ -93,6 +110,8 @@ function AccountForm({ account, onSaved }: { account?: Account; onSaved: () => v
         name="type"
         label="Tipo"
         help="Conta à ordem, poupança, dinheiro ou cartão de crédito."
+        // o limite é só dos cartões: cada mudança de tipo começa sem ele
+        onValueChange={() => form.setValue('creditLimit', '')}
       >
         {ACCOUNT_TYPES.map((type) => (
           <SelectItem key={type} value={type}>
@@ -100,25 +119,37 @@ function AccountForm({ account, onSaved }: { account?: Account; onSaved: () => v
           </SelectItem>
         ))}
       </SelectField>
-      <div className={cn('grid gap-4', !account && 'sm:grid-cols-2')}>
-        {!account && (
+      {isCard && (
+        <TextField
+          form={form}
+          name="creditLimit"
+          label="Limite de crédito (opcional)"
+          help="Só para ver quanto já usaste. Podes registar despesas acima dele."
+          inputMode="decimal"
+          autoComplete="off"
+        />
+      )}
+      {account ? (
+        <Notice tone="info">
+          O saldo é calculado a partir das transações. Para o corrigires, regista uma transação.
+        </Notice>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2">
           <TextField
             form={form}
             name="openingBalance"
             label="Saldo inicial"
-            help="Quanto tinha a conta na data de abertura."
+            help="Quanto tem a conta neste momento."
+            inputMode="decimal"
             autoComplete="off"
           />
-        )}
-        <LockedField
-          id="currency"
-          label="Moeda"
-          value={account?.currency ?? me?.baseCurrency ?? ''}
-          help="É a tua moeda base."
-        />
-      </div>
-      {!account && (
-        <TextField form={form} name="openingDate" label="Data de abertura" type="date" />
+          <LockedField
+            id="currency"
+            label="Moeda"
+            value={currency ? currencyLabel(currency, me.locale ?? 'pt-PT') : ''}
+            help="É a tua moeda base."
+          />
+        </div>
       )}
       <DialogFooter className="m-0 border-0 bg-transparent p-0 pt-2">
         <DialogClose asChild>

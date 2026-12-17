@@ -57,6 +57,11 @@ final class AccountControllerTest extends IsolationTestCase
             'currency' => 'EUR',
             'archived' => false,
             'balance' => '1000.00',
+            'transactionCount' => 0,
+            'archivedAt' => null,
+            'creditLimit' => null,
+            'creditUsed' => null,
+            'creditAvailable' => null,
         ], self::json($client));
     }
 

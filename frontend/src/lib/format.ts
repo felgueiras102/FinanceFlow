@@ -25,3 +25,14 @@ export function shortDate(date: string, locale: string, withYear = false) {
   const [year, , day] = date.split('-')
   return `${day} ${monthName(date, locale)}${withYear ? ` ${year}` : ''}`
 }
+
+/** "EUR · Euro (€)": o código, o nome e o símbolo da moeda. */
+export function currencyLabel(code: string, locale: string) {
+  const tag = bcp47(locale)
+  const name = new Intl.DisplayNames(tag, { type: 'currency' }).of(code) ?? code
+  const symbol =
+    new Intl.NumberFormat(tag, { style: 'currency', currency: code })
+      .formatToParts(0)
+      .find((part) => part.type === 'currency')?.value ?? code
+  return `${code} · ${name[0].toUpperCase()}${name.slice(1)} (${symbol})`
+}

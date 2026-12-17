@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { ArrowLeftRight } from 'lucide-react'
 import { EmptyState, ErrorState } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -10,7 +9,6 @@ import { TransferDialog } from '@/features/transfers/TransferDialog'
 import { fromCents, toCents } from '@/features/transfers/types'
 import { money } from '@/lib/format'
 import { useReturnFocus } from '@/lib/use-return-focus'
-import { cn } from '@/lib/utils'
 import { AccountCard } from './AccountCard'
 import { AccountFormDialog } from './AccountFormDialog'
 import { useAccounts } from './api'
@@ -102,20 +100,12 @@ export function AccountsPage() {
         <div>
           <h1 className="text-3xl font-semibold">Contas</h1>
           {accounts?.length ? (
-            <>
-              <p className="text-sm text-muted-foreground">{summary(accounts)}</p>
-              <p className="text-sm text-muted-foreground">
-                Património líquido{' '}
-                <span
-                  className={cn(
-                    'font-semibold text-foreground tabular-nums',
-                    total !== undefined && total < 0 && 'text-erro-texto',
-                  )}
-                >
-                  {money(total ?? 0, locale, accounts[0].currency)}
-                </span>
-              </p>
-            </>
+            <p className="text-sm text-muted-foreground">
+              {summary(accounts)} · património líquido{' '}
+              <span className="tabular-nums">
+                {money(total ?? 0, locale, accounts[0].currency)}
+              </span>
+            </p>
           ) : null}
         </div>
         {!!accounts?.length && (
@@ -125,7 +115,6 @@ export function AccountsPage() {
               Mostrar arquivadas
             </label>
             <Button variant="outline" onClick={open('transfer')}>
-              <ArrowLeftRight aria-hidden="true" />
               Transferir entre contas
             </Button>
             {/* Sem contas à vista, o botão está no estado vazio. */}
