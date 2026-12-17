@@ -20,6 +20,8 @@ final readonly class TransactionOutput
         public string $description,
         public string $status,
         public ?string $reversalOfId,
+        // as pernas editam-se e estornam-se através da transferência
+        public ?string $transferId,
     ) {
     }
 
@@ -38,6 +40,7 @@ final readonly class TransactionOutput
             description: $t->getDescription(),
             status: $t->getStatus()->value,
             reversalOfId: $t->getReversalOf()?->getId()->toRfc4122(),
+            transferId: $t->getTransfer()?->getId()->toRfc4122(),
         );
     }
 }

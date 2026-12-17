@@ -32,6 +32,8 @@ class Transaction implements UserOwned
     #[ORM\Column(enumType: TransactionStatus::class)] private TransactionStatus $status = TransactionStatus::CONFIRMED;
     // a transação que esta compensa
     #[ORM\ManyToOne(targetEntity: self::class)] private ?Transaction $reversalOf = null;
+    // só nas pernas de transferência
+    #[ORM\ManyToOne(inversedBy: 'legs')] private ?Transfer $transfer = null;
     #[ORM\Column] private \DateTimeImmutable $createdAt;
     private function __construct(User $user, Account $account, ?Category $category, TransactionType $type,
         Money $amount, \DateTimeImmutable $date, string $description)
@@ -68,6 +70,40 @@ class Transaction implements UserOwned
         self::assertCategoryUsable($category, $type);
 
         return new self($user, $account, $category, $type, $amount, $date, $description);
+    }
+
+    /** Só a Transfer cria pernas. As pernas não têm categoria. */
+    public static function transferLeg(Transfer $transfer, Account $account, TransactionType $type): self
+    {
+        if (!$type->isTransferLeg()) {
+            throw new \DomainException('Not a transfer leg type.');
+        }
+        $leg = new self($transfer->getUser(), $account, null, $type,
+            $transfer->getAmount(), $transfer->getTransferDate(), $transfer->getDescription());
+        $leg->transfer = $transfer;
+
+        return $leg;
+    }
+
+    /** Só a Transfer chama isto: as pernas nunca se editam sozinhas. */
+    public function syncFromTransfer(Money $amount, \DateTimeImmutable $date, string $description): void
+    {
+        if (null === $this->transfer) {
+            throw new \LogicException('Not a transfer leg.');
+        }
+        self::assertAmount($amount, $this->account);
+        $this->amount = (string) $amount->getAmount();
+        $this->transactionDate = $date;
+        $this->description = $description;
+    }
+
+    /** Só a Transfer chama isto, ao ser estornada. */
+    public function markReversed(): void
+    {
+        if (null === $this->transfer) {
+            throw new \LogicException('Not a transfer leg.');
+        }
+        $this->status = TransactionStatus::REVERSED;
     }
 
     /** Null mantém o valor atual. Se alguma regra falhar, nada é alterado. */
@@ -214,5 +250,10 @@ class Transaction implements UserOwned
     public function getReversalOf(): ?self
     {
         return $this->reversalOf;
+    }
+
+    public function getTransfer(): ?Transfer
+    {
+        return $this->transfer;
     }
 }

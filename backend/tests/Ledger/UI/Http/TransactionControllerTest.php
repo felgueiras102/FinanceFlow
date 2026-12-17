@@ -41,6 +41,7 @@ final class TransactionControllerTest extends LedgerTestCase
             'description' => 'Supermercado',
             'status' => 'CONFIRMED',
             'reversalOfId' => null,
+            'transferId' => null,
         ], $created);
 
         $this->requestAs($client, $alice, 'GET', self::URI.'/'.$created['id']);

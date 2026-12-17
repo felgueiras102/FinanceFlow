@@ -37,9 +37,10 @@ abstract class LedgerTestCase extends IsolationTestCase
         return $id;
     }
 
-    protected function createAccount(KernelBrowser $client, User $owner): string
+    /** @param array<string, string> $overrides */
+    protected function createAccount(KernelBrowser $client, User $owner, array $overrides = []): string
     {
-        return $this->create($client, $owner, '/api/v1/accounts', ['name' => 'Conta', 'type' => 'CHECKING', 'openingDate' => '2026-01-01']);
+        return $this->create($client, $owner, '/api/v1/accounts', ['name' => 'Conta', 'type' => 'CHECKING', 'openingDate' => '2026-01-01', ...$overrides]);
     }
 
     protected function createCategory(KernelBrowser $client, User $owner, string $name, string $kind = 'EXPENSE', ?string $parentId = null): string
@@ -54,5 +55,36 @@ abstract class LedgerTestCase extends IsolationTestCase
             'type' => 'EXPENSE', 'accountId' => $accountId, 'categoryId' => $categoryId, 'amount' => '12.50', 'date' => '2026-03-01',
             ...$overrides,
         ]);
+    }
+
+    /** @param array<string, string> $overrides */
+    protected function createTransfer(KernelBrowser $client, User $owner, string $fromAccountId, string $toAccountId, array $overrides = []): string
+    {
+        return $this->create($client, $owner, '/api/v1/transfers', [
+            'fromAccountId' => $fromAccountId, 'toAccountId' => $toAccountId, 'amount' => '100.00', 'date' => '2026-03-10',
+            ...$overrides,
+        ]);
+    }
+
+    /**
+     * Os ids das pernas de uma transferência.
+     *
+     * @return array{out: string, in: string}
+     */
+    protected function legsOf(KernelBrowser $client, User $owner, string $transferId): array
+    {
+        $this->requestAs($client, $owner, 'GET', '/api/v1/transfers/'.$transferId);
+        self::assertResponseIsSuccessful();
+        $legs = [];
+        foreach ((array) self::json($client)['legs'] as $leg) {
+            self::assertIsArray($leg);
+            self::assertIsString($leg['type']);
+            self::assertIsString($leg['id']);
+            $legs['TRANSFER_OUT' === $leg['type'] ? 'out' : 'in'] = $leg['id'];
+        }
+        self::assertArrayHasKey('out', $legs);
+        self::assertArrayHasKey('in', $legs);
+
+        return $legs;
     }
 }

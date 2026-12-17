@@ -58,6 +58,11 @@ class Account implements UserOwned
         return $this->id;
     }
 
+    public function getUser(): User
+    {
+        return $this->user;
+    }
+
     public function getOwnerId(): Uuid
     {
         return $this->user->getId();
