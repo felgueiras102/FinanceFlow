@@ -37,12 +37,16 @@ function useOnLedgerChanged(message: string) {
   }
 }
 
+/** `quiet` tira o aviso, para quem mostra um só no fim de vários pedidos (#87). Não vai para a API. */
 export function useCreateTransaction() {
-  const onSuccess = useOnLedgerChanged('Transação criada')
+  const qc = useQueryClient()
   return useMutation({
-    mutationFn: (body: CreateTransactionBody) =>
+    mutationFn: ({ quiet: _quiet, ...body }: CreateTransactionBody & { quiet?: boolean }) =>
       apiFetch<Transaction>('/transactions', { method: 'POST', body: JSON.stringify(body) }),
-    onSuccess,
+    onSuccess: (_transaction, { quiet }) => {
+      if (!quiet) toast.success('Transação criada')
+      void invalidateLedger(qc)
+    },
   })
 }
 

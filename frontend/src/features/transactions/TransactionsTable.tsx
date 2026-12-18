@@ -1,5 +1,7 @@
 import { ArrowDown, ArrowLeftRight, ArrowUp, ArrowUpDown, ExternalLink } from 'lucide-react'
 import { Link } from 'react-router'
+import { DotBadge } from '@/components/DotBadge'
+import { SignedAmount } from '@/components/SignedAmount'
 import { Badge } from '@/components/ui/badge'
 import {
   Table,
@@ -12,7 +14,7 @@ import {
 import type { Account } from '@/features/accounts/types'
 import { CategoryIcon } from '@/features/categories/CategoryIcon'
 import type { Category } from '@/features/categories/tree'
-import { money, shortDate } from '@/lib/format'
+import { shortDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { TransactionActions } from './TransactionActions'
 import {
@@ -82,21 +84,23 @@ function Description({ transaction, reversed }: Row) {
   )
 }
 
-/** Com cor e sinal: só a cor não chega para quem não a distingue. */
 function Amount({ row: { transaction, reversed }, locale }: { row: Row; locale: string }) {
-  const inflow = isInflow(transaction.type)
   return (
-    <span
-      className={cn(
-        'font-semibold whitespace-nowrap tabular-nums',
-        reversed && 'line-through',
-        !reversed && (inflow ? 'text-sucesso-texto' : 'text-erro-texto'),
-      )}
-    >
-      {inflow ? '+' : '−'}
-      {money(transaction.amount, locale, transaction.currency)}
-    </span>
+    <SignedAmount
+      amount={transaction.amount}
+      currency={transaction.currency}
+      locale={locale}
+      inflow={isInflow(transaction.type)}
+      struck={reversed}
+    />
   )
+}
+
+/** Manual em texto simples; o resto (recorrente, estorno) numa etiqueta. */
+function Origin({ origin }: Row) {
+  if (origin === 'Manual') return <span className="text-muted-foreground">{origin}</span>
+  if (origin === 'Recorrente') return <DotBadge tone="info">{origin}</DotBadge>
+  return <Badge variant="secondary">{origin}</Badge>
 }
 
 type TableProps = ListProps & {
@@ -147,11 +151,7 @@ export function TransactionsTable({ filters, update, ...list }: TableProps) {
               </TableCell>
               <TableCell className="hidden xl:table-cell">{row.accountName}</TableCell>
               <TableCell className="hidden xl:table-cell">
-                {row.origin === 'Manual' ? (
-                  <span className="text-muted-foreground">{row.origin}</span>
-                ) : (
-                  <Badge variant="secondary">{row.origin}</Badge>
-                )}
+                <Origin {...row} />
               </TableCell>
               <TableCell className="text-right">
                 <Amount row={row} locale={list.locale} />

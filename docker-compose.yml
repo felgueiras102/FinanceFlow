@@ -5,6 +5,15 @@ services:
     env_file: .env
     depends_on:
       postgres: { condition: service_healthy }
+  # Consome o Scheduler (gerador de recorrências de hora a hora). Processo longo: depois de mudar PHP, docker compose restart worker
+  worker:
+    build: ./backend
+    volumes: ["./backend:/var/www/html"]
+    env_file: .env
+    command: ["php", "bin/console", "messenger:consume", "scheduler_default", "--memory-limit=128M", "-vv"]
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
   nginx:
     image: nginx:1.27-alpine
     ports: ["8080:80"]

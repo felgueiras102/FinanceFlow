@@ -1,4 +1,4 @@
-import { House, List, Wallet, type LucideIcon } from 'lucide-react'
+import { House, List, Repeat, Target, Wallet, type LucideIcon } from 'lucide-react'
 
 type NavItem = {
   to: string
@@ -15,6 +15,8 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/', label: 'Painel', icon: House, period: true },
   { to: '/transactions', label: 'Transações', icon: List, period: true },
   { to: '/accounts', label: 'Contas', icon: Wallet, also: '/transfers' },
+  { to: '/budgets', label: 'Orçamentos', icon: Target },
+  { to: '/recurrences', label: 'Recorrências', icon: Repeat },
 ]
 
 const isInSection = (pathname: string, section: string) =>

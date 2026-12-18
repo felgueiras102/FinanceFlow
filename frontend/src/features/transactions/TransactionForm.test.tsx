@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import type { Account } from '@/features/accounts/types'
@@ -72,6 +72,50 @@ test.each([
   await save()
   expect(await screen.findByText(message)).toBeInTheDocument()
   expect(onSubmit).not.toHaveBeenCalled()
+})
+
+test('"Repeat every month" only shows when creating', () => {
+  const { unmount } = render(
+    <TransactionForm categories={categories} accounts={[account('1')]} onSubmit={vi.fn()} />,
+  )
+  expect(screen.getByRole('switch', { name: 'Repetir todos os meses' })).not.toBeChecked()
+  unmount()
+
+  render(
+    <TransactionForm
+      categories={categories}
+      accounts={[account('1')]}
+      onSubmit={vi.fn()}
+      defaultValues={{ accountId: '1', categoryId: 'c1', amount: '5', date: '2026-03-12' }}
+      editing
+    />,
+  )
+  expect(screen.queryByRole('switch')).toBeNull()
+  expect(screen.queryByText('Repetir todos os meses')).toBeNull()
+})
+
+test('says when the next one is created, and warns about past months', async () => {
+  render(
+    <TransactionForm
+      categories={categories}
+      accounts={[account('1')]}
+      onSubmit={vi.fn()}
+      defaultValues={{ date: '2026-03-31' }}
+      today="2026-03-31"
+    />,
+  )
+  const repeat = screen.getByRole('switch', { name: 'Repetir todos os meses' })
+  expect(repeat).toHaveAccessibleDescription(
+    'Cria uma recorrência mensal a partir desta transação.',
+  )
+  await userEvent.click(repeat)
+  // 31 de março repete-se no último dia de abril
+  expect(repeat).toHaveAccessibleDescription('A próxima é criada a 30/04/2026.')
+
+  fireEvent.change(screen.getByLabelText('Data'), { target: { value: '2025-12-15' } })
+  expect(repeat).toHaveAccessibleDescription(
+    'A próxima é criada a 15/01/2026. Vamos criar também as dos meses que já passaram.',
+  )
 })
 
 test('preselects the only active account and submits the values', async () => {

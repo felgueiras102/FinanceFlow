@@ -1,0 +1,5 @@
+# yaml-language-server: $schema=../schema.json
+messenger:
+    # Sem transportes assíncronos por agora. O Scheduler usa o transporte "scheduler_default",
+    # criado automaticamente pelo #[AsSchedule]. Emails e eventos continuam síncronos.
+    routing: {}

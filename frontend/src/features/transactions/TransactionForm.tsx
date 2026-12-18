@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useForm, useWatch } from 'react-hook-form'
+import { Repeat } from 'lucide-react'
+import { Controller, useForm, useWatch } from 'react-hook-form'
 import { LockedField } from '@/components/LockedField'
 import { SegmentedRadio } from '@/components/SegmentedRadio'
 import { SelectField } from '@/components/SelectField'
@@ -7,13 +8,27 @@ import { TextField } from '@/components/TextField'
 import { Button } from '@/components/ui/button'
 import { DialogFooter } from '@/components/ui/dialog'
 import { SelectItem } from '@/components/ui/select'
+import { Switch } from '@/components/ui/switch'
 import type { Account } from '@/features/accounts/types'
 import { Notice } from '@/features/auth/Notice'
 import { applyApiErrors } from '@/features/auth/apply-api-errors'
 import { CategoryOptions } from '@/features/categories/CategoryOptions'
 import { KIND_LABEL, KIND_OPTIONS, type Category } from '@/features/categories/tree'
+import { monthlyFrom, numericDate } from '@/features/recurrences/nextMonth'
+import { today as todayIn } from '@/lib/format'
 import { ENTRY_OPTIONS, type EntryType } from './entry'
 import { transactionSchema, type TransactionValues } from './schema'
+
+const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v))
+
+/** O texto por baixo de "Repetir todos os meses": diz quando é criada a próxima. */
+function repeatHelp(on: boolean, date: string, today: string) {
+  if (!on || !isDate(date)) return 'Cria uma recorrência mensal a partir desta transação.'
+  // a regra começa no mês seguinte, para a transação deste mês não aparecer duas vezes
+  const { startDate } = monthlyFrom(date)
+  const next = `A próxima é criada a ${numericDate(startDate)}.`
+  return startDate < today ? `${next} Vamos criar também as dos meses que já passaram.` : next
+}
 
 type Props = {
   categories: Category[]
@@ -26,6 +41,8 @@ type Props = {
   onCancel?: () => void
   /** Com ela, o tipo tem uma terceira opção, "Transferência", que troca de formulário. */
   onPickTransfer?: () => void
+  /** YYYY-MM-DD no fuso do utilizador; sem ela, o do browser. */
+  today?: string
 }
 
 export function TransactionForm({
@@ -36,6 +53,7 @@ export function TransactionForm({
   onSubmit,
   onCancel,
   onPickTransfer,
+  today = todayIn(),
 }: Props) {
   const accounts = allAccounts.filter((a) => !a.archived)
   const form = useForm<TransactionValues>({
@@ -50,7 +68,7 @@ export function TransactionForm({
       ...defaultValues,
     },
   })
-  const type = useWatch({ control: form.control, name: 'type' })
+  const [type, date] = useWatch({ control: form.control, name: ['type', 'date'] })
   // a categoria de uma transação antiga pode já estar arquivada
   const categories = allCategories.filter(
     (c) => c.kind === type && (!c.archived || c.id === defaultValues?.categoryId),
@@ -118,6 +136,33 @@ export function TransactionForm({
         <CategoryOptions categories={categories} />
       </SelectField>
       <TextField form={form} name="description" label="Descrição" autoComplete="off" />
+      {!editing && (
+        <Controller
+          control={form.control}
+          name="repeatMonthly"
+          render={({ field }) => (
+            <div className="flex items-center gap-3 rounded-lg bg-muted/50 px-4 py-3">
+              <Repeat aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+              <div className="flex-1">
+                <label htmlFor="repeatMonthly" className="block text-sm font-medium">
+                  Repetir todos os meses
+                </label>
+                <p id="repeatMonthly-help" className="text-xs text-muted-foreground">
+                  {repeatHelp(!!field.value, date, today)}
+                </p>
+              </div>
+              <Switch
+                id="repeatMonthly"
+                ref={field.ref}
+                checked={!!field.value}
+                onCheckedChange={field.onChange}
+                onBlur={field.onBlur}
+                aria-describedby="repeatMonthly-help"
+              />
+            </div>
+          )}
+        />
+      )}
       <DialogFooter className="m-0 border-0 bg-transparent p-0 pt-2">
         {onCancel && (
           <Button type="button" variant="outline" onClick={onCancel}>

@@ -1,5 +1,6 @@
 import { createBrowserRouter } from 'react-router'
 import { AccountsPage } from '@/features/accounts/AccountsPage'
+import { BudgetsPage } from '@/features/budgets/BudgetsPage'
 import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { RegisterPage } from '@/features/auth/RegisterPage'
@@ -7,6 +8,7 @@ import { RequireAuth } from '@/features/auth/RequireAuth'
 import { ResetPasswordPage } from '@/features/auth/ResetPasswordPage'
 import { VerifyEmailPage } from '@/features/auth/VerifyEmailPage'
 import { CategoryManager } from '@/features/categories/CategoryManager'
+import { RecurrencesPage } from '@/features/recurrences/RecurrencesPage'
 import { TransactionsPage } from '@/features/transactions/TransactionsPage'
 import { TransfersPage } from '@/features/transfers/TransfersPage'
 import { AppLayout } from '@/layouts/AppLayout'
@@ -29,6 +31,8 @@ export const router = createBrowserRouter([
           { index: true, element: <HomePage /> },
           { path: 'transactions', element: <TransactionsPage /> },
           { path: 'accounts', element: <AccountsPage /> },
+          { path: 'budgets', element: <BudgetsPage /> },
+          { path: 'recurrences', element: <RecurrencesPage /> },
           // Sem entrada no menu: chega-se pelo "Ver todas" das Contas, que fica destacada.
           { path: 'transfers', element: <TransfersPage /> },
           // Sem entrada no menu: a #85 põe as categorias dentro das Definições.

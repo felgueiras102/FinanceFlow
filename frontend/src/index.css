@@ -65,6 +65,7 @@
   --color-sucesso-texto: var(--sucesso-texto);
   --color-aviso: var(--aviso);
   --color-aviso-texto: var(--aviso-texto);
+  --color-aviso-fundo: var(--aviso-fundo);
   --color-erro-fundo: var(--erro-fundo);
   --color-erro-texto: var(--erro-texto);
   --color-info-fundo: var(--info-fundo);
@@ -112,6 +113,8 @@
   --sucesso-texto: #12573e;
   --aviso: #d99a16;
   --aviso-texto: #6b4a06;
+  /* estimado a partir da captura do aviso nos Orçamentos: confirmar em "DS · Fundações" */
+  --aviso-fundo: #fcf1d6;
   --erro-fundo: #fbe6e2;
   --erro-texto: #7a2214;
   --info-fundo: #e4eef8;
@@ -152,6 +155,7 @@
   --sucesso-texto: #8fe0b8;
   --aviso: #e0aa3e;
   --aviso-texto: #f2cc7a;
+  --aviso-fundo: #3a2e12;
   --erro-fundo: #43201a;
   --erro-texto: #f5afa3;
   --info-fundo: #152b42;

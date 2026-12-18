@@ -11,6 +11,17 @@ export function money(value: string | number, locale: string, currency: string) 
   }).format(Number(value))
 }
 
+/** Como money(), mas sem cêntimos quando o valor é inteiro ("168 €", "16,50 €"). Para listas compactas. */
+export function moneyCompact(value: string | number, locale: string, currency: string) {
+  const n = Number(value)
+  return new Intl.NumberFormat(bcp47(locale), {
+    style: 'currency',
+    currency,
+    useGrouping: 'always',
+    ...(Number.isInteger(n) && { minimumFractionDigits: 0, maximumFractionDigits: 0 }),
+  }).format(n)
+}
+
 /** YYYY-MM-DD no fuso do utilizador. */
 export const today = (timeZone?: string) => new Date().toLocaleDateString('sv-SE', { timeZone })
 

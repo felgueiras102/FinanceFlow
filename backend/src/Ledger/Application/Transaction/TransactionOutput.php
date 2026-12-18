@@ -22,6 +22,8 @@ final readonly class TransactionOutput
         public ?string $reversalOfId,
         // as pernas editam-se e estornam-se através da transferência
         public ?string $transferId,
+        // RECURRING: gerada por uma regra de recorrência; MANUAL: as restantes
+        public string $origin,
     ) {
     }
 
@@ -41,6 +43,7 @@ final readonly class TransactionOutput
             status: $t->getStatus()->value,
             reversalOfId: $t->getReversalOf()?->getId()->toRfc4122(),
             transferId: $t->getTransfer()?->getId()->toRfc4122(),
+            origin: null === $t->getRecurrenceRule() ? 'MANUAL' : 'RECURRING',
         );
     }
 }

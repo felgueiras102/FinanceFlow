@@ -6,6 +6,11 @@ const TONES = {
   error: { icon: TriangleAlertIcon, className: 'bg-erro-fundo text-erro-texto', role: 'alert' },
   info: { icon: InfoIcon, className: 'bg-info-fundo text-info-texto', role: undefined },
   success: { icon: CheckIcon, className: 'bg-sucesso-fundo text-sucesso-texto', role: 'status' },
+  warning: {
+    icon: TriangleAlertIcon,
+    className: 'bg-aviso-fundo text-aviso-texto [&>svg]:text-aviso',
+    role: 'status',
+  },
 } as const
 
 type Props = { tone: keyof typeof TONES; title?: string; children: ReactNode }

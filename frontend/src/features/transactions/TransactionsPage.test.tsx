@@ -328,6 +328,13 @@ test('the new transaction dialog also creates transfers', async () => {
   expect(again.getByRole('combobox', { name: 'Categoria' })).toBeInTheDocument()
 })
 
+test('transactions created by a recurrence are labelled', async () => {
+  transactions = [transaction('Netflix', { origin: 'RECURRING' }), transaction('Pingo Doce')]
+  renderPage()
+  expect((await row(/Netflix/)).getAllByText('Recorrente')).not.toHaveLength(0)
+  expect((await row(/Pingo Doce/)).queryByText('Recorrente')).toBeNull()
+})
+
 test('transfer legs link to the transfers page', async () => {
   transactions = [
     transaction('Poupança mensal', { type: 'TRANSFER_OUT', categoryId: null, transferId: 't1' }),

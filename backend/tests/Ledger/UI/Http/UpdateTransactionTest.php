@@ -53,6 +53,7 @@ final class UpdateTransactionTest extends LedgerTestCase
             'status' => 'CONFIRMED',
             'reversalOfId' => null,
             'transferId' => null,
+            'origin' => 'MANUAL',
         ], $updated);
         self::assertSame([[
             'description' => ['from' => 'Café', 'to' => 'Cinema'],

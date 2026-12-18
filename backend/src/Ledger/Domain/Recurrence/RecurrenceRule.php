@@ -192,6 +192,11 @@ class RecurrenceRule implements UserOwned
         return $this->user->getId();
     }
 
+    public function getUser(): User
+    {
+        return $this->user;
+    }
+
     public function getAccount(): Account
     {
         return $this->account;

@@ -18,6 +18,9 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\Index(name: 'idx_tx_account_date', columns: ['account_id', 'transaction_date'])]
 #[ORM\Index(name: 'idx_tx_user_date', columns: ['user_id', 'transaction_date'])]
 #[ORM\UniqueConstraint(name: 'uniq_tx_reversal_of', columns: ['reversal_of_id'])]
+// o gerador de recorrências depende deste índice (ON CONFLICT DO NOTHING) para nunca duplicar;
+// o "where" fica escrito como o PostgreSQL o devolve, senão o schema:validate vê uma diferença
+#[ORM\UniqueConstraint(name: 'uniq_tx_rule_occurrence', columns: ['recurrence_rule_id', 'occurrence_date'], options: ['where' => '(recurrence_rule_id IS NOT NULL)'])]
 class Transaction implements UserOwned
 {
     #[ORM\Id, ORM\Column(type: UuidType::NAME)] private Uuid $id;

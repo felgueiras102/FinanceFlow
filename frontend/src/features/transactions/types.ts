@@ -14,6 +14,8 @@ export type Transaction = {
   reversalOfId: string | null
   /** Só nas pernas: editam-se e estornam-se através da transferência. */
   transferId: string | null
+  /** RECURRING: criada por uma regra de recorrência (#43). */
+  origin?: 'MANUAL' | 'RECURRING'
 }
 
 export type Page<T> = { items: T[]; page: number; limit: number; total: number }
@@ -45,5 +47,6 @@ export const isEditable = (t: Transaction) =>
 
 export function originLabel(t: Transaction) {
   if (t.status === 'REVERSED') return 'Estornada'
-  return t.reversalOfId ? 'Estorno' : 'Manual'
+  if (t.reversalOfId) return 'Estorno'
+  return t.origin === 'RECURRING' ? 'Recorrente' : 'Manual'
 }

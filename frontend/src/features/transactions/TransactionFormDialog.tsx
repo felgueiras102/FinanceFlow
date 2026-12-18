@@ -1,19 +1,49 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { toast } from 'sonner'
 import { SegmentedRadio } from '@/components/SegmentedRadio'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { toApiAmount } from '@/features/accounts/schema'
 import type { Account } from '@/features/accounts/types'
+import { Notice } from '@/features/auth/Notice'
 import { useSession } from '@/features/auth/useSession'
 import type { Category } from '@/features/categories/tree'
+import { useCreateRule } from '@/features/recurrences/api'
+import { monthlyFrom } from '@/features/recurrences/nextMonth'
+import type { RulePayload } from '@/features/recurrences/schema'
 import { TransferDialogBody } from '@/features/transfers/TransferDialog'
-import { today } from '@/lib/format'
+import { today as todayIn } from '@/lib/format'
 import { useCreateTransaction, useUpdateTransaction, type TransactionChanges } from './api'
 import type { TransactionValues } from './schema'
 import { ENTRY_OPTIONS, type EntryType } from './entry'
 import { TransactionForm } from './TransactionForm'
 import type { Transaction } from './types'
+
+const REPEATS = 'Transação guardada. Repete-se todos os meses.'
+
+type CreateBody = Omit<TransactionValues, 'repeatMonthly'>
+
+/**
+ * A regra que repete a transação todos os meses. Começa no mês seguinte (#87): se começasse na
+ * data da transação, o gerador criava-a outra vez e a deste mês aparecia duas vezes.
+ */
+const monthlyRule = (t: CreateBody): RulePayload => ({
+  type: t.type,
+  accountId: t.accountId,
+  categoryId: t.categoryId,
+  amount: t.amount,
+  description: t.description,
+  frequency: 'MONTHLY',
+  intervalCount: 1,
+  ...monthlyFrom(t.date),
+})
 
 type Props = {
   /** Sem ela, cria uma transação nova. */
@@ -34,15 +64,41 @@ export function TransactionFormDialog({
   onCloseAutoFocus,
 }: Props) {
   const { data: me } = useSession()
+  const today = todayIn(me?.timezone)
   const create = useCreateTransaction()
   const update = useUpdateTransaction()
+  // um só aviso no fim, em vez de um por pedido
+  const createRule = useCreateRule({ silent: true })
   // Ao criar, o tipo "Transferência" troca para o formulário das transferências.
   const [entry, setEntry] = useState<EntryType>('EXPENSE')
+  /** A transação foi guardada mas a regra não: o diálogo passa a só repetir a regra. */
+  const [pendingRule, setPendingRule] = useState<RulePayload | null>(null)
   const changeOpen = (next: boolean) => {
-    if (!next) setEntry('EXPENSE') // cada abertura começa numa despesa
+    if (!next) {
+      setEntry('EXPENSE') // cada abertura começa numa despesa
+      setPendingRule(null)
+    }
     onOpenChange(next)
   }
   const close = () => changeOpen(false)
+
+  /** Devolve false se a regra falhar; a transação já existe nessa altura. */
+  async function saveRule(rule: RulePayload) {
+    try {
+      await createRule.mutateAsync(rule)
+    } catch {
+      setPendingRule(rule)
+      return false
+    }
+    toast.success(REPEATS)
+    return true
+  }
+
+  async function retryRule() {
+    if (!pendingRule) return
+    if (await saveRule(pendingRule)) close()
+    else toast.error('Não foi possível criar a recorrência. Tenta novamente.')
+  }
 
   const defaultValues: Partial<TransactionValues> = transaction
     ? {
@@ -53,9 +109,9 @@ export function TransactionFormDialog({
         date: transaction.date,
         description: transaction.description,
       }
-    : { date: today(me?.timezone), ...(entry !== 'TRANSFER' && { type: entry }) }
+    : { date: today, ...(entry !== 'TRANSFER' && { type: entry }) }
 
-  async function save(values: TransactionValues) {
+  async function save({ repeatMonthly, ...values }: TransactionValues) {
     const body = { ...values, amount: toApiAmount(values.amount) }
     if (transaction) {
       const changes: TransactionChanges = {}
@@ -66,7 +122,9 @@ export function TransactionFormDialog({
         await update.mutateAsync({ id: transaction.id, changes })
       }
     } else {
-      await create.mutateAsync(body)
+      // se falhar, o erro vai para os campos do formulário
+      await create.mutateAsync({ ...body, quiet: repeatMonthly })
+      if (repeatMonthly && !(await saveRule(monthlyRule(body)))) return
     }
     close()
   }
@@ -84,7 +142,25 @@ export function TransactionFormDialog({
             {transaction ? 'Editar transação' : 'Nova transação'}
           </DialogTitle>
         </DialogHeader>
-        {!transaction && entry === 'TRANSFER' ? (
+        {pendingRule ? (
+          <div className="space-y-4">
+            <Notice tone="error" title="A transação ficou guardada, mas a recorrência não.">
+              Tenta criar só a recorrência outra vez. A transação não volta a ser criada.
+            </Notice>
+            <DialogFooter className="m-0 border-0 bg-transparent p-0 pt-2">
+              <Button type="button" variant="outline" onClick={close}>
+                Fechar
+              </Button>
+              <Button
+                type="button"
+                disabled={createRule.isPending}
+                onClick={() => void retryRule()}
+              >
+                Tentar criar a recorrência
+              </Button>
+            </DialogFooter>
+          </div>
+        ) : !transaction && entry === 'TRANSFER' ? (
           <TransferDialogBody
             onDone={close}
             typeSwitch={
@@ -107,6 +183,7 @@ export function TransactionFormDialog({
             onSubmit={save}
             onCancel={close}
             onPickTransfer={transaction ? undefined : () => setEntry('TRANSFER')}
+            today={today}
           />
         ) : (
           <div className="space-y-4">
