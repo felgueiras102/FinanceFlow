@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Ledger\Domain;
 
 use App\Identity\Domain\User;
+use App\Ledger\Domain\Recurrence\RecurrenceRule;
 use App\Ledger\Infrastructure\TransactionRepository;
 use App\Shared\Domain\UserOwned;
 use Brick\Money\Money;
@@ -34,6 +35,9 @@ class Transaction implements UserOwned
     #[ORM\ManyToOne(targetEntity: self::class)] private ?Transaction $reversalOf = null;
     // só nas pernas de transferência
     #[ORM\ManyToOne(inversedBy: 'legs')] private ?Transfer $transfer = null;
+    // só nas transações geradas por uma regra de recorrência: a regra e a ocorrência que as geraram
+    #[ORM\ManyToOne] private ?RecurrenceRule $recurrenceRule = null;
+    #[ORM\Column(type: 'date_immutable', nullable: true)] private ?\DateTimeImmutable $occurrenceDate = null;
     #[ORM\Column] private \DateTimeImmutable $createdAt;
     private function __construct(User $user, Account $account, ?Category $category, TransactionType $type,
         Money $amount, \DateTimeImmutable $date, string $description)
@@ -255,5 +259,15 @@ class Transaction implements UserOwned
     public function getTransfer(): ?Transfer
     {
         return $this->transfer;
+    }
+
+    public function getRecurrenceRule(): ?RecurrenceRule
+    {
+        return $this->recurrenceRule;
+    }
+
+    public function getOccurrenceDate(): ?\DateTimeImmutable
+    {
+        return $this->occurrenceDate;
     }
 }
