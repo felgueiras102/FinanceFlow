@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Ledger\UI\Http;
 
 use App\Identity\Domain\User;
+use App\Ledger\Application\Account\AccountAllocations;
 use App\Ledger\Application\Account\AccountOutput;
 use App\Ledger\Application\Account\CreateAccount;
 use App\Ledger\Application\Account\CreateAccountInput;
@@ -33,21 +34,26 @@ final class AccountController extends AbstractController
     public function __construct(
         private AccountRepository $accounts,
         private AccountBalances $balances,
+        private AccountAllocations $allocations,
         private EntityManagerInterface $em,
     ) {
     }
 
-    /** ?asOf=YYYY-MM-DD dá o saldo no fim desse dia. */
+    /**
+     * ?asOf=YYYY-MM-DD dá o saldo no fim desse dia. As alocações (allocated/available) são sempre as atuais.
+     */
     #[Route('', methods: ['GET'])]
     public function list(
         #[CurrentUser] User $user,
         #[MapQueryParameter] bool $includeArchived = false,
         #[MapQueryParameter] ?string $asOf = null,
     ): JsonResponse {
-        $summaries = $this->balances->summariesForUser($user, self::parseAsOf($asOf));   // uma query para todas as contas
+        // duas queries fixas para todas as contas: saldos e alocações
+        $summaries = $this->balances->summariesForUser($user, self::parseAsOf($asOf));
+        $allocated = $this->allocations->byAccount($user);
 
         return $this->json(array_map(
-            static fn (Account $a): AccountOutput => AccountOutput::from($a, $summaries[$a->getId()->toRfc4122()]),
+            static fn (Account $a): AccountOutput => AccountOutput::from($a, $summaries[$a->getId()->toRfc4122()], self::allocatedTo($a, $allocated)),
             $this->accounts->listFor($user, $includeArchived),
         ));
     }
@@ -67,7 +73,7 @@ final class AccountController extends AbstractController
         $date = self::parseAsOf($asOf);
         $account = $this->get($id, $user);
 
-        return $this->json(AccountOutput::from($account, $this->balances->summaryFor($account, $date)));
+        return $this->json($this->output($account, $date));
     }
 
     #[Route('/{id}', methods: ['PATCH'], requirements: ['id' => Requirement::UUID])]
@@ -86,7 +92,7 @@ final class AccountController extends AbstractController
         }
         $this->em->flush();
 
-        return $this->json(AccountOutput::from($account, $this->balances->summaryFor($account)));
+        return $this->json($this->output($account));
     }
 
     #[Route('/{id}/archive', methods: ['POST'], requirements: ['id' => Requirement::UUID])]
@@ -103,6 +109,19 @@ final class AccountController extends AbstractController
         $account = $this->accounts->findOwned($id, $user);
 
         return $account instanceof Account ? $account : throw new NotFoundHttpException('Account not found.');
+    }
+
+    private function output(Account $account, ?\DateTimeImmutable $asOf = null): AccountOutput
+    {
+        return AccountOutput::from($account, $this->balances->summaryFor($account, $asOf),
+            self::allocatedTo($account, $this->allocations->byAccount($account->getUser())));
+    }
+
+    /** @param array<string, numeric-string> $allocated do AccountAllocations */
+    private static function allocatedTo(Account $account, array $allocated): Money
+    {
+        // "150.0000" → 150.00 na escala da moeda (as contribuições estão sempre na moeda da conta)
+        return Money::of($allocated[$account->getId()->toRfc4122()] ?? '0', $account->getCurrency());
     }
 
     private static function parseAsOf(?string $asOf): ?\DateTimeImmutable

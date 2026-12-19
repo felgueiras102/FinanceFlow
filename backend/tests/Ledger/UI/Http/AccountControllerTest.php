@@ -62,6 +62,9 @@ final class AccountControllerTest extends IsolationTestCase
             'creditLimit' => null,
             'creditUsed' => null,
             'creditAvailable' => null,
+            'allocated' => '0.00',
+            'available' => '1000.00',
+            'warning' => false,
         ], self::json($client));
     }
 

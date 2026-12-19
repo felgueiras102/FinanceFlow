@@ -8,11 +8,12 @@ import { RequireAuth } from '@/features/auth/RequireAuth'
 import { ResetPasswordPage } from '@/features/auth/ResetPasswordPage'
 import { VerifyEmailPage } from '@/features/auth/VerifyEmailPage'
 import { CategoryManager } from '@/features/categories/CategoryManager'
+import { OverviewPage } from '@/features/dashboard/OverviewPage'
+import { GoalsPage } from '@/features/goals/GoalsPage'
 import { RecurrencesPage } from '@/features/recurrences/RecurrencesPage'
 import { TransactionsPage } from '@/features/transactions/TransactionsPage'
 import { TransfersPage } from '@/features/transfers/TransfersPage'
 import { AppLayout } from '@/layouts/AppLayout'
-import { HomePage } from '@/pages/HomePage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 
 export const router = createBrowserRouter([
@@ -28,11 +29,12 @@ export const router = createBrowserRouter([
         path: '/',
         element: <AppLayout />,
         children: [
-          { index: true, element: <HomePage /> },
+          { index: true, element: <OverviewPage /> },
           { path: 'transactions', element: <TransactionsPage /> },
           { path: 'accounts', element: <AccountsPage /> },
           { path: 'budgets', element: <BudgetsPage /> },
           { path: 'recurrences', element: <RecurrencesPage /> },
+          { path: 'goals', element: <GoalsPage /> },
           // Sem entrada no menu: chega-se pelo "Ver todas" das Contas, que fica destacada.
           { path: 'transfers', element: <TransfersPage /> },
           // Sem entrada no menu: a #85 põe as categorias dentro das Definições.

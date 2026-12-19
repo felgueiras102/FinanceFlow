@@ -1,7 +1,6 @@
-import { ArrowDown, ArrowLeftRight, ArrowUp, ArrowUpDown, ExternalLink } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, ExternalLink } from 'lucide-react'
 import { Link } from 'react-router'
 import { DotBadge } from '@/components/DotBadge'
-import { SignedAmount } from '@/components/SignedAmount'
 import { Badge } from '@/components/ui/badge'
 import {
   Table,
@@ -12,18 +11,18 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import type { Account } from '@/features/accounts/types'
-import { CategoryIcon } from '@/features/categories/CategoryIcon'
 import type { Category } from '@/features/categories/tree'
 import { shortDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { TABLE_FRAME, TABLE_HEAD_ROW } from './tableStyles'
 import { TransactionActions } from './TransactionActions'
 import {
-  isEditable,
-  isInflow,
-  originLabel,
-  type Transaction,
-  type TransactionFilters,
-} from './types'
+  TransactionAmount,
+  TransactionCategory,
+  TransactionCategoryIcon,
+  TransactionDescription,
+} from './TransactionCells'
+import { isEditable, originLabel, type Transaction, type TransactionFilters } from './types'
 
 type ListProps = {
   transactions: Transaction[]
@@ -65,36 +64,13 @@ function TransferLink({ compact = false }: { compact?: boolean }) {
   )
 }
 
-function Icon({ category, isTransfer }: Row) {
-  if (category) return <CategoryIcon category={category} />
-  if (!isTransfer) return null // as categorias ainda estão a carregar
-  return (
-    <span className="shrink-0 rounded-md bg-muted p-1.5">
-      <ArrowLeftRight aria-hidden="true" className="size-4" />
-    </span>
-  )
-}
+const Description = ({ transaction, reversed }: Row) => (
+  <TransactionDescription description={transaction.description} reversed={reversed} />
+)
 
-function Description({ transaction, reversed }: Row) {
-  if (!transaction.description) return <span className="text-muted-foreground">Sem descrição</span>
-  return (
-    <span className={cn('font-medium wrap-anywhere', reversed && 'line-through')}>
-      {transaction.description}
-    </span>
-  )
-}
-
-function Amount({ row: { transaction, reversed }, locale }: { row: Row; locale: string }) {
-  return (
-    <SignedAmount
-      amount={transaction.amount}
-      currency={transaction.currency}
-      locale={locale}
-      inflow={isInflow(transaction.type)}
-      struck={reversed}
-    />
-  )
-}
+const Amount = ({ row: { transaction, reversed }, locale }: { row: Row; locale: string }) => (
+  <TransactionAmount {...transaction} reversed={reversed} locale={locale} />
+)
 
 /** Manual em texto simples; o resto (recorrente, estorno) numa etiqueta. */
 function Origin({ origin }: Row) {
@@ -112,10 +88,10 @@ export function TransactionsTable({ filters, update, ...list }: TableProps) {
   const rows = toRows(list)
   const sorting = { filters, update }
   return (
-    <div className="overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
+    <div className={TABLE_FRAME}>
       <Table>
         <TableHeader className="bg-muted">
-          <TableRow className="hover:bg-transparent *:px-3 *:text-[0.6875rem] *:tracking-wider *:text-muted-foreground *:uppercase">
+          <TableRow className={TABLE_HEAD_ROW}>
             <SortableHead {...sorting} sort="date" label="Data" />
             <TableHead>Descrição</TableHead>
             <TableHead>Categoria</TableHead>
@@ -144,10 +120,7 @@ export function TransactionsTable({ filters, update, ...list }: TableProps) {
                 )}
               </TableCell>
               <TableCell>
-                <div className="flex items-center gap-2.5">
-                  <Icon {...row} />
-                  {row.isTransfer ? 'Transferência' : row.category?.name}
-                </div>
+                <TransactionCategory {...row} />
               </TableCell>
               <TableCell className="hidden xl:table-cell">{row.accountName}</TableCell>
               <TableCell className="hidden xl:table-cell">
@@ -216,7 +189,7 @@ export function TransactionsList(props: ListProps) {
           key={row.transaction.id}
           className={cn('flex items-center gap-3 py-3', row.reversed && 'text-muted-foreground')}
         >
-          <Icon {...row} />
+          <TransactionCategoryIcon {...row} />
           <div className="min-w-0 flex-1 text-sm">
             <Description {...row} />
             <p className="text-xs text-muted-foreground">

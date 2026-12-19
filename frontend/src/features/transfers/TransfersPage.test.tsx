@@ -27,6 +27,9 @@ const account = (id: string, name: string, balance: string, archived = false): A
   creditLimit: null,
   creditUsed: null,
   creditAvailable: null,
+  allocated: '0.00',
+  available: '0.00',
+  warning: false,
 })
 
 const transfer = (id: string, rest: Partial<Transfer> = {}): Transfer => ({

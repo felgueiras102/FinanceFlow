@@ -92,8 +92,9 @@
   --border: #e5dfd2;
   --input: #cec5b3;
   --ring: #1f8a63;
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
+  /* Receitas (o acento) e despesas. O salmão é estimado a partir da captura do Painel. */
+  --chart-1: #1f8a63;
+  --chart-2: #e3a593;
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
@@ -142,8 +143,9 @@
   --border: #263d35;
   --input: #3d584d;
   --ring: #4fbf92;
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
+  /* Estimados: o Figma não tem o Painel no tema escuro. */
+  --chart-1: #4fbf92;
+  --chart-2: #d98f7b;
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
