@@ -1,6 +1,7 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { ArrowDownRight, Target, Wallet, type LucideIcon } from 'lucide-react'
+import { ArrowDownRight, Target, Wallet } from 'lucide-react'
+import { Indicator } from '@/components/Indicator'
 import { EmptyState, ErrorState } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -10,7 +11,6 @@ import { useSession } from '@/features/auth/useSession'
 import { useCategories } from '@/features/categories/api'
 import { money, today as todayIn } from '@/lib/format'
 import { useReturnFocus } from '@/lib/use-return-focus'
-import { cn } from '@/lib/utils'
 import { useBudgets } from './api'
 import { BudgetFormDialog } from './BudgetFormDialog'
 import { BudgetRow } from './BudgetRow'
@@ -148,28 +148,5 @@ export function BudgetsPage() {
         onCloseAutoFocus={onCloseAutoFocus}
       />
     </section>
-  )
-}
-
-type IndicatorProps = {
-  icon: LucideIcon
-  label: string
-  value: string
-  caption: ReactNode
-  valueClassName?: string
-}
-
-function Indicator({ icon: Icon, label, value, caption, valueClassName }: IndicatorProps) {
-  return (
-    <Card className="gap-0 px-5 py-4">
-      <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <Icon aria-hidden="true" className="size-3.5" />
-        {label}
-      </dt>
-      <dd className={cn('mt-2 font-heading text-3xl font-semibold tabular-nums', valueClassName)}>
-        {value}
-      </dd>
-      <dd className="mt-1 text-xs text-muted-foreground">{caption}</dd>
-    </Card>
   )
 }

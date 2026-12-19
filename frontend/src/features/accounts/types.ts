@@ -21,6 +21,12 @@ export type Account = {
   creditUsed: string | null
   /** Limite − usado. Negativo quando o limite foi ultrapassado. */
   creditAvailable: string | null
+  /** Reservado para objetivos ativos e atingidos (#48). */
+  allocated: string
+  /** Saldo − reservado. Pode ser negativo. */
+  available: string
+  /** true quando o reservado passa do saldo. É só um aviso. */
+  warning: boolean
 }
 
 export const ACCOUNT_TYPE_LABEL: Record<AccountType, string> = {

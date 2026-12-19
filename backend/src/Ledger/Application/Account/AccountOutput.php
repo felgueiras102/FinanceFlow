@@ -18,13 +18,24 @@ final readonly class AccountOutput
         /** ISO 8601 em UTC; null se a conta não está arquivada, ou foi arquivada antes de a data ser guardada */
         public ?string $archivedAt = null,
         public ?string $creditLimit = null, public ?string $creditUsed = null, public ?string $creditAvailable = null,
+        // reservado para objetivos de poupança (AccountAllocations)
+        public string $allocated = '0.00',
+        // balance - allocated; pode ser negativo
+        public string $available = '0.00',
+        // available < 0: só um aviso, não bloqueia contribuições nem transações
+        public bool $warning = false,
     ) {
     }
 
-    /** @param AccountSummary $summary o saldo e o número de transações, do AccountBalances */
-    public static function from(Account $a, AccountSummary $summary): self
+    /**
+     * @param AccountSummary $summary   o saldo e o número de transações, do AccountBalances
+     * @param ?Money         $allocated o total reservado, do AccountAllocations (null = nada)
+     */
+    public static function from(Account $a, AccountSummary $summary, ?Money $allocated = null): self
     {
         $balance = $summary->balance;
+        $allocated ??= Money::zero($a->getCurrency());
+        $available = $balance->minus($allocated);
         $limit = $a->getCreditLimit();
         // Num cartão, o saldo negativo é o que se deve. Pago a mais, não há nada usado.
         $used = $balance->isNegative() ? $balance->negated() : Money::zero($a->getCurrency());
@@ -38,6 +49,9 @@ final readonly class AccountOutput
             null === $limit ? null : MoneyFactory::toApi($used),
             // pode ficar negativo: é assim que se vê que o limite foi passado
             null === $limit ? null : MoneyFactory::toApi($limit->minus($used)),
+            MoneyFactory::toApi($allocated),
+            MoneyFactory::toApi($available),
+            $available->isNegative(),
         );
     }
 }

@@ -1,0 +1,138 @@
+import { useState } from 'react'
+import { ErrorState } from '@/components/states'
+import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
+import { useAccounts } from '@/features/accounts/api'
+import { useSession } from '@/features/auth/useSession'
+import { useCategories } from '@/features/categories/api'
+import { lastMonthsOf, periodPhrase } from '@/features/period/period'
+import { PeriodSelector } from '@/features/period/PeriodSelector'
+import { usePeriod } from '@/features/period/usePeriod'
+import { TransactionFormDialog } from '@/features/transactions/TransactionFormDialog'
+import { today as todayIn } from '@/lib/format'
+import { useReturnFocus } from '@/lib/use-return-focus'
+import { cn } from '@/lib/utils'
+import { useCashflow, useDashboard, useSummary } from './api'
+import { BudgetsCard } from './BudgetsCard'
+import { IncomeVsExpenseChart } from './IncomeVsExpenseChart'
+import { KpiCards } from './KpiCards'
+import { NewUserState } from './NewUserState'
+import { RecentTransactions } from './RecentTransactions'
+
+function DashboardSkeleton() {
+  return (
+    <div role="status" className="space-y-6">
+      <span className="sr-only">A carregar…</span>
+      <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
+        {Array.from({ length: 4 }, (_, i) => (
+          <Skeleton key={i} className="h-28 rounded-xl" />
+        ))}
+      </div>
+      <div className="grid gap-4 xl:grid-cols-3">
+        <Skeleton className="h-80 rounded-xl xl:col-span-2" />
+        <Skeleton className="h-80 rounded-xl" />
+      </div>
+    </div>
+  )
+}
+
+/** A página inicial: o resumo do período escolhido (Figma "Painel"). */
+export function OverviewPage() {
+  const { data: me } = useSession()
+  const locale = me?.locale ?? 'pt-PT'
+  const today = todayIn(me?.timezone)
+  const [period, setPeriod] = usePeriod()
+
+  // Com as arquivadas: o saldo total do /dashboard também as soma, como o total das Contas.
+  // O diálogo de transação só oferece as ativas.
+  const accounts = useAccounts(true)
+  // Com as arquivadas, como nas Transações: a mesma cache serve o diálogo das duas páginas.
+  const categories = useCategories(true)
+  const dashboard = useDashboard(period)
+  const summary = useSummary(period)
+  const cashflow = useCashflow(lastMonthsOf(6, period))
+  const [creating, setCreating] = useState(false)
+  const { opener, onCloseAutoFocus } = useReturnFocus<HTMLButtonElement>()
+
+  const isNewUser = accounts.data?.length === 0
+  const search = new URLSearchParams(period).toString()
+
+  function content() {
+    if (isNewUser) return <NewUserState />
+    if (!dashboard.data || !accounts.data) {
+      const failed = (dashboard.isError && !dashboard.data) || (accounts.isError && !accounts.data)
+      return failed ? (
+        <ErrorState
+          onRetry={() => {
+            if (dashboard.isError) void dashboard.refetch()
+            if (accounts.isError) void accounts.refetch()
+          }}
+        />
+      ) : (
+        <DashboardSkeleton />
+      )
+    }
+    return (
+      <div
+        className={cn(
+          'space-y-6 transition-opacity',
+          (dashboard.isPlaceholderData || summary.isPlaceholderData) && 'opacity-60',
+        )}
+      >
+        <KpiCards
+          dashboard={dashboard.data}
+          summary={summary.data}
+          period={period}
+          accountCount={accounts.data.length}
+          locale={locale}
+        />
+        <div className="grid gap-4 xl:grid-cols-3">
+          <IncomeVsExpenseChart
+            cashflow={cashflow.data}
+            isError={cashflow.isError}
+            onRetry={() => void cashflow.refetch()}
+            locale={locale}
+          />
+          <BudgetsCard month={period.to.slice(0, 7)} locale={locale} today={today} />
+        </div>
+        <RecentTransactions
+          transactions={dashboard.data.recentTransactions}
+          locale={locale}
+          today={today}
+          allHref={`/transactions?${search}`}
+        />
+      </div>
+    )
+  }
+
+  return (
+    <section className="space-y-6">
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-semibold">Painel</h1>
+          <p className="text-sm text-muted-foreground">
+            {isNewUser
+              ? 'Ainda não há nada para resumir.'
+              : `Este é o resumo de ${periodPhrase(period, locale)}.`}
+          </p>
+        </div>
+        {!isNewUser && (
+          <div className="flex flex-wrap items-center gap-2">
+            <PeriodSelector value={period} onChange={setPeriod} locale={locale} today={today} />
+            <Button ref={opener} onClick={() => setCreating(true)}>
+              Adicionar transação
+            </Button>
+          </div>
+        )}
+      </header>
+      {content()}
+      <TransactionFormDialog
+        accounts={accounts.data ?? []}
+        categories={categories.data ?? []}
+        open={creating}
+        onOpenChange={setCreating}
+        onCloseAutoFocus={onCloseAutoFocus}
+      />
+    </section>
+  )
+}

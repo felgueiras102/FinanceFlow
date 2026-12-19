@@ -26,6 +26,9 @@ const account = (id: string, name: string, archived = false): Account => ({
   creditLimit: null,
   creditUsed: null,
   creditAvailable: null,
+  allocated: '0.00',
+  available: '0.00',
+  warning: false,
 })
 
 let accounts: Account[]

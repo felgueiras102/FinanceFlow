@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import type { LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 
@@ -13,11 +14,22 @@ export function TableSkeleton({ rows }: { rows: number }) {
   )
 }
 
-type EmptyStateProps = { title: string; description?: string; action?: ReactNode }
+type EmptyStateProps = {
+  title: string
+  description?: string
+  action?: ReactNode
+  /** Ícone decorativo num círculo, por cima do título. */
+  icon?: LucideIcon
+}
 
-export function EmptyState({ title, description, action }: EmptyStateProps) {
+export function EmptyState({ title, description, action, icon: Icon }: EmptyStateProps) {
   return (
     <div className="flex flex-col items-center gap-4 py-12 text-center text-muted-foreground">
+      {Icon && (
+        <span className="flex size-12 items-center justify-center rounded-full bg-accent text-accent-foreground">
+          <Icon aria-hidden="true" className="size-5" />
+        </span>
+      )}
       {description ? (
         <div className="space-y-1">
           <p className="font-heading text-lg font-semibold text-foreground">{title}</p>
