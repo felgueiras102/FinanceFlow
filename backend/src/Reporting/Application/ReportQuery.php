@@ -16,6 +16,8 @@ final readonly class ReportQuery
         #[Assert\Date] public ?string $to = null,
         // só o /reports/cashflow a usa
         #[Assert\Choice(choices: ['month', 'week'])] public string $granularity = 'month',
+        // só o /reports/categories a usa
+        #[Assert\Choice(choices: ['INCOME', 'EXPENSE'])] public string $type = 'EXPENSE',
     ) {
     }
 

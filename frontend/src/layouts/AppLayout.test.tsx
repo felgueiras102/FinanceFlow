@@ -40,6 +40,7 @@ test.each([
   ['/accounts', 'Contas'],
   ['/accounts/1', 'Contas'],
   ['/transfers', 'Contas'],
+  ['/reports', 'Relatórios'],
 ])('on %s the current entry is %s', (url, label) => {
   renderLayout(url)
   const nav = within(screen.getByRole('navigation', { name: 'Principal' }))
@@ -56,6 +57,10 @@ test('only the period goes along, and only to the pages that use it', () => {
   expect(screen.getByRole('link', { name: 'Transações' })).toHaveAttribute(
     'href',
     '/transactions?from=2026-03-01&to=2026-03-31',
+  )
+  expect(screen.getByRole('link', { name: 'Relatórios' })).toHaveAttribute(
+    'href',
+    '/reports?from=2026-03-01&to=2026-03-31',
   )
   expect(screen.getByRole('link', { name: 'Contas' })).toHaveAttribute('href', '/accounts')
 })

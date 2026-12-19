@@ -1,0 +1,129 @@
+import { useState } from 'react'
+import { ErrorState } from '@/components/states'
+import { Skeleton } from '@/components/ui/skeleton'
+import { useSession } from '@/features/auth/useSession'
+import { useCashflow, useSummary } from '@/features/dashboard/api'
+import { lastMonthsOf, unitNoun, unitOf } from '@/features/period/period'
+import { PeriodSelector } from '@/features/period/PeriodSelector'
+import { usePeriod } from '@/features/period/usePeriod'
+import { today as todayIn } from '@/lib/format'
+import { cn } from '@/lib/utils'
+import { useCategoryReport } from './api'
+import { CategoryBars } from './CategoryBars'
+import { CategoryDetail } from './CategoryDetail'
+import { capitalize, rangePhrase } from './format'
+import { MonthlyNetChart } from './MonthlyNetChart'
+import { MonthlyTable } from './MonthlyTable'
+import { ReportKpis } from './ReportKpis'
+import type { CategoryReportType } from './types'
+
+function ReportsSkeleton() {
+  return (
+    <div role="status" className="space-y-6">
+      <span className="sr-only">A carregar…</span>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {Array.from({ length: 4 }, (_, i) => (
+          <Skeleton key={i} className="h-28 rounded-xl" />
+        ))}
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Skeleton className="h-72 rounded-xl" />
+        <Skeleton className="h-72 rounded-xl" />
+      </div>
+      <Skeleton className="h-40 rounded-xl" />
+    </div>
+  )
+}
+
+/**
+ * Relatórios (Figma "Relatórios"): os totais do período comparados com o anterior, as despesas
+ * por categoria, o saldo dos últimos 12 meses e as tabelas por mês e por categoria.
+ *
+ * O período vem do endereço (`usePeriod`), partilhado com o Painel e as Transações. Um `from`
+ * depois do `to` escrito à mão não chega aqui: o `usePeriod` troca as duas datas.
+ */
+export function ReportsPage() {
+  const { data: me } = useSession()
+  const locale = me?.locale ?? 'pt-PT'
+  const today = todayIn(me?.timezone)
+  const [period, setPeriod] = usePeriod()
+  const [type, setType] = useState<CategoryReportType>('EXPENSE')
+
+  const summary = useSummary(period)
+  // a tabela usa os meses do período; o gráfico, os 12 meses que acabam no fim dele
+  const months = useCashflow(period)
+  const trend = useCashflow(lastMonthsOf(12, period))
+  const expenses = useCategoryReport(period, 'EXPENSE')
+  // com "Despesas", é o mesmo pedido (e a mesma cache) que o de cima
+  const detail = useCategoryReport(period, type)
+
+  const phrase = rangePhrase(period, locale)
+  const noun = unitNoun(unitOf(period))
+  const unitLabel = capitalize(noun)
+
+  function content() {
+    if (!summary.data) {
+      return summary.isError ? (
+        <ErrorState onRetry={() => void summary.refetch()} />
+      ) : (
+        <ReportsSkeleton />
+      )
+    }
+    const loading = [summary, months, trend, expenses, detail].some((q) => q.isPlaceholderData)
+    return (
+      <div className={cn('space-y-6 transition-opacity', loading && 'opacity-60')}>
+        <ReportKpis
+          summary={summary.data}
+          expenses={expenses.data}
+          period={period}
+          locale={locale}
+        />
+        <div className="grid gap-4 lg:grid-cols-2">
+          <CategoryBars
+            report={expenses.data}
+            isError={expenses.isError}
+            onRetry={() => void expenses.refetch()}
+            unitLabel={unitLabel}
+            phrase={phrase}
+            locale={locale}
+          />
+          <MonthlyNetChart
+            cashflow={trend.data}
+            isError={trend.isError}
+            onRetry={() => void trend.refetch()}
+            locale={locale}
+          />
+        </div>
+        <MonthlyTable
+          cashflow={months.data}
+          isError={months.isError}
+          onRetry={() => void months.refetch()}
+          phrase={phrase}
+          locale={locale}
+        />
+        <CategoryDetail
+          type={type}
+          onTypeChange={setType}
+          report={detail.data}
+          isError={detail.isError}
+          onRetry={() => void detail.refetch()}
+          phrase={phrase}
+          locale={locale}
+        />
+      </div>
+    )
+  }
+
+  return (
+    <section className="space-y-6">
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-semibold">Relatórios</h1>
+          <p className="text-sm text-muted-foreground">{capitalize(phrase)}</p>
+        </div>
+        <PeriodSelector value={period} onChange={setPeriod} locale={locale} today={today} />
+      </header>
+      {content()}
+    </section>
+  )
+}

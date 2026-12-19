@@ -11,6 +11,7 @@ import { CategoryManager } from '@/features/categories/CategoryManager'
 import { OverviewPage } from '@/features/dashboard/OverviewPage'
 import { GoalsPage } from '@/features/goals/GoalsPage'
 import { RecurrencesPage } from '@/features/recurrences/RecurrencesPage'
+import { ReportsPage } from '@/features/reports/ReportsPage'
 import { TransactionsPage } from '@/features/transactions/TransactionsPage'
 import { TransfersPage } from '@/features/transfers/TransfersPage'
 import { AppLayout } from '@/layouts/AppLayout'
@@ -35,6 +36,7 @@ export const router = createBrowserRouter([
           { path: 'budgets', element: <BudgetsPage /> },
           { path: 'recurrences', element: <RecurrencesPage /> },
           { path: 'goals', element: <GoalsPage /> },
+          { path: 'reports', element: <ReportsPage /> },
           // Sem entrada no menu: chega-se pelo "Ver todas" das Contas, que fica destacada.
           { path: 'transfers', element: <TransfersPage /> },
           // Sem entrada no menu: a #85 põe as categorias dentro das Definições.

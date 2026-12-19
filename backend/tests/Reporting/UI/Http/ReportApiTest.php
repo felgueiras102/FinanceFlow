@@ -39,7 +39,8 @@ final class ReportApiTest extends LedgerTestCase
         $this->bob = $this->createUser();
     }
 
-    private function scenario(): void
+    /** @return array{main: string, salary: string, casa: string, renda: string, lazer: string} os ids da Alice */
+    private function scenario(): array
     {
         $c = $this->client;
         $main = $this->createAccount($c, $this->alice, ['name' => 'Ordem', 'openingBalance' => '50.00']);
@@ -61,6 +62,8 @@ final class ReportApiTest extends LedgerTestCase
 
         $bobAccount = $this->createAccount($c, $this->bob);
         $this->createExpense($c, $this->bob, $bobAccount, $this->createCategory($c, $this->bob, 'Casa'), ['amount' => '999.00', 'date' => '2026-12-11']);
+
+        return ['main' => $main, 'salary' => $salary, 'casa' => $casa, 'renda' => $renda, 'lazer' => $lazer];
     }
 
     /** @return array<mixed> */
@@ -182,6 +185,118 @@ final class ReportApiTest extends LedgerTestCase
         self::assertSame(['0.00', '0.00'], array_column((array) $this->get('/api/v1/reports/cashflow?from=2026-11-01&to=2026-12-31', $stranger)['items'], 'expense'));
     }
 
+    public function testCategoriesAddChildrenToTheirParent(): void
+    {
+        $ids = $this->scenario();
+
+        // novembro: Casa = 200,00 diretos + 100,00 da Renda; total 300,00
+        self::assertSame([
+            'type' => 'EXPENSE',
+            'currency' => 'EUR',
+            'period' => ['from' => '2026-11-01', 'to' => '2026-11-30'],
+            'total' => '300.00',
+            'items' => [
+                ['categoryId' => $ids['casa'], 'name' => 'Casa', 'total' => '300.00', 'percent' => '100.0', 'children' => [
+                    ['categoryId' => $ids['renda'], 'name' => 'Renda', 'total' => '100.00', 'percent' => '33.3'],   // 100 / 300
+                ]],
+            ],
+        ], $this->get('/api/v1/reports/categories?from=2026-11-01&to=2026-11-30&type=EXPENSE'));
+    }
+
+    public function testCategoriesAreSortedByTotalAndExcludeTransfersAndReversals(): void
+    {
+        $ids = $this->scenario();
+        $c = $this->client;
+        $agua = $this->createCategory($c, $this->alice, 'Água', parentId: $ids['casa']);
+        $transportes = $this->createCategory($c, $this->alice, 'Transportes');
+        $this->createExpense($c, $this->alice, $ids['main'], $agua, ['amount' => '30.00', 'date' => '2026-12-12']);
+        $this->createExpense($c, $this->alice, $ids['main'], $transportes, ['amount' => '150.00', 'date' => '2026-12-13']);
+        $this->createExpense($c, $this->alice, $ids['main'], $ids['lazer'], ['amount' => '150.00', 'date' => '2026-12-14']);
+
+        // dezembro: Renda 450 + Água 30 (Casa sem diretos = 480), Lazer 150 (o estorno dos 80 não conta),
+        // Transportes 150; a transferência de 500 e os 999 do Bob não contam. Total 780,00.
+        // Casa 480/780 = 61.54 → 61.5; Renda 450/780 = 57.69 → 57.7; Água 30/780 = 3.85 → 3.8; 150/780 = 19.23 → 19.2
+        self::assertSame([
+            'type' => 'EXPENSE',
+            'currency' => 'EUR',
+            'period' => ['from' => '2026-12-01', 'to' => '2026-12-31'],
+            'total' => '780.00',
+            'items' => [
+                ['categoryId' => $ids['casa'], 'name' => 'Casa', 'total' => '480.00', 'percent' => '61.5', 'children' => [
+                    ['categoryId' => $ids['renda'], 'name' => 'Renda', 'total' => '450.00', 'percent' => '57.7'],
+                    ['categoryId' => $agua, 'name' => 'Água', 'total' => '30.00', 'percent' => '3.8'],
+                ]],
+                // empate no total: por nome
+                ['categoryId' => $ids['lazer'], 'name' => 'Lazer', 'total' => '150.00', 'percent' => '19.2', 'children' => []],
+                ['categoryId' => $transportes, 'name' => 'Transportes', 'total' => '150.00', 'percent' => '19.2', 'children' => []],
+            ],
+        ], $this->get('/api/v1/reports/categories?from=2026-12-01&to=2026-12-31'));
+    }
+
+    public function testCategoriesPercentRoundsHalfUp(): void
+    {
+        $ids = $this->scenario();
+        $this->createExpense($this->client, $this->alice, $ids['main'], $ids['lazer'], ['amount' => '150.00', 'date' => '2026-11-25']);
+
+        // novembro: Casa 300 (200 + Renda 100), Lazer 150; total 450. 300/450 = 66.67 → 66.7; 100/450 = 22.22 → 22.2; 150/450 = 33.33 → 33.3
+        $report = $this->get('/api/v1/reports/categories?from=2026-11-01&to=2026-11-30');
+
+        self::assertSame('450.00', $report['total']);
+        self::assertSame([
+            ['categoryId' => $ids['casa'], 'name' => 'Casa', 'total' => '300.00', 'percent' => '66.7', 'children' => [
+                ['categoryId' => $ids['renda'], 'name' => 'Renda', 'total' => '100.00', 'percent' => '22.2'],
+            ]],
+            ['categoryId' => $ids['lazer'], 'name' => 'Lazer', 'total' => '150.00', 'percent' => '33.3', 'children' => []],
+        ], $report['items']);
+    }
+
+    public function testIncomeCategories(): void
+    {
+        $ids = $this->scenario();
+
+        self::assertSame([
+            'type' => 'INCOME',
+            'currency' => 'EUR',
+            'period' => ['from' => '2026-11-01', 'to' => '2026-12-31'],
+            'total' => '2200.00',
+            'items' => [
+                ['categoryId' => $ids['salary'], 'name' => 'Salário', 'total' => '2200.00', 'percent' => '100.0', 'children' => []],
+            ],
+        ], $this->get('/api/v1/reports/categories?from=2026-11-01&to=2026-12-31&type=INCOME'));
+    }
+
+    public function testCategoriesDefaultToExpensesOfTheCurrentMonth(): void
+    {
+        $ids = $this->scenario();
+
+        $report = $this->get('/api/v1/reports/categories');
+
+        self::assertSame('EXPENSE', $report['type']);
+        self::assertSame(['from' => '2026-12-01', 'to' => '2026-12-31'], $report['period']);
+        self::assertSame('450.00', $report['total']);
+        self::assertSame([$ids['casa']], array_column((array) $report['items'], 'categoryId'));
+    }
+
+    public function testCategoriesOnlyShowTheUsersOwnData(): void
+    {
+        $this->scenario();
+
+        $bob = $this->get('/api/v1/reports/categories?from=2026-12-01&to=2026-12-31', $this->bob);
+        self::assertSame('999.00', $bob['total']);
+        $bobItems = (array) $bob['items'];
+        self::assertSame(['Casa'], array_column($bobItems, 'name'));
+        self::assertSame(['999.00'], array_column($bobItems, 'total'));
+        self::assertSame(['100.0'], array_column($bobItems, 'percent'));
+
+        self::assertSame([
+            'type' => 'EXPENSE',
+            'currency' => 'EUR',
+            'period' => ['from' => '2026-12-01', 'to' => '2026-12-31'],
+            'total' => '0.00',
+            'items' => [],
+        ], $this->get('/api/v1/reports/categories?from=2026-12-01&to=2026-12-31', $this->createUser()));
+    }
+
     #[DataProvider('invalidQueries')]
     public function testInvalidQueriesAreRejected(string $uri, string $field): void
     {
@@ -203,6 +318,9 @@ final class ReportApiTest extends LedgerTestCase
         yield 'data inválida' => ['/api/v1/reports/summary?from=2026-02-30&to=2026-03-31', 'from'];
         yield 'mais de 5 anos' => ['/api/v1/reports/cashflow?from=2021-01-01&to=2026-01-01', 'to'];
         yield 'semanas por mais de 1 ano' => ['/api/v1/reports/cashflow?from=2026-01-01&to=2027-01-01&granularity=week', 'to'];
+        yield 'tipo inválido' => ['/api/v1/reports/categories?type=TRANSFER_OUT', 'type'];
+        yield 'tipo em minúsculas' => ['/api/v1/reports/categories?type=expense', 'type'];
+        yield 'categorias com from depois de to' => ['/api/v1/reports/categories?from=2026-12-31&to=2026-12-01', 'to'];
     }
 
     public function testLongestAllowedPeriods(): void
