@@ -44,4 +44,18 @@ final class ReportController extends AbstractController
 
         return $this->json($this->reports->cashflow($user, $query->period($this->clock->today($user)), $granularity));
     }
+
+    /**
+     * ?type=EXPENSE|INCOME (por defeito EXPENSE). Totais por categoria; cada mãe inclui as subcategorias.
+     * percent é a parte do total geral, com 1 casa.
+     */
+    #[Route('/categories', methods: ['GET'])]
+    public function categories(
+        #[CurrentUser] User $user,
+        #[MapQueryString(validationFailedStatusCode: 422)] ReportQuery $query = new ReportQuery(),
+    ): JsonResponse {
+        $type = 'INCOME' === $query->type ? 'INCOME' : 'EXPENSE';   // já validado; assim o PHPStan conhece o tipo
+
+        return $this->json($this->reports->categories($user, $query->period($this->clock->today($user)), $type));
+    }
 }
