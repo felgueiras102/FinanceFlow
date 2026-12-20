@@ -48,6 +48,15 @@ test.each([
   expect(current.map((link) => link.textContent)).toEqual([label])
 })
 
+test('the data pages are in their own labelled group', () => {
+  renderLayout('/')
+  const data = within(screen.getByRole('list', { name: 'Dados' }))
+  expect(data.getAllByRole('link').map((link) => link.textContent)).toEqual([
+    'Importar CSV',
+    'Relatórios',
+  ])
+})
+
 test('only the period goes along, and only to the pages that use it', () => {
   renderLayout('/accounts?from=2026-03-01&to=2026-03-31&q=super')
   expect(screen.getByRole('link', { name: 'Painel' })).toHaveAttribute(

@@ -5,6 +5,7 @@ import {
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
@@ -13,7 +14,7 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar'
 import { UserMenu } from '@/features/auth/UserMenu'
-import { isCurrent, NAV_ITEMS } from './navigation'
+import { isCurrent, NAV_GROUPS, type NavItem } from './navigation'
 
 /** Só o período passa de página para página; os outros filtros ficam onde estão. */
 function periodSearch(search: string) {
@@ -23,13 +24,13 @@ function periodSearch(search: string) {
   return from && to ? `?${new URLSearchParams({ from, to })}` : ''
 }
 
-function NavItems() {
+function NavItems({ items, labelledBy }: { items: NavItem[]; labelledBy?: string }) {
   const { pathname, search } = useLocation()
   const { setOpenMobile } = useSidebar()
 
   return (
-    <SidebarMenu className="gap-1">
-      {NAV_ITEMS.map((item) => {
+    <SidebarMenu className="gap-1" aria-labelledby={labelledBy}>
+      {items.map((item) => {
         const { to, label, icon: Icon, period } = item
         const active = isCurrent(item, pathname)
         return (
@@ -59,9 +60,26 @@ export function AppSidebar() {
       </SidebarHeader>
       <SidebarContent>
         <nav aria-label="Principal">
-          <SidebarGroup className="px-4 group-data-[collapsible=icon]:px-0">
-            <NavItems />
-          </SidebarGroup>
+          {NAV_GROUPS.map(({ label, items }) => {
+            const labelId = label && `nav-group-${label.toLowerCase()}`
+            return (
+              <SidebarGroup
+                key={label ?? 'main'}
+                className="px-4 group-data-[collapsible=icon]:px-0"
+              >
+                {label && (
+                  // com o menu só em ícones o título esconde-se (estilo do shadcn)
+                  <SidebarGroupLabel
+                    id={labelId}
+                    className="h-7 px-3 text-[0.6875rem] font-semibold tracking-wider text-sidebar-foreground/70 uppercase"
+                  >
+                    {label}
+                  </SidebarGroupLabel>
+                )}
+                <NavItems items={items} labelledBy={labelId} />
+              </SidebarGroup>
+            )
+          })}
         </nav>
       </SidebarContent>
       <SidebarFooter className="p-4 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:px-0">
