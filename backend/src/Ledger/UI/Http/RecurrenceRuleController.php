@@ -39,7 +39,7 @@ final class RecurrenceRuleController extends AbstractController
     }
 
     /** ?status=ACTIVE|PAUSED|ENDED; ordenada pela próxima ocorrência. */
-    #[Route('', methods: ['GET'])]
+    #[Route('', methods: ['GET'], name: 'recurrence_rule_list')]
     public function list(#[CurrentUser] User $user, #[MapQueryParameter] ?string $status = null): JsonResponse
     {
         $filter = null;
@@ -51,19 +51,19 @@ final class RecurrenceRuleController extends AbstractController
         return $this->json(array_map(RecurrenceRuleOutput::from(...), $this->rules->listFor($user, $filter)));
     }
 
-    #[Route('', methods: ['POST'])]
+    #[Route('', methods: ['POST'], name: 'recurrence_rule_create')]
     public function create(#[CurrentUser] User $user, #[MapRequestPayload] CreateRecurrenceRuleInput $in, CreateRecurrenceRule $create): JsonResponse
     {
         return $this->json(RecurrenceRuleOutput::from($create($user, $in)), 201);
     }
 
-    #[Route('/{id}', methods: ['GET'], requirements: ['id' => Requirement::UUID])]
+    #[Route('/{id}', methods: ['GET'], requirements: ['id' => Requirement::UUID], name: 'recurrence_rule_show')]
     public function show(Uuid $id, #[CurrentUser] User $user): JsonResponse
     {
         return $this->json(RecurrenceRuleOutput::from($this->get($id, $user)));
     }
 
-    #[Route('/{id}', methods: ['PATCH'], requirements: ['id' => Requirement::UUID])]
+    #[Route('/{id}', methods: ['PATCH'], requirements: ['id' => Requirement::UUID], name: 'recurrence_rule_update')]
     public function update(Uuid $id, Request $request, #[CurrentUser] User $user, #[MapRequestPayload] UpdateRecurrenceRuleInput $in,
         CategoryRepository $categories): JsonResponse
     {
@@ -91,7 +91,7 @@ final class RecurrenceRuleController extends AbstractController
         return $this->json(RecurrenceRuleOutput::from($rule));
     }
 
-    #[Route('/{id}/pause', methods: ['POST'], requirements: ['id' => Requirement::UUID])]
+    #[Route('/{id}/pause', methods: ['POST'], requirements: ['id' => Requirement::UUID], name: 'recurrence_rule_pause')]
     public function pause(Uuid $id, #[CurrentUser] User $user): JsonResponse
     {
         $rule = $this->get($id, $user);
@@ -100,7 +100,7 @@ final class RecurrenceRuleController extends AbstractController
         return $this->json(RecurrenceRuleOutput::from($rule));
     }
 
-    #[Route('/{id}/resume', methods: ['POST'], requirements: ['id' => Requirement::UUID])]
+    #[Route('/{id}/resume', methods: ['POST'], requirements: ['id' => Requirement::UUID], name: 'recurrence_rule_resume')]
     public function resume(Uuid $id, #[CurrentUser] User $user, UserClock $clock, OccurrenceCalculator $calc): JsonResponse
     {
         $rule = $this->get($id, $user);

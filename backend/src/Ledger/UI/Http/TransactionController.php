@@ -26,7 +26,7 @@ use Symfony\Component\Uid\Uuid;
 #[Route('/api/v1/transactions')]
 final class TransactionController extends AbstractController
 {
-    #[Route('', methods: ['GET'])]
+    #[Route('', methods: ['GET'], name: 'transaction_list')]
     public function list(
         #[CurrentUser] User $user,
         TransactionRepository $transactions,
@@ -42,13 +42,13 @@ final class TransactionController extends AbstractController
         ]);
     }
 
-    #[Route('', methods: ['POST'])]
+    #[Route('', methods: ['POST'], name: 'transaction_create')]
     public function create(#[CurrentUser] User $user, #[MapRequestPayload] CreateTransactionInput $in, RecordTransaction $record): JsonResponse
     {
         return $this->json(TransactionOutput::from($record($user, $in)), 201);
     }
 
-    #[Route('/{id}', methods: ['GET'], requirements: ['id' => Requirement::UUID])]
+    #[Route('/{id}', methods: ['GET'], requirements: ['id' => Requirement::UUID], name: 'transaction_show')]
     public function show(Uuid $id, #[CurrentUser] User $user, TransactionRepository $transactions): JsonResponse
     {
         $transaction = $transactions->findOwned($id, $user) ?? throw new NotFoundHttpException('Transaction not found.');
@@ -56,13 +56,13 @@ final class TransactionController extends AbstractController
         return $this->json(TransactionOutput::from($transaction));
     }
 
-    #[Route('/{id}', methods: ['PATCH'], requirements: ['id' => Requirement::UUID])]
+    #[Route('/{id}', methods: ['PATCH'], requirements: ['id' => Requirement::UUID], name: 'transaction_update')]
     public function update(Uuid $id, #[CurrentUser] User $user, #[MapRequestPayload] UpdateTransactionInput $in, UpdateTransaction $update): JsonResponse
     {
         return $this->json(TransactionOutput::from($update($user, $id, $in)));
     }
 
-    #[Route('/{id}/reversal', methods: ['POST'], requirements: ['id' => Requirement::UUID])]
+    #[Route('/{id}/reversal', methods: ['POST'], requirements: ['id' => Requirement::UUID], name: 'transaction_reverse')]
     public function reverse(Uuid $id, #[CurrentUser] User $user, ReverseTransaction $reverse): JsonResponse
     {
         return $this->json(TransactionOutput::from($reverse($user, $id)), 201);

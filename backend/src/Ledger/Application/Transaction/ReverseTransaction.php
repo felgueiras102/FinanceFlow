@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Ledger\Application\Transaction;
 
+use App\Identity\Application\UserClock;
 use App\Identity\Domain\User;
 use App\Ledger\Domain\Transaction;
 use App\Ledger\Domain\TransactionAlreadyReversed;
@@ -16,7 +17,7 @@ use Symfony\Component\Uid\Uuid;
 
 final readonly class ReverseTransaction
 {
-    public function __construct(private TransactionRepository $transactions, private EntityManagerInterface $em)
+    public function __construct(private TransactionRepository $transactions, private EntityManagerInterface $em, private UserClock $clock)
     {
     }
 
@@ -25,7 +26,8 @@ final readonly class ReverseTransaction
     {
         $original = $this->transactions->findOwned($id, $user)
             ?? throw new NotFoundHttpException('Transaction not found.');
-        $today = new \DateTimeImmutable('today', new \DateTimeZone($user->getTimezone()));
+        // a data do estorno é "hoje" no fuso do utilizador, não em UTC
+        $today = $this->clock->today($user);
 
         try {
             return $this->em->wrapInTransaction(function () use ($original, $today): Transaction {

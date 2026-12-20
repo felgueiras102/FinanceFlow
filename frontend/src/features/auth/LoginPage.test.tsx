@@ -138,7 +138,7 @@ test('redirects to login, enters the private page and logs out', async () => {
   )
   await submitCredentials()
 
-  await userEvent.click(await screen.findByRole('button', { name: 'ana@example.test' }))
+  await userEvent.click(await screen.findByRole('button', { name: /ana@example\.test/ }))
   await userEvent.click(await screen.findByRole('menuitem', { name: 'Terminar sessão' }))
   expect(await screen.findByRole('button', { name: 'Entrar' })).toBeInTheDocument()
 })

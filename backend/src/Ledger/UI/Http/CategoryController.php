@@ -32,13 +32,13 @@ final class CategoryController extends AbstractController
     {
     }
 
-    #[Route('', methods: ['GET'])]
+    #[Route('', methods: ['GET'], name: 'category_list')]
     public function list(#[CurrentUser] User $user, #[MapQueryParameter] bool $includeArchived = false): JsonResponse
     {
         return $this->json(array_map(CategoryOutput::from(...), $this->categories->listFor($user, $includeArchived)));
     }
 
-    #[Route('', methods: ['POST'])]
+    #[Route('', methods: ['POST'], name: 'category_create')]
     public function create(#[CurrentUser] User $user, #[MapRequestPayload] CreateCategoryInput $in): JsonResponse
     {
         $category = new Category($user, $in->name, CategoryKind::from($in->kind), $this->parent($in->parentId, $user));
@@ -48,13 +48,13 @@ final class CategoryController extends AbstractController
         return $this->json(CategoryOutput::from($category), 201);
     }
 
-    #[Route('/{id}', methods: ['GET'], requirements: ['id' => Requirement::UUID])]
+    #[Route('/{id}', methods: ['GET'], requirements: ['id' => Requirement::UUID], name: 'category_show')]
     public function show(Uuid $id, #[CurrentUser] User $user): JsonResponse
     {
         return $this->json(CategoryOutput::from($this->get($id, $user)));
     }
 
-    #[Route('/{id}', methods: ['PATCH'], requirements: ['id' => Requirement::UUID])]
+    #[Route('/{id}', methods: ['PATCH'], requirements: ['id' => Requirement::UUID], name: 'category_update')]
     public function update(Uuid $id, Request $request, #[CurrentUser] User $user, #[MapRequestPayload] UpdateCategoryInput $in): JsonResponse
     {
         $category = $this->get($id, $user);
@@ -70,7 +70,7 @@ final class CategoryController extends AbstractController
         return $this->json(CategoryOutput::from($category));
     }
 
-    #[Route('/{id}/archive', methods: ['POST'], requirements: ['id' => Requirement::UUID])]
+    #[Route('/{id}/archive', methods: ['POST'], requirements: ['id' => Requirement::UUID], name: 'category_archive')]
     public function archive(Uuid $id, #[CurrentUser] User $user, ArchiveCategory $archive,
         #[MapRequestPayload] ArchiveCategoryInput $in = new ArchiveCategoryInput()): JsonResponse
     {

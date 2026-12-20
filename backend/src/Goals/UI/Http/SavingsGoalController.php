@@ -38,25 +38,25 @@ final class SavingsGoalController extends AbstractController
     }
 
     /** Sem os cancelados; ?includeCancelled=true inclui-os. Por ordem de criação. */
-    #[Route('', methods: ['GET'])]
+    #[Route('', methods: ['GET'], name: 'savings_goal_list')]
     public function list(#[CurrentUser] User $user, #[MapQueryParameter] bool $includeCancelled = false): JsonResponse
     {
         return $this->json(array_map(SavingsGoalOutput::from(...), $this->goals->listFor($user, $includeCancelled)));
     }
 
-    #[Route('', methods: ['POST'])]
+    #[Route('', methods: ['POST'], name: 'savings_goal_create')]
     public function create(#[CurrentUser] User $user, #[MapRequestPayload] CreateSavingsGoalInput $in, CreateSavingsGoal $create): JsonResponse
     {
         return $this->json(SavingsGoalDetailOutput::from($create($user, $in)), 201);
     }
 
-    #[Route('/{id}', methods: ['GET'], requirements: ['id' => Requirement::UUID])]
+    #[Route('/{id}', methods: ['GET'], requirements: ['id' => Requirement::UUID], name: 'savings_goal_show')]
     public function show(Uuid $id, #[CurrentUser] User $user): JsonResponse
     {
         return $this->json(SavingsGoalDetailOutput::from($this->get($id, $user)));
     }
 
-    #[Route('/{id}', methods: ['PATCH'], requirements: ['id' => Requirement::UUID])]
+    #[Route('/{id}', methods: ['PATCH'], requirements: ['id' => Requirement::UUID], name: 'savings_goal_update')]
     public function update(Uuid $id, Request $request, #[CurrentUser] User $user, #[MapRequestPayload] UpdateSavingsGoalInput $in): JsonResponse
     {
         $goal = $this->get($id, $user);
@@ -83,7 +83,7 @@ final class SavingsGoalController extends AbstractController
     }
 
     /** Cancela (idempotente). O objetivo e as contribuições ficam no histórico; o dinheiro reservado é libertado. */
-    #[Route('/{id}', methods: ['DELETE'], requirements: ['id' => Requirement::UUID])]
+    #[Route('/{id}', methods: ['DELETE'], requirements: ['id' => Requirement::UUID], name: 'savings_goal_cancel')]
     public function cancel(Uuid $id, #[CurrentUser] User $user): Response
     {
         $this->get($id, $user)->cancel();
@@ -93,7 +93,7 @@ final class SavingsGoalController extends AbstractController
     }
 
     /** 201 com o objetivo atualizado; 409 se o objetivo já não está ACTIVE. */
-    #[Route('/{id}/contributions', methods: ['POST'], requirements: ['id' => Requirement::UUID])]
+    #[Route('/{id}/contributions', methods: ['POST'], requirements: ['id' => Requirement::UUID], name: 'savings_goal_contribute')]
     public function contribute(Uuid $id, #[CurrentUser] User $user, #[MapRequestPayload] ContributeInput $in, ContributeToGoal $contribute): JsonResponse
     {
         return $this->json(SavingsGoalDetailOutput::from($contribute($user, $id, $in)), 201);

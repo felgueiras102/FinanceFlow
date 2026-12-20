@@ -26,7 +26,7 @@ use Symfony\Component\Uid\Uuid;
 #[Route('/api/v1/transfers')]
 final class TransferController extends AbstractController
 {
-    #[Route('', methods: ['GET'])]
+    #[Route('', methods: ['GET'], name: 'transfer_list')]
     public function list(
         #[CurrentUser] User $user,
         TransferRepository $transfers,
@@ -42,13 +42,13 @@ final class TransferController extends AbstractController
         ]);
     }
 
-    #[Route('', methods: ['POST'])]
+    #[Route('', methods: ['POST'], name: 'transfer_create')]
     public function create(#[CurrentUser] User $user, #[MapRequestPayload] CreateTransferInput $in, CreateTransfer $create): JsonResponse
     {
         return $this->json(TransferOutput::from($create($user, $in)), 201);
     }
 
-    #[Route('/{id}', methods: ['GET'], requirements: ['id' => Requirement::UUID])]
+    #[Route('/{id}', methods: ['GET'], requirements: ['id' => Requirement::UUID], name: 'transfer_show')]
     public function show(Uuid $id, #[CurrentUser] User $user, TransferRepository $transfers): JsonResponse
     {
         $transfer = $transfers->findOwned($id, $user) ?? throw new NotFoundHttpException('Transfer not found.');
@@ -56,13 +56,13 @@ final class TransferController extends AbstractController
         return $this->json(TransferOutput::from($transfer));
     }
 
-    #[Route('/{id}', methods: ['PATCH'], requirements: ['id' => Requirement::UUID])]
+    #[Route('/{id}', methods: ['PATCH'], requirements: ['id' => Requirement::UUID], name: 'transfer_update')]
     public function update(Uuid $id, #[CurrentUser] User $user, #[MapRequestPayload] UpdateTransferInput $in, UpdateTransfer $update): JsonResponse
     {
         return $this->json(TransferOutput::from($update($user, $id, $in)));
     }
 
-    #[Route('/{id}/reversal', methods: ['POST'], requirements: ['id' => Requirement::UUID])]
+    #[Route('/{id}/reversal', methods: ['POST'], requirements: ['id' => Requirement::UUID], name: 'transfer_reverse')]
     public function reverse(Uuid $id, #[CurrentUser] User $user, ReverseTransfer $reverse): JsonResponse
     {
         return $this->json(TransferOutput::from($reverse($user, $id)), 201);

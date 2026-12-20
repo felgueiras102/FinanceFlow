@@ -144,9 +144,8 @@ final class DashboardApiTest extends LedgerTestCase
         self::assertCount(9, $recent);
         self::assertIsArray($recent[0]);
         self::assertIsString($recent[0]['id']);
-        // o estorno tem a data de hoje (o ReverseTransaction usa o relógio do sistema, não o mockTime())
-        self::assertIsString($recent[0]['date']);
-        self::assertGreaterThan('2026-12-06', $recent[0]['date']);
+        // o estorno tem a data de hoje no fuso do utilizador (o relógio do mockTime())
+        self::assertSame('2026-12-15', $recent[0]['date']);
         self::assertSame([
             'id' => $recent[0]['id'],
             'date' => $recent[0]['date'],

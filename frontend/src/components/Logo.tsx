@@ -12,8 +12,10 @@ export function Logo({ size = 'default', className }: Props) {
         className,
       )}
     >
+      {/* data-logo: o texto de um logótipo não tem mínimo de contraste (WCAG 1.4.3) */}
       <span
         aria-hidden="true"
+        data-logo
         className={cn(
           'grid shrink-0 place-items-center rounded-lg bg-acento text-white',
           small ? 'size-8 text-sm' : 'size-10 text-base',
