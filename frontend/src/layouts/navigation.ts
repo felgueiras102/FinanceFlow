@@ -1,4 +1,14 @@
-import { ChartPie, Flag, House, List, Repeat, Target, Wallet, type LucideIcon } from 'lucide-react'
+import {
+  ChartPie,
+  Flag,
+  House,
+  List,
+  Repeat,
+  Target,
+  Upload,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react'
 
 type NavItem = {
   to: string
@@ -18,6 +28,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/budgets', label: 'Orçamentos', icon: Target },
   { to: '/recurrences', label: 'Recorrências', icon: Repeat },
   { to: '/goals', label: 'Objetivos', icon: Flag },
+  { to: '/imports', label: 'Importar CSV', icon: Upload },
   { to: '/reports', label: 'Relatórios', icon: ChartPie, period: true },
 ]
 

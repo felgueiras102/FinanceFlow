@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { ApiError, apiFetch, setCsrfToken } from './api'
+import { ApiError, apiDownload, apiFetch, filenameFromDisposition, setCsrfToken } from './api'
 
 const jsonResponse = (body: unknown, status = 200, type = 'application/json') =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': type } })
@@ -44,4 +44,65 @@ test('sends the CSRF header only on unsafe methods', async () => {
   await apiFetch('/anything', { method: 'POST', body: '{}' })
   expect(new Headers(fetchMock.mock.calls[0][1].headers).has('X-CSRF-Token')).toBe(false)
   expect(new Headers(fetchMock.mock.calls[1][1].headers).get('X-CSRF-Token')).toBe('test-token')
+})
+
+test.each([
+  ['attachment; filename=financeflow-export-2026-12-19.json', 'financeflow-export-2026-12-19.json'],
+  ['attachment; filename="dados 2026.zip"', 'dados 2026.zip'],
+  ["attachment; filename=x.zip; filename*=UTF-8''exporta%C3%A7%C3%A3o.zip", 'exportação.zip'],
+  ['attachment', null],
+  [null, null],
+])('reads the file name from %s', (header, expected) => {
+  expect(filenameFromDisposition(header)).toBe(expected)
+})
+
+test('apiDownload saves the body with the name from the API, sending the CSRF header', async () => {
+  const fetchMock = vi.fn().mockResolvedValue(
+    new Response('{"accounts":[]}', {
+      headers: {
+        'Content-Type': 'application/json',
+        'Content-Disposition': 'attachment; filename=financeflow-export-2026-12-19.json',
+      },
+    }),
+  )
+  vi.stubGlobal('fetch', fetchMock)
+  const createObjectURL = vi.fn((_blob: Blob) => 'blob:export')
+  const revokeObjectURL = vi.fn()
+  // o jsdom não tem estes dois
+  Object.assign(URL, { createObjectURL, revokeObjectURL })
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    expect(this.download).toBe('financeflow-export-2026-12-19.json')
+    expect(this.href).toBe('blob:export')
+  })
+  setCsrfToken('test-token')
+
+  await expect(apiDownload('/me/export?format=json', { method: 'POST' })).resolves.toBe(
+    'financeflow-export-2026-12-19.json',
+  )
+  expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/me/export?format=json')
+  expect(new Headers(fetchMock.mock.calls[0][1].headers).get('X-CSRF-Token')).toBe('test-token')
+  expect(click).toHaveBeenCalledOnce()
+  expect(createObjectURL.mock.calls[0][0]).toBeInstanceOf(Blob)
+  expect(document.querySelector('a[download]')).toBeNull() // o link temporário já saiu
+  click.mockRestore()
+})
+
+test('apiDownload turns an error into an ApiError and downloads nothing', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockResolvedValue(
+        jsonResponse({ title: 'Too Many Requests', status: 429 }, 429, 'application/problem+json'),
+      ),
+  )
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click')
+
+  const error = await apiDownload('/me/export', { method: 'POST' }).catch((e: unknown) => e)
+  expect(error).toBeInstanceOf(ApiError)
+  expect((error as ApiError).problem.status).toBe(429)
+  expect(click).not.toHaveBeenCalled()
+  click.mockRestore()
 })

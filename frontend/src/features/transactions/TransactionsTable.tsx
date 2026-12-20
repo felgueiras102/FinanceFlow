@@ -22,7 +22,13 @@ import {
   TransactionCategoryIcon,
   TransactionDescription,
 } from './TransactionCells'
-import { isEditable, originLabel, type Transaction, type TransactionFilters } from './types'
+import {
+  isEditable,
+  isTransferLeg,
+  originLabel,
+  type Transaction,
+  type TransactionFilters,
+} from './types'
 
 type ListProps = {
   transactions: Transaction[]
@@ -40,7 +46,8 @@ function toRows({ transactions, accounts, categories, locale, today }: ListProps
   return transactions.map((transaction) => ({
     transaction,
     category: transaction.categoryId ? categoryById.get(transaction.categoryId) : undefined,
-    isTransfer: transaction.categoryId === null,
+    isTransfer: isTransferLeg(transaction),
+    uncategorized: transaction.categoryId === null && !isTransferLeg(transaction),
     accountName: accountById.get(transaction.accountId)?.name ?? '—',
     date: shortDate(transaction.date, locale, transaction.date.slice(0, 4) !== today.slice(0, 4)),
     origin: originLabel(transaction),
@@ -72,10 +79,11 @@ const Amount = ({ row: { transaction, reversed }, locale }: { row: Row; locale: 
   <TransactionAmount {...transaction} reversed={reversed} locale={locale} />
 )
 
-/** Manual em texto simples; o resto (recorrente, estorno) numa etiqueta. */
+/** Manual em texto simples; o resto (recorrente, importada, estorno) numa etiqueta. */
 function Origin({ origin }: Row) {
   if (origin === 'Manual') return <span className="text-muted-foreground">{origin}</span>
   if (origin === 'Recorrente') return <DotBadge tone="info">{origin}</DotBadge>
+  if (origin === 'Importada') return <DotBadge tone="outline">{origin}</DotBadge>
   return <Badge variant="secondary">{origin}</Badge>
 }
 

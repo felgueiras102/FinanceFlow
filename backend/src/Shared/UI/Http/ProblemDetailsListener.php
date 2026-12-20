@@ -53,6 +53,9 @@ final class ProblemDetailsListener
             $body['detail'] = 'The request contains invalid fields.';
             $body['errors'] = $errors;
         }
+        if ($e instanceof HasProblemCode) {
+            $body['code'] = $e->getProblemCode();
+        }
 
         $headers['Content-Type'] = 'application/problem+json';
         $event->setResponse(new JsonResponse($body, $status, $headers));

@@ -52,9 +52,9 @@ flowchart LR
 5. Orçamentos: limites por categoria e período, acompanhamento do gasto.
 6. Recorrências: regras para gerar transações futuras, com prevenção de duplicados.
 7. Objetivos: metas de poupança, valor-alvo, prazo e contribuições.
-8. Importação CSV: upload, mapeamento de colunas, pré-visualização, validação, deteção de duplicados e confirmação.
+8. Importação CSV: upload, mapeamento de colunas, pré-visualização, validação, deteção de duplicados, categorias sugeridas e confirmação. Os lotes não confirmados expiram ao fim de 24 horas.
 9. Dashboard e relatórios: saldo, evolução, despesas por categoria, receitas vs. despesas e comparação de períodos.
-10. Definições: perfil, preferências, moeda base e exportação dos dados.
+10. Definições: perfil, preferências, moeda base e exportação dos dados (JSON, ou ZIP com um CSV por tabela).
 
 ## 4. Modelo de dados (ERD conceptual)
 
@@ -73,7 +73,10 @@ erDiagram
   USER ||--o{ RECURRENCE_RULE : defines
   RECURRENCE_RULE ||--o{ TRANSACTION : generates
   USER ||--o{ IMPORT_BATCH : uploads
+  ACCOUNT ||--o{ IMPORT_BATCH : receives
   IMPORT_BATCH ||--o{ IMPORT_ROW : contains
+  CATEGORY ||--o{ IMPORT_ROW : suggested_for
+  IMPORT_ROW }o--o| TRANSACTION : becomes
   USER ||--o{ REFRESH_TOKEN : has
   USER ||--o{ AUDIT_EVENT : triggers
 
@@ -111,6 +114,7 @@ erDiagram
     date transaction_date
     string description
     string status
+    string import_fingerprint
   }
   BUDGET {
     uuid id PK
@@ -145,16 +149,37 @@ erDiagram
   IMPORT_BATCH {
     uuid id PK
     uuid user_id FK
+    uuid account_id FK
     string filename
+    string encoding
+    string delimiter
     string status
     int total_rows
+    int valid_rows
+    int invalid_rows
+    int duplicate_rows
+    int skipped_rows
+    int imported_rows
+    json mapping
+    datetime created_at
+    datetime confirmed_at
   }
   IMPORT_ROW {
     uuid id PK
     uuid batch_id FK
     int row_number
+    jsonb raw_data
+    date transaction_date
+    decimal amount
+    string description
     string status
+    string error_code
     string error_message
+    boolean forced
+    string fingerprint
+    uuid category_id FK
+    boolean category_suggested
+    uuid transaction_id FK
   }
   REFRESH_TOKEN {
     uuid id PK
@@ -182,6 +207,13 @@ erDiagram
 - Transações confirmadas não devem ser alteradas silenciosamente: usar edição auditada ou estorno.
 - Uma regra recorrente deve ter uma chave de idempotência por ocorrência para impedir geração duplicada.
 - Definir explicitamente se saldo é calculado a partir das transações ou mantido como projeção; se houver saldo materializado, atualizar na mesma transação e testar reconciliação.
+- Importação CSV: o lote passa por `UPLOADED` → `VALIDATED` (o mapeamento pode repetir-se) → `CONFIRMED`; um lote `UPLOADED` ou `VALIDATED` passa a `EXPIRED` 24 horas depois do upload (tarefa de hora a hora no Scheduler, ou `app:import:expire`), e as suas linhas e o ficheiro são apagados. O ficheiro fica em `var/imports/{env}/{id}.csv`, fora de `public/`, e é apagado também na confirmação. Uma linha cuja categoria foi arquivada aparece sem categoria (`categoryId` a `null`), tal como a confirmação a trata. Mapear, alterar linhas e confirmar são recusados (`409`, "This import has expired.") a partir das 24 horas, mesmo antes de a tarefa correr. Um lote expirado fica com os contadores a zero. A mesma tarefa apaga os ficheiros com mais de 24 horas que nenhum lote aberto usa (uploads falhados ou ficheiros que não se conseguiram apagar). O upload regista `import.uploaded` e a expiração `import.expired` na auditoria.
+- Limites do ficheiro: 5 MB, 10 000 linhas e 100 colunas (`TOO_MANY_COLUMNS`); cada célula guarda no máximo 1 KB. Mapear está limitado a 30 vezes por hora por utilizador (`csv_mapping`).
+- Valores: o separador decimal vem do mapeamento; os milhares têm de ter grupos de 3 dígitos (com o outro separador ou com espaços) e há no máximo 2 casas decimais. Um valor que não cumpra isto, ou com mais de 15 dígitos inteiros, torna a linha inválida em vez de ser arredondado.
+- Cada linha é `VALID`, `INVALID`, `DUPLICATE`, `SKIPPED` ou `IMPORTED`. O valor da linha tem sinal (negativo = despesa, positivo = rendimento); a transação criada tem o valor absoluto e o tipo correspondente. `error_code` explica as linhas inválidas e duplicadas (`INVALID_DATE`, `INVALID_AMOUNT`, `ZERO_AMOUNT`, `MISSING_DESCRIPTION`, `MISSING_COLUMN`, `ALREADY_IMPORTED`, `REPEATED_IN_FILE`).
+- Duplicados: `fingerprint = sha256(account_id|data|valor com sinal|descrição normalizada)` (minúsculas, sem acentos, espaços simples). Uma linha é `DUPLICATE` se o fingerprint já existir em `transaction.import_fingerprint` da mesma conta (índice parcial `idx_tx_import_fingerprint`) ou numa linha anterior do mesmo ficheiro. O utilizador pode forçar a importação de uma duplicada. Uma transação estornada (e o seu estorno) continua a contar: o movimento do banco já foi importado uma vez, e quem o quiser importar de novo força a linha. Na confirmação, o lote volta a ser comparado com as transações da conta, com as confirmações dessa conta em série (advisory lock): dois lotes do mesmo ficheiro revistos ao mesmo tempo nunca importam o mesmo movimento duas vezes.
+- Categoria sugerida: a categoria que o próprio utilizador usou da última vez para o mesmo comerciante e o mesmo tipo (rendimento ou despesa). O comerciante são as duas primeiras palavras úteis da descrição (`MerchantKey`). Nunca usa o histórico de outro utilizador nem categorias arquivadas. Sem histórico, a linha fica sem categoria e importa-se na mesma. Se a categoria for arquivada antes da confirmação, a transação entra sem categoria.
+- A confirmação cria todas as transações numa única transação de base de dados, com o lote bloqueado (`SELECT ... FOR UPDATE`): confirmar duas vezes, mesmo em paralelo, não duplica nada.
 
 ## 5. Segurança e permissões
 
@@ -228,14 +260,20 @@ Todas as rotas privadas exigem autenticação. Paginação consistente (`page`, 
 | GET/POST | `/api/v1/budgets` | Consultar/criar orçamentos |
 | GET/POST | `/api/v1/recurrence-rules` | Gerir recorrências |
 | GET/POST | `/api/v1/savings-goals` | Gerir objetivos |
-| POST | `/api/v1/imports/csv` | Carregar CSV |
-| GET | `/api/v1/imports/{id}` | Consultar estado/erros |
-| POST | `/api/v1/imports/{id}/confirm` | Confirmar importação |
+| POST | `/api/v1/imports/csv` | Carregar CSV (multipart: `file`, `accountId`; email verificado; 5 MB e 10 000 linhas; limite `csv_upload`) |
+| GET | `/api/v1/imports` | Histórico de importações (paginado) |
+| GET | `/api/v1/imports/{id}` | Consultar estado, resumo e linhas (paginadas, filtro `status`) |
+| PUT | `/api/v1/imports/{id}/mapping` | Mapear colunas e validar as linhas |
+| PATCH | `/api/v1/imports/{id}/rows/{rowId}` | Forçar, ignorar ou desfazer o forçar de uma linha (`force`, `skip`, `unforce`) |
+| PUT | `/api/v1/imports/{id}/rows/{rowId}/category` | Mudar ou limpar a categoria de uma linha |
+| POST | `/api/v1/imports/{id}/confirm` | Confirmar importação (idempotente) |
+| POST | `/api/v1/me/export?format=json\|csv` | Exportar os dados do utilizador (email verificado; limite `data_export`, 5 por hora; no CSV, as células de texto começadas, depois de eventuais espaços, por `=`, `+`, `-`, `@`, tab, CR ou LF levam o prefixo `'`) |
 | GET | `/api/v1/reports/summary` | Resumo financeiro |
 | GET | `/api/v1/reports/cashflow` | Evolução de fluxo de caixa |
 | GET | `/api/v1/dashboard` | Dados do dashboard |
 
 **Formato de erro:** adotar uma estrutura única com `type`, `title`, `status`, `detail`, `instance` e erros de validação por campo, inspirada em Problem Details.
+Alguns erros levam também um membro `code`, estável e sem tradução, para o frontend escolher a mensagem: `CSRF_INVALID`, `EMAIL_NOT_VERIFIED`, `ACCOUNT_ARCHIVED` e, no upload de CSV, `FILE_MISSING`, `FILE_EMPTY`, `FILE_BINARY`, `FILE_TOO_LARGE`, `SEPARATOR_NOT_DETECTED`, `TOO_MANY_LINES` e `TOO_MANY_COLUMNS`; e, nos `409` da importação, `IMPORT_EXPIRED` ("This import has expired."), `IMPORT_NOT_MAPPED` ("Map the columns before confirming."), `IMPORT_FILE_MISSING` ("The uploaded file is no longer available.") e `IMPORT_NOT_EDITABLE` (o lote já não pode ser mapeado ou revisto). A confirmação numa conta arquivada devolve também `ACCOUNT_ARCHIVED`.
 
 ## 7. Interface e experiência
 

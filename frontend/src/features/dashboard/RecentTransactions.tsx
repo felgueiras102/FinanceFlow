@@ -32,7 +32,9 @@ type Props = {
 function toRows({ transactions, locale, today }: Props) {
   return transactions.map((t) => ({
     transaction: t,
-    isTransfer: t.categoryId === null,
+    // uma importada pode não ter categoria: só as pernas de transferência são "Transferência"
+    isTransfer: t.type === 'TRANSFER_IN' || t.type === 'TRANSFER_OUT',
+    uncategorized: t.categoryId === null && t.type !== 'TRANSFER_IN' && t.type !== 'TRANSFER_OUT',
     category: t.categoryName
       ? {
           name: t.categoryName,

@@ -9,6 +9,8 @@ type CategoryProps = {
   /** Sem ela e sem ser transferência, as categorias ainda estão a carregar. */
   category?: Pick<Category, 'name' | 'kind'>
   isTransfer: boolean
+  /** Sem categoria de propósito (ex.: uma importada), e não por as categorias estarem a carregar. */
+  uncategorized?: boolean
 }
 
 export function TransactionCategoryIcon({ category, isTransfer }: CategoryProps) {
@@ -21,12 +23,18 @@ export function TransactionCategoryIcon({ category, isTransfer }: CategoryProps)
   )
 }
 
-/** O ícone e o nome da categoria, ou "Transferência". */
+/** O ícone e o nome da categoria, "Transferência" ou "Sem categoria". */
 export function TransactionCategory(props: CategoryProps) {
   return (
     <div className="flex items-center gap-2.5">
       <TransactionCategoryIcon {...props} />
-      {props.isTransfer ? 'Transferência' : props.category?.name}
+      {props.isTransfer ? (
+        'Transferência'
+      ) : props.uncategorized ? (
+        <span className="text-muted-foreground">Sem categoria</span>
+      ) : (
+        props.category?.name
+      )}
     </div>
   )
 }

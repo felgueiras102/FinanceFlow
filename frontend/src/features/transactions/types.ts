@@ -14,8 +14,8 @@ export type Transaction = {
   reversalOfId: string | null
   /** Só nas pernas: editam-se e estornam-se através da transferência. */
   transferId: string | null
-  /** RECURRING: criada por uma regra de recorrência (#43). */
-  origin?: 'MANUAL' | 'RECURRING'
+  /** RECURRING: criada por uma regra de recorrência (#43). IMPORTED: veio de um CSV (#59). */
+  origin?: 'MANUAL' | 'RECURRING' | 'IMPORTED'
 }
 
 export type Page<T> = { items: T[]; page: number; limit: number; total: number }
@@ -39,6 +39,10 @@ export const TRANSACTION_TYPE_LABEL: Record<TransactionType, string> = {
   TRANSFER_OUT: 'Transferência enviada',
 }
 
+/** Uma perna de transferência. Uma importada sem categoria não é uma transferência. */
+export const isTransferLeg = (t: Pick<Transaction, 'type' | 'transferId'>) =>
+  t.transferId !== null || t.type === 'TRANSFER_IN' || t.type === 'TRANSFER_OUT'
+
 export const isInflow = (type: TransactionType) => type === 'INCOME' || type === 'TRANSFER_IN'
 
 /** As transferências gerem-se como um todo (#38) e um estorno não se edita nem se estorna. */
@@ -48,5 +52,6 @@ export const isEditable = (t: Transaction) =>
 export function originLabel(t: Transaction) {
   if (t.status === 'REVERSED') return 'Estornada'
   if (t.reversalOfId) return 'Estorno'
-  return t.origin === 'RECURRING' ? 'Recorrente' : 'Manual'
+  if (t.origin === 'RECURRING') return 'Recorrente'
+  return t.origin === 'IMPORTED' ? 'Importada' : 'Manual'
 }
