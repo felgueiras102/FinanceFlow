@@ -19,6 +19,7 @@ import { TransactionsPage } from '@/features/transactions/TransactionsPage'
 import { TransfersPage } from '@/features/transfers/TransfersPage'
 import { AppLayout } from '@/layouts/AppLayout'
 import { NotFoundPage } from '@/pages/NotFoundPage'
+import { RouteError } from '@/pages/RouteError'
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -28,31 +29,40 @@ export const router = createBrowserRouter([
   { path: '/verify-email', element: <VerifyEmailPage /> },
   {
     element: <RequireAuth />,
+    // só se falhar o próprio layout
+    errorElement: <RouteError fullPage />,
     children: [
       {
         path: '/',
         element: <AppLayout />,
         children: [
-          { index: true, element: <OverviewPage /> },
-          { path: 'transactions', element: <TransactionsPage /> },
-          { path: 'accounts', element: <AccountsPage /> },
-          { path: 'budgets', element: <BudgetsPage /> },
-          { path: 'recurrences', element: <RecurrencesPage /> },
-          { path: 'goals', element: <GoalsPage /> },
-          { path: 'reports', element: <ReportsPage /> },
-          { path: 'imports', element: <ImportsPage /> },
-          { path: 'imports/new', element: <ImportWizard /> },
-          // o passo vem do estado do lote: recarregar continua no mesmo sítio
-          { path: 'imports/:id', element: <ImportWizard /> },
-          // Sem entrada no menu: abre-se no menu do utilizador.
-          { path: 'profile', element: <ProfilePage /> },
-          // Sem entrada no menu: chega-se pelo "Ver todas" das Contas, que fica destacada.
-          { path: 'transfers', element: <TransfersPage /> },
-          // Sem entrada no menu: a #85 põe as categorias dentro das Definições.
-          { path: 'categories', element: <CategoryManager /> },
+          {
+            // um erro numa página aparece no lugar dela, com o menu a funcionar
+            errorElement: <RouteError />,
+            children: [
+              { index: true, element: <OverviewPage /> },
+              { path: 'transactions', element: <TransactionsPage /> },
+              { path: 'accounts', element: <AccountsPage /> },
+              { path: 'budgets', element: <BudgetsPage /> },
+              { path: 'recurrences', element: <RecurrencesPage /> },
+              { path: 'goals', element: <GoalsPage /> },
+              { path: 'reports', element: <ReportsPage /> },
+              { path: 'imports', element: <ImportsPage /> },
+              { path: 'imports/new', element: <ImportWizard /> },
+              // o passo vem do estado do lote: recarregar continua no mesmo sítio
+              { path: 'imports/:id', element: <ImportWizard /> },
+              // Sem entrada no menu: abre-se no menu do utilizador.
+              { path: 'profile', element: <ProfilePage /> },
+              // Sem entrada no menu: chega-se pelo "Ver todas" das Contas, que fica destacada.
+              { path: 'transfers', element: <TransfersPage /> },
+              // Sem entrada no menu: a #85 põe as categorias dentro das Definições.
+              { path: 'categories', element: <CategoryManager /> },
+              // dentro do layout, e só depois de entrar: o menu fica à mão
+              { path: '*', element: <NotFoundPage /> },
+            ],
+          },
         ],
       },
     ],
   },
-  { path: '*', element: <NotFoundPage /> },
 ])

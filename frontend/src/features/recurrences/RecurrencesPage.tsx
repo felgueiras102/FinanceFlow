@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { EmptyState, ErrorState, TableSkeleton } from '@/components/states'
+import { EmptyState, ErrorState, RefreshError, TableSkeleton } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Notice } from '@/features/auth/Notice'
@@ -56,7 +56,7 @@ export function RecurrencesPage() {
   function content() {
     if (!rules) {
       return isError && !isFetching ? (
-        <ErrorState onRetry={() => void refetch()} />
+        <ErrorState what="as recorrências" onRetry={() => void refetch()} />
       ) : (
         <TableSkeleton rows={6} />
       )
@@ -99,6 +99,7 @@ export function RecurrencesPage() {
         Se a geração falhar, volta a tentar sem duplicar: há no máximo uma transação por regra e por
         data.
       </Notice>
+      {rules && isError && !isFetching && <RefreshError onRetry={() => void refetch()} />}
       <Tabs value={filter} onValueChange={(v) => isFilter(v) && setFilter(v)} className="gap-4">
         <TabsList aria-label="Estado" className="h-9 group-data-horizontal/tabs:h-9">
           {FILTERS.map((f) => (

@@ -1,6 +1,6 @@
 import { Link, useSearchParams } from 'react-router'
 import { DotBadge } from '@/components/DotBadge'
-import { EmptyState, ErrorState, TableSkeleton } from '@/components/states'
+import { EmptyState, ErrorState, RefreshError, TableSkeleton } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import {
   Table,
@@ -71,7 +71,7 @@ export function ImportsPage() {
   function content() {
     if (!data) {
       return isError && !isFetching ? (
-        <ErrorState onRetry={() => void refetch()} />
+        <ErrorState what="as importações" onRetry={() => void refetch()} />
       ) : (
         <TableSkeleton rows={5} />
       )
@@ -189,6 +189,7 @@ export function ImportsPage() {
         </div>
         {newButton()}
       </header>
+      {data && isError && !isFetching && <RefreshError onRetry={() => void refetch()} />}
       {content()}
       <Notice tone="info">
         O que não confirmares em 24 horas expira e o ficheiro é apagado. Nada fica a meio.

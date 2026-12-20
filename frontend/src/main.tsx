@@ -5,9 +5,11 @@ import { RouterProvider } from 'react-router'
 import { Toaster } from '@/components/ui/sonner'
 import { refreshCsrfToken } from '@/lib/api'
 import { ThemeProvider } from '@/lib/ThemeProvider'
-import { queryClient } from '@/lib/query-client'
+import { onSessionExpired, queryClient } from '@/lib/query-client'
 import { router } from '@/router'
 import './index.css'
+
+onSessionExpired((to) => void router.navigate(to, { replace: true }))
 
 // O token CSRF é pedido antes de montar a app, para os primeiros POST já o levarem.
 refreshCsrfToken()

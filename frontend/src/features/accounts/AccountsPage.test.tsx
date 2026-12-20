@@ -170,6 +170,15 @@ test('shows the loading state and recovers from an error', async () => {
   expect(await screen.findByText('Ainda não tens contas')).toBeInTheDocument()
 })
 
+test('?new=1, from the new user dashboard, opens the new account dialog once', async () => {
+  renderWithProviders(<AccountsPage />, '/accounts?new=1')
+  expect(await screen.findByRole('dialog', { name: 'Nova conta' })).toBeInTheDocument()
+
+  await userEvent.keyboard('{Escape}')
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  expect(await screen.findByText('Ainda não tens contas')).toBeInTheDocument()
+})
+
 test('closing the new account dialog returns the focus to the button that opened it', async () => {
   accounts = [account('1', 'Carteira')]
   renderWithProviders(<AccountsPage />)

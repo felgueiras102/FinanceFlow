@@ -38,7 +38,8 @@ export function NewUserState() {
           registas o que entra e o que sai.
         </p>
         <Button asChild className="mt-5">
-          <Link to="/accounts">Criar conta</Link>
+          {/* abre logo o diálogo de nova conta */}
+          <Link to="/accounts?new=1">Criar conta</Link>
         </Button>
       </Card>
       <ul aria-label="Próximos passos" className="grid gap-4 md:grid-cols-3">

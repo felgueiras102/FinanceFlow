@@ -11,12 +11,33 @@ export type Problem = {
 
 export class ApiError extends Error {
   readonly problem: Problem
+  /** Segundos do cabeçalho Retry-After (num 429), quando a API o manda. */
+  readonly retryAfter?: number
 
-  constructor(problem: Problem) {
+  constructor(problem: Problem, retryAfter?: number) {
     super(problem.detail ?? problem.title)
     this.name = 'ApiError'
     this.problem = problem
+    this.retryAfter = retryAfter
   }
+}
+
+/** `Retry-After` em segundos ("120") ou como data HTTP → segundos a esperar. */
+export function parseRetryAfter(header: string | null, now = Date.now()): number | undefined {
+  if (!header) return undefined
+  const value = header.trim()
+  if (/^\d+$/.test(value)) return Number(value) || undefined
+  const at = Date.parse(value)
+  if (Number.isNaN(at)) return undefined
+  const seconds = Math.ceil((at - now) / 1000)
+  return seconds > 0 ? seconds : undefined
+}
+
+/** O que dizer a quem tem de esperar antes de tentar outra vez. */
+export function waitText(seconds: number | undefined): string {
+  if (!seconds) return 'Espera alguns minutos e tenta outra vez.'
+  const minutes = Math.ceil(seconds / 60)
+  return `Podes tentar outra vez dentro de ${minutes} ${minutes === 1 ? 'minuto' : 'minutos'}.`
 }
 
 /** O `code` do Problem Details, quando o erro veio da API. */
@@ -55,7 +76,10 @@ async function request(path: string, init: RequestInit, accept: string): Promise
   if (!res.ok) {
     // o Nginx responde em HTML (ex.: 413), e aí fica só o estado
     const body = await res.json().catch(() => null)
-    throw new ApiError({ title: res.statusText || 'Error', status: res.status, ...(body ?? {}) })
+    throw new ApiError(
+      { title: res.statusText || 'Error', status: res.status, ...(body ?? {}) },
+      parseRetryAfter(res.headers.get('Retry-After')),
+    )
   }
   return res
 }

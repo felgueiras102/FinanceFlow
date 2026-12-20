@@ -77,7 +77,7 @@ function ImportBatchWizard({ id }: { id: string }) {
     return (
       <WizardShell>
         {error && !isFetching ? (
-          <ErrorState onRetry={() => void refetch()} />
+          <ErrorState what="a importação" onRetry={() => void refetch()} />
         ) : (
           <TableSkeleton rows={6} />
         )}

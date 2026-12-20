@@ -1,8 +1,10 @@
+import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueryClient } from '@tanstack/react-query'
-import { useLocation, useNavigate } from 'react-router'
-import { apiFetch, ApiError } from '@/lib/api'
+import { useLocation, useNavigate, useSearchParams } from 'react-router'
+import { apiFetch, ApiError, waitText } from '@/lib/api'
+import { returnPath } from '@/lib/session-expiry'
 import { Button } from '@/components/ui/button'
 import { AuthLayout } from './AuthLayout'
 import { AuthLink } from './AuthLink'
@@ -11,11 +13,16 @@ import { TextField } from '@/components/TextField'
 import { loginSchema, type LoginValues } from './schemas'
 import { startSession } from './useSession'
 
-function loginErrorMessage(error: unknown) {
+type Problem = { title?: string; message: string }
+
+function loginProblem(error: unknown): Problem {
   const status = error instanceof ApiError ? error.problem.status : null
-  if (status === 401) return 'Email ou palavra-passe inválidos.'
-  if (status === 429) return 'Demasiadas tentativas. Espera uns minutos e tenta outra vez.'
-  return 'Não foi possível entrar. Tenta novamente.'
+  if (status === 401) return { message: 'Email ou palavra-passe inválidos.' }
+  if (status === 429) {
+    const retryAfter = error instanceof ApiError ? error.retryAfter : undefined
+    return { title: 'Houve demasiadas tentativas', message: waitText(retryAfter) }
+  }
+  return { message: 'Não foi possível entrar. Tenta novamente.' }
 }
 
 export function LoginPage() {
@@ -26,18 +33,36 @@ export function LoginPage() {
   const qc = useQueryClient()
   const navigate = useNavigate()
   const from = (useLocation().state as { from?: string } | null)?.from ?? '/'
+  const [params] = useSearchParams()
+  const expired = params.has('expired')
+  const [problem, setProblem] = useState<Problem | null>(null)
+  // depois de um 429 com Retry-After, o formulário fica parado até ao fim da espera
+  const [lockedFor, setLockedFor] = useState<number | null>(null)
+
+  useEffect(() => {
+    if (!lockedFor) return
+    const timer = setTimeout(() => {
+      setLockedFor(null)
+      setProblem(null)
+    }, lockedFor * 1000)
+    return () => clearTimeout(timer)
+  }, [lockedFor])
 
   const onSubmit = form.handleSubmit(async (values) => {
+    setProblem(null)
     try {
       await apiFetch('/auth/login', { method: 'POST', body: JSON.stringify(values) })
       await startSession(qc)
-      await navigate(from, { replace: true })
+      await navigate(returnPath(from), { replace: true })
     } catch (e) {
-      form.setError('root', { message: loginErrorMessage(e) })
+      setProblem(loginProblem(e))
+      if (e instanceof ApiError && e.problem.status === 429 && e.retryAfter) {
+        setLockedFor(e.retryAfter)
+      }
     }
   })
 
-  const { root } = form.formState.errors
+  const locked = lockedFor !== null
 
   return (
     <AuthLayout
@@ -45,19 +70,31 @@ export function LoginPage() {
       description="Bem-vindo de volta. Entra com o email e a palavra-passe."
     >
       <form onSubmit={onSubmit} noValidate className="space-y-4">
-        {root?.message && <Notice tone="error">{root.message}</Notice>}
-        <TextField form={form} name="email" label="Email" type="email" autoComplete="email" />
-        <TextField
-          form={form}
-          name="password"
-          label="Palavra-passe"
-          type="password"
-          autoComplete="current-password"
-        />
+        {problem ? (
+          <Notice tone="error" title={problem.title}>
+            {problem.message}
+          </Notice>
+        ) : (
+          expired && (
+            <Notice tone="warning" title="A tua sessão terminou">
+              Estiveste algum tempo sem atividade. Entra outra vez para continuares.
+            </Notice>
+          )
+        )}
+        <fieldset disabled={locked} className="space-y-4">
+          <TextField form={form} name="email" label="Email" type="email" autoComplete="email" />
+          <TextField
+            form={form}
+            name="password"
+            label="Palavra-passe"
+            type="password"
+            autoComplete="current-password"
+          />
+        </fieldset>
         <div className="text-right">
           <AuthLink to="/forgot-password">Esqueceste-te?</AuthLink>
         </div>
-        <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
+        <Button type="submit" className="w-full" disabled={locked || form.formState.isSubmitting}>
           Entrar
         </Button>
       </form>

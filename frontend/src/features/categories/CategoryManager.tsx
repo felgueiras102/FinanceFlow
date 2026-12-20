@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
-import { EmptyState, ErrorState, TableSkeleton } from '@/components/states'
+import { EmptyState, ErrorState, RefreshError, TableSkeleton } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -30,7 +30,7 @@ export function CategoryManager() {
   function content() {
     if (!all) {
       return isError && !isFetching ? (
-        <ErrorState onRetry={() => void refetch()} />
+        <ErrorState what="as categorias" onRetry={() => void refetch()} />
       ) : (
         <TableSkeleton rows={8} />
       )
@@ -83,6 +83,7 @@ export function CategoryManager() {
           No máximo dois níveis. Ao arquivar, podes reatribuir as transações.
         </p>
       </header>
+      {all && isError && !isFetching && <RefreshError onRetry={() => void refetch()} />}
       <Card className="gap-4 p-4 md:p-5">{content()}</Card>
     </section>
   )

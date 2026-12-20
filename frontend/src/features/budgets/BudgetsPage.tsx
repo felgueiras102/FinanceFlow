@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { ArrowDownRight, Target, Wallet } from 'lucide-react'
 import { Indicator } from '@/components/Indicator'
-import { EmptyState, ErrorState } from '@/components/states'
+import { EmptyState, ErrorState, RefreshError } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -47,7 +47,7 @@ export function BudgetsPage() {
   function content() {
     if (!data) {
       return isError && !isFetching ? (
-        <ErrorState onRetry={() => void refetch()} />
+        <ErrorState what="os orçamentos" onRetry={() => void refetch()} />
       ) : (
         <div role="status" className="space-y-6">
           <span className="sr-only">A carregar…</span>
@@ -133,6 +133,7 @@ export function BudgetsPage() {
           {!!data?.length && newButton}
         </div>
       </header>
+      {data && isError && !isFetching && <RefreshError onRetry={() => void refetch()} />}
       {content()}
       <BudgetFormDialog
         budget={dialog.budget}

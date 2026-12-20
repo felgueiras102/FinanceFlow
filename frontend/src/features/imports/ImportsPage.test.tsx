@@ -81,5 +81,7 @@ test('shows an error with a retry', async () => {
     throw new ApiError({ title: 'Error', status: 500 })
   })
   renderImports('/imports')
-  expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar os dados.')
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Não foi possível carregar as importações',
+  )
 })

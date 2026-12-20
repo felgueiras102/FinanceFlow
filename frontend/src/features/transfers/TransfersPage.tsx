@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { FilterSelect } from '@/components/FilterSelect'
-import { EmptyState, ErrorState, TableSkeleton } from '@/components/states'
+import { EmptyState, ErrorState, RefreshError, TableSkeleton } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { SelectItem } from '@/components/ui/select'
 import { useAccounts } from '@/features/accounts/api'
@@ -87,7 +87,7 @@ export function TransfersPage() {
   function content() {
     if (!data) {
       return isError && !isFetching ? (
-        <ErrorState onRetry={() => void refetch()} />
+        <ErrorState what="as transferências" onRetry={() => void refetch()} />
       ) : (
         <TableSkeleton rows={6} />
       )
@@ -201,6 +201,7 @@ export function TransfersPage() {
           presets={filters.presets}
         />
       </div>
+      {data && isError && !isFetching && <RefreshError onRetry={() => void refetch()} />}
       {content()}
       <TransferDialog
         open={creating}
