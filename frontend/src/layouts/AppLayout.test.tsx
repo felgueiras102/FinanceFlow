@@ -54,6 +54,7 @@ test('the data pages are in their own labelled group', () => {
   expect(data.getAllByRole('link').map((link) => link.textContent)).toEqual([
     'Importar CSV',
     'Relatórios',
+    'Definições',
   ])
 })
 

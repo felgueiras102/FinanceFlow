@@ -16,10 +16,12 @@ final readonly class MeOutput
         public string $locale,
         public string $baseCurrency,
         public string $createdAt,
+        /** Falso quando já há transações: a moeda base fica fixa. */
+        public bool $canChangeBaseCurrency,
     ) {
     }
 
-    public static function from(User $user): self
+    public static function from(User $user, bool $canChangeBaseCurrency): self
     {
         return new self(
             (string) $user->getId(),
@@ -29,6 +31,7 @@ final readonly class MeOutput
             $user->getLocale(),
             $user->getBaseCurrency(),
             $user->getCreatedAt()->format(\DATE_ATOM),
+            $canChangeBaseCurrency,
         );
     }
 }

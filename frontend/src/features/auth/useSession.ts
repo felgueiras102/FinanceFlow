@@ -9,6 +9,8 @@ export type Me = {
   locale: string
   baseCurrency: string
   createdAt: string
+  /** Falso quando já há transações: a moeda base fica fixa. */
+  canChangeBaseCurrency: boolean
 }
 
 const sessionQuery = queryOptions({

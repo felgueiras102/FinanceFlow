@@ -29,6 +29,7 @@ beforeEach(() => {
           createdAt: '2025-01-15T10:00:00+00:00',
         } as never
       }
+      if (path === '/me/sessions') return [] as never
       throw new Error(`Unexpected request: ${path}`)
     })
   vi.mocked(apiDownload).mockReset().mockResolvedValue('financeflow-export-2026-12-19.json')
@@ -69,7 +70,7 @@ test('downloads the data as JSON, or as CSV', async () => {
 test('without a verified email the button is disabled and says why', async () => {
   emailVerified = false
   renderWithProviders(<ProfilePage />, '/profile')
-  expect(await screen.findByText('Email por confirmar')).toBeInTheDocument()
+  expect(await screen.findByText('Email por verificar')).toBeInTheDocument()
   expect(exportButton()).toBeDisabled()
   expect(exportButton()).toHaveAccessibleDescription(
     'Confirma o teu email para exportares: enviámos um link para ana.silva@example.test.',

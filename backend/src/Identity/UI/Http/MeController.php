@@ -27,7 +27,7 @@ final readonly class MeController
     #[Route('/api/v1/me', name: 'me_show', methods: ['GET'])]
     public function show(#[CurrentUser] User $user): JsonResponse
     {
-        return new JsonResponse(MeOutput::from($user));
+        return new JsonResponse(MeOutput::from($user, !$this->hasTransactions->forUser($user)));
     }
 
     #[Route('/api/v1/me', name: 'me_update', methods: ['PATCH'])]
@@ -52,7 +52,7 @@ final readonly class MeController
         }
         $this->users->save($user);
 
-        return new JsonResponse(MeOutput::from($user));
+        return new JsonResponse(MeOutput::from($user, !$this->hasTransactions->forUser($user)));
     }
 
     /** @return array{timezone: string, locale: string, baseCurrency: string} */

@@ -78,5 +78,25 @@ final class MeControllerTest extends WebTestCase
 
         self::patch($client, ['baseCurrency' => 'USD']);
         self::assertResponseStatusCodeSame(422);
+
+        // a página de Definições sabe-o antes de tentar
+        $client->request('GET', '/api/v1/me');
+        self::assertStringContainsString('"canChangeBaseCurrency":false', (string) $client->getResponse()->getContent());
+
+        // e mudar só o idioma continua a funcionar
+        self::patch($client, ['locale' => 'en-GB']);
+        self::assertResponseIsSuccessful();
+        $content = (string) $client->getResponse()->getContent();
+        self::assertStringContainsString('"locale":"en-GB"', $content);
+        self::assertStringContainsString('"canChangeBaseCurrency":false', $content);
+    }
+
+    public function testBaseCurrencyCanChangeWithoutTransactions(): void
+    {
+        $client = self::loggedInClient();
+        $client->request('GET', '/api/v1/me');
+
+        self::assertResponseIsSuccessful();
+        self::assertStringContainsString('"canChangeBaseCurrency":true', (string) $client->getResponse()->getContent());
     }
 }
