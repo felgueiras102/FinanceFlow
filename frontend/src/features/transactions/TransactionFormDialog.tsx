@@ -10,16 +10,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { toApiAmount } from '@/features/accounts/schema'
 import type { Account } from '@/features/accounts/types'
 import { Notice } from '@/features/auth/Notice'
-import { useSession } from '@/features/auth/useSession'
 import type { Category } from '@/features/categories/tree'
 import { useCreateRule } from '@/features/recurrences/api'
 import { monthlyFrom } from '@/features/recurrences/nextMonth'
 import type { RulePayload } from '@/features/recurrences/schema'
 import { TransferDialogBody } from '@/features/transfers/TransferDialog'
+import { apiAmount } from '@/lib/amount-field'
 import { today as todayIn } from '@/lib/format'
+import { useFormat } from '@/lib/useFormat'
 import { useCreateTransaction, useUpdateTransaction, type TransactionChanges } from './api'
 import type { TransactionValues } from './schema'
 import { ENTRY_OPTIONS, type EntryType } from './entry'
@@ -63,8 +63,8 @@ export function TransactionFormDialog({
   onOpenChange,
   onCloseAutoFocus,
 }: Props) {
-  const { data: me } = useSession()
-  const today = todayIn(me?.timezone)
+  const { locale, timeZone, amountInput } = useFormat()
+  const today = todayIn(timeZone)
   const create = useCreateTransaction()
   const update = useUpdateTransaction()
   // um só aviso no fim, em vez de um por pedido
@@ -105,14 +105,14 @@ export function TransactionFormDialog({
         type: transaction.type === 'INCOME' ? 'INCOME' : 'EXPENSE',
         accountId: transaction.accountId,
         categoryId: transaction.categoryId ?? '',
-        amount: transaction.amount.replace('.', ','),
+        amount: amountInput(transaction.amount),
         date: transaction.date,
         description: transaction.description,
       }
     : { date: today, ...(entry !== 'TRANSFER' && { type: entry }) }
 
   async function save({ repeatMonthly, ...values }: TransactionValues) {
-    const body = { ...values, amount: toApiAmount(values.amount) }
+    const body = { ...values, amount: apiAmount(values.amount, locale) }
     if (transaction) {
       const changes: TransactionChanges = {}
       for (const field of ['amount', 'date', 'categoryId', 'description'] as const) {
@@ -178,6 +178,7 @@ export function TransactionFormDialog({
             key={entry}
             accounts={accounts}
             categories={categories}
+            locale={locale}
             defaultValues={defaultValues}
             editing={!!transaction}
             onSubmit={save}

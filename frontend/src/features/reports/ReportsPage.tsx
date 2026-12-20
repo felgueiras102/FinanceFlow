@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ErrorState } from '@/components/states'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useSession } from '@/features/auth/useSession'
+import { useFormat } from '@/lib/useFormat'
 import { useCashflow, useSummary } from '@/features/dashboard/api'
 import { lastMonthsOf, unitNoun, unitOf } from '@/features/period/period'
 import { PeriodSelector } from '@/features/period/PeriodSelector'
@@ -43,9 +43,8 @@ function ReportsSkeleton() {
  * depois do `to` escrito à mão não chega aqui: o `usePeriod` troca as duas datas.
  */
 export function ReportsPage() {
-  const { data: me } = useSession()
-  const locale = me?.locale ?? 'pt-PT'
-  const today = todayIn(me?.timezone)
+  const { locale, timeZone } = useFormat()
+  const today = todayIn(timeZone)
   const [period, setPeriod] = usePeriod()
   const [type, setType] = useState<CategoryReportType>('EXPENSE')
 

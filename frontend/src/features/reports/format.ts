@@ -1,5 +1,5 @@
 import { periodTitle, type Period } from '@/features/period/period'
-import { monthName } from '@/lib/format'
+import { decimal, monthName } from '@/lib/format'
 import type { CategoryReport } from './types'
 
 export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
@@ -20,13 +20,6 @@ export function rangePhrase({ from, to }: Period, locale: string) {
   if (fromYear === toYear) return `${first} a ${last} de ${toYear}`
   return `${first} de ${fromYear} a ${last} de ${toYear}`
 }
-
-/** "38,6": sempre `digits` casas decimais. */
-export const decimal = (value: number, locale: string, digits = 1) =>
-  new Intl.NumberFormat(locale.replace('_', '-'), {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  }).format(value)
 
 /** "38,6 %" (ou "25 %", com `digits = 0`). */
 export const percentText = (value: number, locale: string, digits = 1) =>

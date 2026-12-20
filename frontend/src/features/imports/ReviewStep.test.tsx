@@ -125,7 +125,7 @@ test('shows every row with its result, the reason for errors and the counts in t
 
   const valid = await row(/TRF ANA SILVA/)
   expect(valid.getByText('Válida')).toBeInTheDocument()
-  expect(valid.getByText(/^\+80,00/)).toHaveClass('text-sucesso-texto')
+  expect(valid.getByText(/^\+ 80,00/)).toHaveClass('text-sucesso-texto')
 
   expect((await row(/CAFE AVENIDA/)).getByText('Ignorada')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Continuar com 2 transações' })).toBeEnabled()

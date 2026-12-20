@@ -28,10 +28,12 @@ import { Notice } from '@/features/auth/Notice'
 import { applyApiErrors } from '@/features/auth/apply-api-errors'
 import { CategoryOptions } from '@/features/categories/CategoryOptions'
 import type { Category } from '@/features/categories/tree'
+import { apiAmount } from '@/lib/amount-field'
 import { ApiError } from '@/lib/api'
+import { amountExample, amountInput, currencySymbol } from '@/lib/format'
 import { useCreateBudget, useDeleteBudget, useUpdateBudget } from './api'
 import { monthLabel } from './month'
-import { budgetSchema, toApiAmount, type BudgetValues } from './schema'
+import { budgetSchema, type BudgetValues } from './schema'
 import type { Budget } from './types'
 
 const DUPLICATE = 'Já existe um orçamento para esta categoria neste mês.'
@@ -77,10 +79,10 @@ function BudgetForm({ budget, month, budgets, categories, locale, currency, onDo
   const update = useUpdateBudget()
   const remove = useDeleteBudget()
   const form = useForm<BudgetValues>({
-    resolver: zodResolver(budgetSchema),
+    resolver: zodResolver(budgetSchema(locale)),
     defaultValues: {
       categoryId: budget?.categoryId ?? '',
-      limit: budget ? budget.limit.replace('.', ',') : '',
+      limit: budget ? amountInput(budget.limit, locale) : '',
     },
   })
 
@@ -92,8 +94,9 @@ function BudgetForm({ budget, month, budgets, categories, locale, currency, onDo
 
   const onSubmit = form.handleSubmit(async ({ categoryId, limit }) => {
     try {
-      if (budget) await update.mutateAsync({ id: budget.id, limit: toApiAmount(limit) })
-      else await create.mutateAsync({ categoryId, month, limit: toApiAmount(limit) })
+      const amount = apiAmount(limit, locale)
+      if (budget) await update.mutateAsync({ id: budget.id, limit: amount })
+      else await create.mutateAsync({ categoryId, month, limit: amount })
       onDone()
     } catch (e) {
       if (e instanceof ApiError && e.problem.status === 409) {
@@ -135,7 +138,7 @@ function BudgetForm({ budget, month, budgets, categories, locale, currency, onDo
         label="Limite do mês"
         inputMode="decimal"
         autoComplete="off"
-        placeholder="0,00"
+        placeholder={amountExample(0, locale)}
         suffix={currencySymbol(currency, locale)}
       />
       <Notice tone="info">O gasto inclui as subcategorias.</Notice>
@@ -174,14 +177,5 @@ function BudgetForm({ budget, month, budgets, categories, locale, currency, onDo
         </Button>
       </DialogFooter>
     </form>
-  )
-}
-
-/** "€" para EUR; o símbolo da moeda no locale do utilizador. */
-function currencySymbol(currency: string, locale: string) {
-  return (
-    new Intl.NumberFormat(locale.replace('_', '-'), { style: 'currency', currency })
-      .formatToParts(0)
-      .find((part) => part.type === 'currency')?.value ?? currency
   )
 }

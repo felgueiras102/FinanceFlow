@@ -3,7 +3,7 @@ import { EmptyState, ErrorState, TableSkeleton } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Notice } from '@/features/auth/Notice'
-import { useSession } from '@/features/auth/useSession'
+import { useFormat } from '@/lib/useFormat'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { today as todayIn } from '@/lib/format'
 import { useReturnFocus } from '@/lib/use-return-focus'
@@ -27,7 +27,6 @@ const isFilter = (value: string): value is Filter => FILTERS.some((f) => f.value
 
 export function RecurrencesPage() {
   const isMobile = useIsMobile()
-  const { data: me } = useSession()
   const { data: rules, isError, isFetching, refetch } = useRecurrenceRules()
   const [filter, setFilter] = useState<Filter>('ALL')
   const [open, setOpen] = useState(false)
@@ -35,8 +34,8 @@ export function RecurrencesPage() {
   const [editing, setEditing] = useState<RecurrenceRule>()
   const { opener: openerRef, onCloseAutoFocus } = useReturnFocus<HTMLButtonElement>()
 
-  const locale = me?.locale ?? 'pt-PT'
-  const today = todayIn(me?.timezone)
+  const { locale, timeZone } = useFormat()
+  const today = todayIn(timeZone)
 
   const openCreate = (event: { currentTarget: HTMLButtonElement }) => {
     openerRef.current = event.currentTarget

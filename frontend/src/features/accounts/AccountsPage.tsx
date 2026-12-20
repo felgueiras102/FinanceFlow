@@ -3,7 +3,7 @@ import { EmptyState, ErrorState } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
-import { useSession } from '@/features/auth/useSession'
+import { useFormat } from '@/lib/useFormat'
 import { RecentTransfers } from '@/features/transfers/RecentTransfers'
 import { TransferDialog } from '@/features/transfers/TransferDialog'
 import { fromCents, toCents } from '@/features/transfers/types'
@@ -35,8 +35,7 @@ export function AccountsPage() {
   const { opener, onCloseAutoFocus } = useReturnFocus<HTMLButtonElement>()
   // Pede sempre as arquivadas: o resumo conta-as mesmo quando estão escondidas.
   const { data: accounts, isError, isFetching, refetch } = useAccounts(true)
-  const { data: me } = useSession()
-  const locale = me?.locale ?? 'pt-PT'
+  const { locale, timeZone } = useFormat()
   const onOpenChange = (open: boolean) => !open && setDialog(null)
 
   const open = (next: 'account' | 'transfer') => (event: { currentTarget: HTMLButtonElement }) => {
@@ -124,7 +123,7 @@ export function AccountsPage() {
       </header>
       {content()}
       {!!accounts?.length && (
-        <RecentTransfers accounts={accounts} locale={locale} timezone={me?.timezone} />
+        <RecentTransfers accounts={accounts} locale={locale} timezone={timeZone} />
       )}
       <AccountFormDialog
         open={dialog === 'account'}

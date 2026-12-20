@@ -16,10 +16,11 @@ import {
 import { SelectItem } from '@/components/ui/select'
 import { Notice } from '@/features/auth/Notice'
 import { applyApiErrors } from '@/features/auth/apply-api-errors'
-import { useSession } from '@/features/auth/useSession'
+import { apiAmount } from '@/lib/amount-field'
 import { currencyLabel, today } from '@/lib/format'
+import { useFormat } from '@/lib/useFormat'
 import { useCreateAccount, useUpdateAccount } from './api'
-import { accountSchema, toApiAmount, type AccountValues } from './schema'
+import { accountSchema, type AccountValues } from './schema'
 import { ACCOUNT_TYPE_LABEL, ACCOUNT_TYPES, type Account } from './types'
 
 type Props = {
@@ -53,24 +54,25 @@ export function AccountFormDialog({ account, open, onOpenChange, onCloseAutoFocu
 }
 
 function AccountForm({ account, onSaved }: { account?: Account; onSaved: () => void }) {
-  const { data: me } = useSession()
+  const { locale, currency, timeZone, amountExample, amountInput } = useFormat()
   const create = useCreateAccount()
   const update = useUpdateAccount()
   const form = useForm<AccountValues>({
-    resolver: zodResolver(accountSchema),
+    resolver: zodResolver(accountSchema(locale)),
     defaultValues: {
       name: account?.name ?? '',
       type: account?.type ?? 'CHECKING',
       // Ao editar, o saldo inicial não aparece nem é enviado.
-      openingBalance: '0,00',
-      creditLimit: account?.creditLimit?.replace('.', ',') ?? '',
+      openingBalance: amountExample(0),
+      creditLimit: account?.creditLimit ? amountInput(account.creditLimit) : '',
     },
   })
   const isCard = useWatch({ control: form.control, name: 'type' }) === 'CREDIT_CARD'
 
   const onSubmit = form.handleSubmit(async ({ name, type, openingBalance, ...rest }) => {
     // Fora dos cartões o campo não se vê: a API apaga o limite quando o tipo deixa de ser cartão.
-    const creditLimit = type === 'CREDIT_CARD' ? toApiAmount(rest.creditLimit) : ''
+    const creditLimit =
+      type === 'CREDIT_CARD' && rest.creditLimit ? apiAmount(rest.creditLimit, locale) : ''
     try {
       if (account) {
         const changed =
@@ -86,9 +88,9 @@ function AccountForm({ account, onSaved }: { account?: Account; onSaved: () => v
         await create.mutateAsync({
           name,
           type,
-          openingBalance: toApiAmount(openingBalance),
+          openingBalance: apiAmount(openingBalance, locale),
           // o saldo inicial é o de hoje: "quanto tem a conta neste momento"
-          openingDate: today(me?.timezone),
+          openingDate: today(timeZone),
           ...(creditLimit && { creditLimit }),
         })
       }
@@ -99,7 +101,6 @@ function AccountForm({ account, onSaved }: { account?: Account; onSaved: () => v
   })
 
   const { errors, isSubmitting } = form.formState
-  const currency = me?.baseCurrency
 
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-4">
@@ -146,7 +147,7 @@ function AccountForm({ account, onSaved }: { account?: Account; onSaved: () => v
           <LockedField
             id="currency"
             label="Moeda"
-            value={currency ? currencyLabel(currency, me.locale ?? 'pt-PT') : ''}
+            value={currencyLabel(currency, locale)}
             help="É a tua moeda base."
           />
         </div>

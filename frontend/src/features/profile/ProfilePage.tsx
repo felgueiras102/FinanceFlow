@@ -3,6 +3,7 @@ import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { initials } from '@/features/auth/initials'
 import { useSession } from '@/features/auth/useSession'
+import { useFormat } from '@/lib/useFormat'
 import { monthName } from '@/lib/format'
 import { DataExportCard } from './DataExportCard'
 
@@ -12,7 +13,7 @@ import { DataExportCard } from './DataExportCard'
  */
 export function ProfilePage() {
   const { data: me } = useSession()
-  const locale = me?.locale ?? 'pt-PT'
+  const { locale } = useFormat()
 
   return (
     <section className="space-y-6">

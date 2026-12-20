@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { monthlyFrom, numericDate } from './nextMonth'
+import { monthlyFrom } from './nextMonth'
 
 test.each([
   ['2026-03-12', '2026-04-12', 12],
@@ -9,8 +9,4 @@ test.each([
   ['2026-03-31', '2026-04-30', 31],
 ])('%s → starts on %s, day %i', (date, startDate, dayOfMonth) => {
   expect(monthlyFrom(date)).toEqual({ startDate, dayOfMonth })
-})
-
-test('numericDate shows day/month/year', () => {
-  expect(numericDate('2026-04-12')).toBe('12/04/2026')
 })

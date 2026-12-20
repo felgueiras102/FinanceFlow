@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { useAccounts } from '@/features/accounts/api'
 import { useSession } from '@/features/auth/useSession'
+import { useFormat } from '@/lib/useFormat'
 import { useImport, type RowsParams } from './api'
 import { ConfirmStep } from './ConfirmStep'
 import { DoneStep } from './DoneStep'
@@ -66,7 +67,7 @@ function NewImport() {
 function ImportBatchWizard({ id }: { id: string }) {
   const navigate = useNavigate()
   const [search, setSearch] = useSearchParams()
-  const { data: me } = useSession()
+  const { locale, currency: baseCurrency } = useFormat()
   const params = rowsParamsOf(search)
   const { data: batch, error, isFetching, isPlaceholderData, refetch } = useImport(id, params)
   const accounts = useAccounts(true)
@@ -87,8 +88,7 @@ function ImportBatchWizard({ id }: { id: string }) {
   const view = viewOf(batch.status, search.get('step'))
   const account = accounts.data?.find((a) => a.id === batch.accountId)
   const accountName = account?.name ?? 'conta'
-  const currency = account?.currency ?? me?.baseCurrency ?? 'EUR'
-  const locale = me?.locale ?? 'pt-PT'
+  const currency = account?.currency ?? baseCurrency
   const base = `/imports/${id}`
 
   /** Muda o passo (e os filtros da revisão) no endereço. */

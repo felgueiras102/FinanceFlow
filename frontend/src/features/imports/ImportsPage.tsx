@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/table'
 import { useAccounts } from '@/features/accounts/api'
 import { Notice } from '@/features/auth/Notice'
-import { useSession } from '@/features/auth/useSession'
+import { useFormat } from '@/lib/useFormat'
 import { TABLE_FRAME, TABLE_HEAD_ROW } from '@/features/transactions/tableStyles'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { today as todayIn } from '@/lib/format'
@@ -53,13 +53,12 @@ export function ImportsPage() {
   const pageParam = Number(search.get('page'))
   const page = Number.isInteger(pageParam) && pageParam > 0 ? pageParam : 1
   const { data, isError, isFetching, isPlaceholderData, refetch } = useImports(page)
-  const { data: me } = useSession()
   const accounts = useAccounts(true)
 
-  const locale = me?.locale ?? 'pt-PT'
-  const today = todayIn(me?.timezone)
+  const { locale, timeZone } = useFormat()
+  const today = todayIn(timeZone)
   const accountName = (id: string) => accounts.data?.find((a) => a.id === id)?.name ?? '—'
-  const when = (item: ImportListItem) => uploadedAt(item.createdAt, locale, me?.timezone, today)
+  const when = (item: ImportListItem) => uploadedAt(item.createdAt, locale, timeZone, today)
   const imported = (item: ImportListItem) =>
     item.status === 'CONFIRMED' ? String(item.imported) : '—'
 

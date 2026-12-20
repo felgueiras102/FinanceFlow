@@ -4,9 +4,9 @@ import { categoryIcon } from '@/features/categories/icon'
 import { savingsRate } from '@/features/dashboard/kpis'
 import type { ReportSummary } from '@/features/dashboard/types'
 import { unitNoun, unitOf, type Period } from '@/features/period/period'
-import { money } from '@/lib/format'
+import { decimal, money } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { decimal, percentText } from './format'
+import { percentText } from './format'
 import type { CategoryReport } from './types'
 
 type Props = {

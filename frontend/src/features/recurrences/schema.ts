@@ -1,53 +1,51 @@
 import { z } from 'zod'
-import { toApiAmount } from '@/features/accounts/schema'
+import { movementAmount } from '@/features/transactions/schema'
+import { apiAmount } from '@/lib/amount-field'
 import { FREQUENCIES, usesDayOfMonth, type RecurrenceRule } from './types'
 
 // As regras espelham as do backend (CreateRecurrenceRuleInput).
-export const ruleSchema = z
-  .object({
-    type: z.enum(['INCOME', 'EXPENSE']),
-    accountId: z.string().min(1, 'Escolhe uma conta'),
-    categoryId: z.string().min(1, 'Escolhe uma categoria'),
-    amount: z
-      .string()
-      .trim()
-      .regex(/^\d{1,15}([.,]\d{1,2})?$/, 'Valor inválido (ex.: 12,50)')
-      .refine((v) => Number(toApiAmount(v)) > 0, 'O valor tem de ser maior do que zero'),
-    description: z
-      .string()
-      .trim()
-      .min(1, 'Dá um nome à recorrência')
-      .max(255, 'A descrição é demasiado longa'),
-    frequency: z.enum(FREQUENCIES),
-    // um campo vazio chega como NaN
-    intervalCount: z
-      .number('Mínimo 1')
-      .int('Tem de ser um número inteiro')
-      .min(1, 'Mínimo 1')
-      .max(365, 'Máximo 365'),
-    /** Vazio usa o dia do início. Só se valida quando está à vista (mensal e anual). */
-    dayOfMonth: z.number().optional(),
-    startDate: z.iso.date('Data inválida'),
-    /** Vazio quer dizer sem fim. */
-    endDate: z.iso.date('Data inválida').optional(),
-  })
-  .superRefine((v, ctx) => {
-    const day = v.dayOfMonth
-    if (usesDayOfMonth(v.frequency) && day !== undefined) {
-      if (!Number.isInteger(day) || day < 1 || day > 31) {
-        ctx.addIssue({ code: 'custom', path: ['dayOfMonth'], message: 'Entre 1 e 31' })
+export const ruleSchema = (locale: string) =>
+  z
+    .object({
+      type: z.enum(['INCOME', 'EXPENSE']),
+      accountId: z.string().min(1, 'Escolhe uma conta'),
+      categoryId: z.string().min(1, 'Escolhe uma categoria'),
+      amount: movementAmount(locale),
+      description: z
+        .string()
+        .trim()
+        .min(1, 'Dá um nome à recorrência')
+        .max(255, 'A descrição é demasiado longa'),
+      frequency: z.enum(FREQUENCIES),
+      // um campo vazio chega como NaN
+      intervalCount: z
+        .number('Mínimo 1')
+        .int('Tem de ser um número inteiro')
+        .min(1, 'Mínimo 1')
+        .max(365, 'Máximo 365'),
+      /** Vazio usa o dia do início. Só se valida quando está à vista (mensal e anual). */
+      dayOfMonth: z.number().optional(),
+      startDate: z.iso.date('Data inválida'),
+      /** Vazio quer dizer sem fim. */
+      endDate: z.iso.date('Data inválida').optional(),
+    })
+    .superRefine((v, ctx) => {
+      const day = v.dayOfMonth
+      if (usesDayOfMonth(v.frequency) && day !== undefined) {
+        if (!Number.isInteger(day) || day < 1 || day > 31) {
+          ctx.addIssue({ code: 'custom', path: ['dayOfMonth'], message: 'Entre 1 e 31' })
+        }
       }
-    }
-    if (v.endDate && v.endDate < v.startDate) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['endDate'],
-        message: 'Tem de ser igual ou posterior ao início',
-      })
-    }
-  })
+      if (v.endDate && v.endDate < v.startDate) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['endDate'],
+          message: 'Tem de ser igual ou posterior ao início',
+        })
+      }
+    })
 
-export type RuleFormValues = z.infer<typeof ruleSchema>
+export type RuleFormValues = z.infer<ReturnType<typeof ruleSchema>>
 
 /** O corpo de POST /recurrence-rules. Os números vão como números: a API rejeita "31". */
 export type RulePayload = Pick<
@@ -65,11 +63,11 @@ export type RuleChanges = Partial<
   Pick<RecurrenceRule, 'amount' | 'description' | 'categoryId'> & { endDate: string | null }
 >
 
-export const toPayload = (v: RuleFormValues): RulePayload => ({
+export const toPayload = (v: RuleFormValues, locale: string): RulePayload => ({
   type: v.type,
   accountId: v.accountId,
   categoryId: v.categoryId,
-  amount: toApiAmount(v.amount),
+  amount: apiAmount(v.amount, locale),
   description: v.description,
   frequency: v.frequency,
   intervalCount: v.intervalCount,
@@ -80,9 +78,9 @@ export const toPayload = (v: RuleFormValues): RulePayload => ({
 })
 
 /** O que mudou em relação à regra guardada. */
-export function toChanges(rule: RecurrenceRule, v: RuleFormValues): RuleChanges {
+export function toChanges(rule: RecurrenceRule, v: RuleFormValues, locale: string): RuleChanges {
   const changes: RuleChanges = {}
-  const amount = toApiAmount(v.amount)
+  const amount = apiAmount(v.amount, locale)
   if (Number(amount) !== Number(rule.amount)) changes.amount = amount
   if (v.description !== rule.description) changes.description = v.description
   if (v.categoryId !== rule.categoryId) changes.categoryId = v.categoryId

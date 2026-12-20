@@ -201,9 +201,9 @@ test('the monthly table has a row per month of the period, with a caption', asyn
     'Poupança',
   ])
   expect(rows.map(text)).toEqual([
-    `Janeiro 2026+${eur('2860')}−${eur('1650.10')}+${eur('1209.90')}42,3 %`,
-    `Fevereiro 2026+${eur('2910')}−${eur('1649.90')}+${eur('1260.10')}43,3 %`,
-    `Março 2026+${eur('2950')}−${eur('1812.46')}+${eur('1137.54')}38,6 %`,
+    `Janeiro 2026+ ${eur('2860')}− ${eur('1650.10')}+ ${eur('1209.90')}42,3 %`,
+    `Fevereiro 2026+ ${eur('2910')}− ${eur('1649.90')}+ ${eur('1260.10')}43,3 %`,
+    `Março 2026+ ${eur('2950')}− ${eur('1812.46')}+ ${eur('1137.54')}38,6 %`,
   ])
   expect(within(rows[0]).getByRole('rowheader')).toHaveTextContent('Janeiro 2026')
   expect(requested()).toContain('/reports/cashflow?from=2026-01-01&to=2026-03-31&granularity=month')

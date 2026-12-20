@@ -35,6 +35,7 @@ test('changing the type clears the category and filters the options', async () =
   const onSubmit = vi.fn()
   render(
     <TransactionForm
+      locale="pt-PT"
       categories={categories}
       accounts={[]}
       onSubmit={onSubmit}
@@ -65,6 +66,7 @@ test.each([
   const onSubmit = vi.fn()
   render(
     <TransactionForm
+      locale="pt-PT"
       categories={categories}
       accounts={[account('1')]}
       onSubmit={onSubmit}
@@ -79,13 +81,19 @@ test.each([
 
 test('"Repeat every month" only shows when creating', () => {
   const { unmount } = render(
-    <TransactionForm categories={categories} accounts={[account('1')]} onSubmit={vi.fn()} />,
+    <TransactionForm
+      locale="pt-PT"
+      categories={categories}
+      accounts={[account('1')]}
+      onSubmit={vi.fn()}
+    />,
   )
   expect(screen.getByRole('switch', { name: 'Repetir todos os meses' })).not.toBeChecked()
   unmount()
 
   render(
     <TransactionForm
+      locale="pt-PT"
       categories={categories}
       accounts={[account('1')]}
       onSubmit={vi.fn()}
@@ -100,6 +108,7 @@ test('"Repeat every month" only shows when creating', () => {
 test('says when the next one is created, and warns about past months', async () => {
   render(
     <TransactionForm
+      locale="pt-PT"
       categories={categories}
       accounts={[account('1')]}
       onSubmit={vi.fn()}
@@ -125,6 +134,7 @@ test('preselects the only active account and submits the values', async () => {
   const onSubmit = vi.fn()
   render(
     <TransactionForm
+      locale="pt-PT"
       categories={categories}
       accounts={[account('1'), account('2', true)]}
       onSubmit={onSubmit}
