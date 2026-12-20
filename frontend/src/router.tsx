@@ -10,6 +10,9 @@ import { VerifyEmailPage } from '@/features/auth/VerifyEmailPage'
 import { CategoryManager } from '@/features/categories/CategoryManager'
 import { OverviewPage } from '@/features/dashboard/OverviewPage'
 import { GoalsPage } from '@/features/goals/GoalsPage'
+import { ImportsPage } from '@/features/imports/ImportsPage'
+import { ImportWizard } from '@/features/imports/ImportWizard'
+import { ProfilePage } from '@/features/profile/ProfilePage'
 import { RecurrencesPage } from '@/features/recurrences/RecurrencesPage'
 import { ReportsPage } from '@/features/reports/ReportsPage'
 import { TransactionsPage } from '@/features/transactions/TransactionsPage'
@@ -37,6 +40,12 @@ export const router = createBrowserRouter([
           { path: 'recurrences', element: <RecurrencesPage /> },
           { path: 'goals', element: <GoalsPage /> },
           { path: 'reports', element: <ReportsPage /> },
+          { path: 'imports', element: <ImportsPage /> },
+          { path: 'imports/new', element: <ImportWizard /> },
+          // o passo vem do estado do lote: recarregar continua no mesmo sítio
+          { path: 'imports/:id', element: <ImportWizard /> },
+          // Sem entrada no menu: abre-se no menu do utilizador.
+          { path: 'profile', element: <ProfilePage /> },
           // Sem entrada no menu: chega-se pelo "Ver todas" das Contas, que fica destacada.
           { path: 'transfers', element: <TransfersPage /> },
           // Sem entrada no menu: a #85 põe as categorias dentro das Definições.

@@ -6,7 +6,6 @@ namespace App\Shared\UI\Http;
 
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Component\Security\Csrf\CsrfToken;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
@@ -35,7 +34,7 @@ final readonly class ApiCsrfListener
 
         $token = new CsrfToken('api', (string) $r->headers->get(self::HEADER));
         if (!$this->csrf->isTokenValid($token)) {
-            throw new AccessDeniedHttpException('Invalid CSRF token.');
+            throw new CodedAccessDenied('CSRF_INVALID', 'Invalid CSRF token.');
         }
     }
 }

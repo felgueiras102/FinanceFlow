@@ -134,9 +134,11 @@ test('filters, searches after a pause and goes back to the first page', async ()
   expect(url()).toBe('?type=EXPENSE')
 
   await userEvent.type(screen.getByRole('searchbox'), 'super')
-  await waitFor(() => expect(url()).toBe('?type=EXPENSE&q=super'))
-  const searches = vi.mocked(apiFetch).mock.calls.filter(([path]) => path.includes('q='))
-  expect(searches).toHaveLength(1)
+  // a pausa é de 300 ms; com todos os testes a correr, 1 s (o predefinido) às vezes não chega
+  await waitFor(() => expect(url()).toBe('?type=EXPENSE&q=super'), { timeout: 3000 })
+  // o pedido sai logo a seguir ao endereço mudar; uma só pesquisa, não uma por tecla
+  const searches = () => vi.mocked(apiFetch).mock.calls.filter(([path]) => path.includes('q='))
+  await waitFor(() => expect(searches()).toHaveLength(1))
 
   await userEvent.click(await screen.findByRole('button', { name: 'Seguinte' }))
   expect(url()).toBe('?type=EXPENSE&q=super&page=2')
@@ -333,6 +335,23 @@ test('transactions created by a recurrence are labelled', async () => {
   renderPage()
   expect((await row(/Netflix/)).getAllByText('Recorrente')).not.toHaveLength(0)
   expect((await row(/Pingo Doce/)).queryByText('Recorrente')).toBeNull()
+})
+
+test('imported transactions are labelled, and the CSV import is one click away', async () => {
+  transactions = [transaction('Continente', { origin: 'IMPORTED' }), transaction('Pingo Doce')]
+  renderPage()
+  expect((await row(/Continente/)).getAllByText('Importada')).not.toHaveLength(0)
+  expect((await row(/Pingo Doce/)).queryByText('Importada')).toBeNull()
+  expect(screen.getByRole('link', { name: 'Importar CSV' })).toHaveAttribute('href', '/imports/new')
+})
+
+test('an imported transaction without a category is "Sem categoria", not a transfer', async () => {
+  transactions = [transaction('Levantamento MB', { origin: 'IMPORTED', categoryId: null })]
+  renderPage()
+  const imported = await row(/Levantamento MB/)
+  expect(imported.getByText('Sem categoria')).toBeInTheDocument()
+  expect(imported.queryByText('Transferência')).toBeNull()
+  expect(imported.queryByRole('link', { name: 'Ver transferência' })).toBeNull()
 })
 
 test('transfer legs link to the transfers page', async () => {

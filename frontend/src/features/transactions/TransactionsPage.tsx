@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Plus } from 'lucide-react'
+import { Plus, Upload } from 'lucide-react'
+import { Link } from 'react-router'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { useAccounts } from '@/features/accounts/api'
@@ -133,20 +134,28 @@ export function TransactionsPage() {
             {summary()}
           </p>
         </div>
-        {isMobile ? (
-          <Button
-            ref={opener}
-            aria-label={ADD}
-            className="fixed right-4 bottom-4 z-10 size-12 rounded-xl p-0 shadow-lg"
-            onClick={() => setCreating(true)}
-          >
-            <Plus aria-hidden="true" className="size-5" />
+        <div className="flex gap-2">
+          <Button variant="outline" asChild>
+            <Link to={`/imports/new${filters.accountId ? `?accountId=${filters.accountId}` : ''}`}>
+              <Upload aria-hidden="true" />
+              Importar CSV
+            </Link>
           </Button>
-        ) : (
-          <Button ref={opener} onClick={() => setCreating(true)}>
-            {ADD}
-          </Button>
-        )}
+          {isMobile ? (
+            <Button
+              ref={opener}
+              aria-label={ADD}
+              className="fixed right-4 bottom-4 z-10 size-12 rounded-xl p-0 shadow-lg"
+              onClick={() => setCreating(true)}
+            >
+              <Plus aria-hidden="true" className="size-5" />
+            </Button>
+          ) : (
+            <Button ref={opener} onClick={() => setCreating(true)}>
+              {ADD}
+            </Button>
+          )}
+        </div>
       </header>
       <TransactionFiltersBar filters={filters} update={update} isMobile={isMobile} {...shared} />
       {content()}

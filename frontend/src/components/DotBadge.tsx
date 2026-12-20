@@ -7,6 +7,7 @@ const TONES = {
   muted: { badge: 'bg-secondary text-muted-foreground', dot: 'bg-texto-suave' },
   warning: { badge: 'bg-aviso-fundo text-aviso-texto', dot: 'bg-aviso' },
   info: { badge: 'bg-info-fundo text-info-texto', dot: 'bg-info-texto' },
+  danger: { badge: 'bg-erro-fundo text-erro-texto', dot: 'bg-erro-texto' },
   outline: { badge: 'border-border bg-transparent text-muted-foreground', dot: 'bg-texto-suave' },
 } as const
 

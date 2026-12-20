@@ -21,12 +21,14 @@ use Symfony\Component\Uid\Uuid;
 // o gerador de recorrências depende deste índice (ON CONFLICT DO NOTHING) para nunca duplicar;
 // o "where" fica escrito como o PostgreSQL o devolve, senão o schema:validate vê uma diferença
 #[ORM\UniqueConstraint(name: 'uniq_tx_rule_occurrence', columns: ['recurrence_rule_id', 'occurrence_date'], options: ['where' => '(recurrence_rule_id IS NOT NULL)'])]
+// the CSV import looks for duplicates by fingerprint
+#[ORM\Index(name: 'idx_tx_import_fingerprint', columns: ['import_fingerprint'], options: ['where' => '(import_fingerprint IS NOT NULL)'])]
 class Transaction implements UserOwned
 {
     #[ORM\Id, ORM\Column(type: UuidType::NAME)] private Uuid $id;
     #[ORM\ManyToOne, ORM\JoinColumn(nullable: false)] private User $user;
     #[ORM\ManyToOne, ORM\JoinColumn(nullable: false)] private Account $account;
-    // null só nas pernas de transferência
+    // null nas pernas de transferência e nas transações importadas sem categoria
     #[ORM\ManyToOne] private ?Category $category;
     #[ORM\Column(enumType: TransactionType::class)] private TransactionType $type;
     #[ORM\Column(type: 'decimal', precision: 19, scale: 4)] private string $amount;
@@ -41,6 +43,8 @@ class Transaction implements UserOwned
     // só nas transações geradas por uma regra de recorrência: a regra e a ocorrência que as geraram
     #[ORM\ManyToOne] private ?RecurrenceRule $recurrenceRule = null;
     #[ORM\Column(type: 'date_immutable', nullable: true)] private ?\DateTimeImmutable $occurrenceDate = null;
+    // only on transactions created by a CSV import: the fingerprint of the bank movement
+    #[ORM\Column(length: 64, nullable: true)] private ?string $importFingerprint = null;
     #[ORM\Column] private \DateTimeImmutable $createdAt;
     private function __construct(User $user, Account $account, ?Category $category, TransactionType $type,
         Money $amount, \DateTimeImmutable $date, string $description)
@@ -77,6 +81,28 @@ class Transaction implements UserOwned
         self::assertCategoryUsable($category, $type);
 
         return new self($user, $account, $category, $type, $amount, $date, $description);
+    }
+
+    /**
+     * Creates an income or an expense from a CSV row. The category is optional, and the
+     * fingerprint is used to detect the same movement in later imports.
+     */
+    public static function imported(User $user, Account $account, ?Category $category, TransactionType $type,
+        Money $amount, \DateTimeImmutable $date, string $description, string $fingerprint): self
+    {
+        if ($type->isTransferLeg()) {
+            throw new \DomainException('Transfers cannot be imported.');
+        }
+        if ($account->isArchived()) {
+            throw new \DomainException('Account is archived.');
+        }
+        if (null !== $category) {
+            self::assertCategoryUsable($category, $type);
+        }
+        $transaction = new self($user, $account, $category, $type, $amount, $date, $description);
+        $transaction->importFingerprint = $fingerprint;
+
+        return $transaction;
     }
 
     /** Só a Transfer cria pernas. As pernas não têm categoria. */
@@ -272,5 +298,10 @@ class Transaction implements UserOwned
     public function getOccurrenceDate(): ?\DateTimeImmutable
     {
         return $this->occurrenceDate;
+    }
+
+    public function getImportFingerprint(): ?string
+    {
+        return $this->importFingerprint;
     }
 }

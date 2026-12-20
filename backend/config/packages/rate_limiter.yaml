@@ -24,6 +24,14 @@ rate_limiter:
         policy: sliding_window
         limit: 20
         interval: '1 hour'
+    csv_mapping: # por utilizador; cada mapeamento volta a ler o ficheiro inteiro (#55)
+        policy: sliding_window
+        limit: 30
+        interval: '1 hour'
+    data_export: # por utilizador; cada exportação lê todos os dados do utilizador (#60)
+        policy: sliding_window
+        limit: 5
+        interval: '1 hour'
 
 when@test:
     rate_limiter:

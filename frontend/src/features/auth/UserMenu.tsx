@@ -15,19 +15,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { initials } from './initials'
 import { endSession, useSession } from './useSession'
 
 const THEME_LABEL: Record<Theme, string> = { light: 'Claro', dark: 'Escuro', system: 'Sistema' }
-
-/** "ana.silva@example.test" → "AS" */
-const initials = (email: string) =>
-  email
-    .split('@')[0]
-    .split(/[._+-]+/)
-    .slice(0, 2)
-    .map((part) => part.charAt(0))
-    .join('')
-    .toUpperCase()
 
 /** `compact`: só o avatar, para o cabeçalho em telemóvel. */
 export function UserMenu({ compact = false }: { compact?: boolean }) {
@@ -81,6 +72,8 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
         align={compact ? 'end' : 'center'}
         className="min-w-48"
       >
+        <DropdownMenuItem onSelect={() => void navigate('/profile')}>Perfil</DropdownMenuItem>
+        <DropdownMenuSeparator />
         <DropdownMenuLabel>Tema</DropdownMenuLabel>
         <DropdownMenuRadioGroup value={theme} onValueChange={(value) => setTheme(value as Theme)}>
           {Object.entries(THEME_LABEL).map(([value, label]) => (
