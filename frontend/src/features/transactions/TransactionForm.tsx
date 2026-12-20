@@ -14,25 +14,27 @@ import { Notice } from '@/features/auth/Notice'
 import { applyApiErrors } from '@/features/auth/apply-api-errors'
 import { CategoryOptions } from '@/features/categories/CategoryOptions'
 import { KIND_LABEL, KIND_OPTIONS, type Category } from '@/features/categories/tree'
-import { monthlyFrom, numericDate } from '@/features/recurrences/nextMonth'
-import { today as todayIn } from '@/lib/format'
+import { monthlyFrom } from '@/features/recurrences/nextMonth'
+import { amountExample, numericDate, today as todayIn } from '@/lib/format'
 import { ENTRY_OPTIONS, type EntryType } from './entry'
 import { transactionSchema, type TransactionValues } from './schema'
 
 const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v))
 
 /** O texto por baixo de "Repetir todos os meses": diz quando é criada a próxima. */
-function repeatHelp(on: boolean, date: string, today: string) {
+function repeatHelp(on: boolean, date: string, today: string, locale: string) {
   if (!on || !isDate(date)) return 'Cria uma recorrência mensal a partir desta transação.'
   // a regra começa no mês seguinte, para a transação deste mês não aparecer duas vezes
   const { startDate } = monthlyFrom(date)
-  const next = `A próxima é criada a ${numericDate(startDate)}.`
+  const next = `A próxima é criada a ${numericDate(startDate, locale)}.`
   return startDate < today ? `${next} Vamos criar também as dos meses que já passaram.` : next
 }
 
 type Props = {
   categories: Category[]
   accounts: Account[]
+  /** O do perfil: o montante escreve-se e valida-se à maneira dele. */
+  locale: string
   defaultValues?: Partial<TransactionValues>
   /** Ao editar, a conta e o tipo não se mudam. */
   editing?: boolean
@@ -48,6 +50,7 @@ type Props = {
 export function TransactionForm({
   categories: allCategories,
   accounts: allAccounts,
+  locale,
   defaultValues,
   editing = false,
   onSubmit,
@@ -57,7 +60,7 @@ export function TransactionForm({
 }: Props) {
   const accounts = allAccounts.filter((a) => !a.archived)
   const form = useForm<TransactionValues>({
-    resolver: zodResolver(transactionSchema),
+    resolver: zodResolver(transactionSchema(locale)),
     defaultValues: {
       type: 'EXPENSE',
       accountId: accounts.length === 1 ? accounts[0].id : '',
@@ -104,7 +107,7 @@ export function TransactionForm({
           form={form}
           name="amount"
           label="Montante"
-          placeholder="0,00"
+          placeholder={amountExample(0, locale)}
           inputMode="decimal"
           autoComplete="off"
         />
@@ -148,7 +151,7 @@ export function TransactionForm({
                   Repetir todos os meses
                 </label>
                 <p id="repeatMonthly-help" className="text-xs text-muted-foreground">
-                  {repeatHelp(!!field.value, date, today)}
+                  {repeatHelp(!!field.value, date, today, locale)}
                 </p>
               </div>
               <Switch

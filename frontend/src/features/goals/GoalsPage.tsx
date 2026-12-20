@@ -7,7 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useAccounts } from '@/features/accounts/api'
 import type { Account } from '@/features/accounts/types'
 import { Notice } from '@/features/auth/Notice'
-import { useSession } from '@/features/auth/useSession'
+import { useFormat } from '@/lib/useFormat'
 import { fromCents, toCents } from '@/features/transfers/types'
 import { money, today as todayIn } from '@/lib/format'
 import { AllocationsTable } from './AllocationsTable'
@@ -28,10 +28,8 @@ const activeFirst = (goals: SavingsGoal[]) => [
 ]
 
 export function GoalsPage() {
-  const { data: me } = useSession()
-  const locale = me?.locale ?? 'pt-PT'
-  const currency = me?.baseCurrency ?? 'EUR'
-  const today = todayIn(me?.timezone)
+  const { locale, currency, timeZone } = useFormat()
+  const today = todayIn(timeZone)
 
   const { data: goals, isError, isFetching, refetch } = useSavingsGoals()
   // as ativas: o reservado, o disponível e o aviso (#48), e as contas para contribuir

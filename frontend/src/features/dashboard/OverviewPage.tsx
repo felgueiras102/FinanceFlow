@@ -3,7 +3,7 @@ import { ErrorState } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAccounts } from '@/features/accounts/api'
-import { useSession } from '@/features/auth/useSession'
+import { useFormat } from '@/lib/useFormat'
 import { useCategories } from '@/features/categories/api'
 import { lastMonthsOf, periodPhrase } from '@/features/period/period'
 import { PeriodSelector } from '@/features/period/PeriodSelector'
@@ -38,9 +38,8 @@ function DashboardSkeleton() {
 
 /** A página inicial: o resumo do período escolhido (Figma "Painel"). */
 export function OverviewPage() {
-  const { data: me } = useSession()
-  const locale = me?.locale ?? 'pt-PT'
-  const today = todayIn(me?.timezone)
+  const { locale, timeZone } = useFormat()
+  const today = todayIn(timeZone)
   const [period, setPeriod] = usePeriod()
 
   // Com as arquivadas: o saldo total do /dashboard também as soma, como o total das Contas.

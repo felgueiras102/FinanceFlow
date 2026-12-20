@@ -75,17 +75,20 @@ export function ConfirmStep({
       <dl className="divide-y border-t text-sm *:flex *:items-center *:justify-between *:gap-4 *:py-3">
         <div>
           <dt className="text-muted-foreground">Entradas</dt>
-          <dd className="font-semibold text-sucesso-texto tabular-nums">+{fmt(summary.inflow)}</dd>
+          <dd className="font-semibold text-sucesso-texto tabular-nums">
+            +&nbsp;{fmt(summary.inflow)}
+          </dd>
         </div>
         <div>
           <dt className="text-muted-foreground">Saídas</dt>
-          <dd className="font-semibold text-erro-texto tabular-nums">−{fmt(summary.outflow)}</dd>
+          <dd className="font-semibold text-erro-texto tabular-nums">
+            −&nbsp;{fmt(summary.outflow)}
+          </dd>
         </div>
         <div>
           <dt className="text-muted-foreground">Diferença no saldo</dt>
           <dd className="font-semibold tabular-nums">
-            {net < 0 ? '−' : '+'}
-            {fmt(summary.net)}
+            {net < 0 ? '−' : '+'}&nbsp;{fmt(summary.net)}
           </dd>
         </div>
         <div>

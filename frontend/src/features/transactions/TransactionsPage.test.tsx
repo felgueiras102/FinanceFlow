@@ -181,7 +181,7 @@ test('creates an expense', async () => {
   await userEvent.click(await screen.findByRole('option', { name: 'Supermercado' }))
   await userEvent.click(dialog.getByRole('button', { name: 'Guardar transação' }))
 
-  expect((await row(/Supermercado/)).getByText(/^−12,50/)).toHaveClass('text-erro-texto')
+  expect((await row(/Supermercado/)).getByText(/^− 12,50/)).toHaveClass('text-erro-texto')
   expect(calls('POST')).toEqual([
     [
       '/transactions',
@@ -226,7 +226,7 @@ test('reverses after confirmation; neither side can be changed again', async () 
   await userEvent.click(dialog.getByRole('button', { name: 'Estornar' }))
 
   const reversal = await row(/Estorno: Pingo Doce/)
-  expect(reversal.getByText(/^\+12,50/)).toHaveClass('text-sucesso-texto')
+  expect(reversal.getByText(/^\+ 12,50/)).toHaveClass('text-sucesso-texto')
   const original = within(screen.getByText('Pingo Doce').closest('tr')!)
   expect(original.getByText('Pingo Doce')).toHaveClass('line-through')
   expect(original.getAllByText('Estornada')).not.toHaveLength(0)

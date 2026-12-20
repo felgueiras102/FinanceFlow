@@ -15,7 +15,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAccounts } from '@/features/accounts/api'
 import { Notice } from '@/features/auth/Notice'
-import { useSession } from '@/features/auth/useSession'
+import { useFormat } from '@/lib/useFormat'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { cn } from '@/lib/utils'
 import { useUploadCsv } from './api'
@@ -43,7 +43,7 @@ export function UploadStep({ onForbidden }: Props) {
   const navigate = useNavigate()
   const qc = useQueryClient()
   const [params] = useSearchParams()
-  const { data: me } = useSession()
+  const { locale } = useFormat()
   const accounts = useAccounts(false)
   const upload = useUploadCsv()
   const [picked, setPicked] = useState(params.get('accountId') ?? '')
@@ -95,7 +95,6 @@ export function UploadStep({ onForbidden }: Props) {
     )
   }
 
-  const locale = me?.locale ?? 'pt-PT'
   const busy = upload.isPending
 
   return (

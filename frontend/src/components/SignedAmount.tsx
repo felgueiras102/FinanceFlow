@@ -21,8 +21,8 @@ export function SignedAmount({ amount, currency, locale, inflow, struck = false 
         !struck && (inflow ? 'text-sucesso-texto' : 'text-erro-texto'),
       )}
     >
-      {inflow ? '+' : '−'}
-      {money(amount, locale, currency)}
+      {/* "+ 1 450,00 €" (Figma): um espaço que não parte a linha entre o sinal e o valor */}
+      {inflow ? '+' : '−'}&nbsp;{money(amount, locale, currency)}
     </span>
   )
 }

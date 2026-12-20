@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { useAccounts } from '@/features/accounts/api'
-import { useSession } from '@/features/auth/useSession'
+import { useFormat } from '@/lib/useFormat'
 import { useCategories } from '@/features/categories/api'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { today as todayIn } from '@/lib/format'
@@ -21,7 +21,6 @@ const ADD = 'Adicionar transação'
 
 export function TransactionsPage() {
   const isMobile = useIsMobile()
-  const { data: me } = useSession()
   const { filters, update, clear } = useTransactionFilters()
   const [creating, setCreating] = useState(false)
   const { opener, onCloseAutoFocus } = useReturnFocus<HTMLButtonElement>()
@@ -30,8 +29,8 @@ export function TransactionsPage() {
   const accounts = useAccounts(true)
   const categories = useCategories(true)
 
-  const locale = me?.locale ?? 'pt-PT'
-  const today = todayIn(me?.timezone)
+  const { locale, timeZone } = useFormat()
+  const today = todayIn(timeZone)
   const shared = { accounts: accounts.data ?? [], categories: categories.data ?? [], locale, today }
   const month = fullMonthName(filters, locale, today)
   const { page: _page, sort: _sort, direction: _direction, ...active } = filters

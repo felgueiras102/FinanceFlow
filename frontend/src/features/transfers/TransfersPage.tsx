@@ -5,7 +5,7 @@ import { EmptyState, ErrorState, TableSkeleton } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { SelectItem } from '@/components/ui/select'
 import { useAccounts } from '@/features/accounts/api'
-import { useSession } from '@/features/auth/useSession'
+import { useFormat } from '@/lib/useFormat'
 import { PeriodFilter } from '@/features/transactions/PeriodFilter'
 import { lastMonths, periodPresets, type Period } from '@/features/transactions/period'
 import { useIsMobile } from '@/hooks/use-mobile'
@@ -67,9 +67,8 @@ function useTransferFilters(today: string) {
 /** Sem entrada no menu: chega-se pelo "Ver todas" da página de Contas. */
 export function TransfersPage() {
   const isMobile = useIsMobile()
-  const { data: me } = useSession()
-  const locale = me?.locale ?? 'pt-PT'
-  const today = todayIn(me?.timezone)
+  const { locale, timeZone } = useFormat()
+  const today = todayIn(timeZone)
   const filters = useTransferFilters(today)
   const { page, accountId, period, update } = filters
   const [creating, setCreating] = useState(false)

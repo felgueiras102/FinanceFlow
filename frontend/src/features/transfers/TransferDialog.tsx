@@ -3,9 +3,9 @@ import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useAccounts } from '@/features/accounts/api'
-import { toApiAmount } from '@/features/accounts/schema'
-import { useSession } from '@/features/auth/useSession'
+import { apiAmount } from '@/lib/amount-field'
 import { today } from '@/lib/format'
+import { useFormat } from '@/lib/useFormat'
 import { useCreateTransfer, useUpdateTransfer, type TransferChanges } from './api'
 import type { TransferValues } from './schema'
 import { TransferForm } from './TransferForm'
@@ -48,7 +48,7 @@ type BodyProps = {
 
 /** O formulário com os dados de que precisa. Também é usado no diálogo "Nova transação". */
 export function TransferDialogBody({ transfer, onDone, typeSwitch }: BodyProps) {
-  const { data: me } = useSession()
+  const { locale, timeZone } = useFormat()
   // Com as arquivadas, para ao editar se verem os nomes das contas da transferência.
   const { data: accounts = [] } = useAccounts(true)
   const save = useSaveTransfer(transfer)
@@ -73,8 +73,8 @@ export function TransferDialogBody({ transfer, onDone, typeSwitch }: BodyProps) 
   return (
     <TransferForm
       accounts={accounts}
-      locale={me?.locale ?? 'pt-PT'}
-      defaultDate={today(me?.timezone)}
+      locale={locale}
+      defaultDate={today(timeZone)}
       transfer={transfer}
       typeSwitch={typeSwitch}
       onSubmit={async (values) => {
@@ -87,11 +87,12 @@ export function TransferDialogBody({ transfer, onDone, typeSwitch }: BodyProps) 
 }
 
 function useSaveTransfer(transfer?: Transfer) {
+  const { locale } = useFormat()
   const create = useCreateTransfer()
   const update = useUpdateTransfer()
 
   return async (values: TransferValues) => {
-    const body = { ...values, amount: toApiAmount(values.amount) }
+    const body = { ...values, amount: apiAmount(values.amount, locale) }
     if (!transfer) return void (await create.mutateAsync(body))
 
     const changes: TransferChanges = {}

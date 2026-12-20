@@ -8,13 +8,12 @@ import { TextField } from '@/components/TextField'
 import { Button } from '@/components/ui/button'
 import { DialogFooter } from '@/components/ui/dialog'
 import { SelectItem } from '@/components/ui/select'
-import { toApiAmount } from '@/features/accounts/schema'
 import type { Account } from '@/features/accounts/types'
 import { Notice } from '@/features/auth/Notice'
 import { applyApiErrors } from '@/features/auth/apply-api-errors'
-import { money } from '@/lib/format'
+import { amountExample, amountInput, money, parseAmount } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { transferSchema, type TransferValues } from './schema'
+import { transferAmount, transferSchema, type TransferValues } from './schema'
 import { fromCents, toCents, type Transfer } from './types'
 
 type Props = {
@@ -42,12 +41,12 @@ export function TransferForm({
 }: Props) {
   const accounts = allAccounts.filter((a) => !a.archived)
   const form = useForm<TransferValues>({
-    resolver: zodResolver(transferSchema),
+    resolver: zodResolver(transferSchema(locale)),
     defaultValues: transfer
       ? {
           fromAccountId: transfer.fromAccountId,
           toAccountId: transfer.toAccountId,
-          amount: transfer.amount.replace('.', ','),
+          amount: amountInput(transfer.amount, locale),
           date: transfer.date,
           description: transfer.description,
         }
@@ -121,7 +120,7 @@ export function TransferForm({
           form={form}
           name="amount"
           label="Montante"
-          placeholder="0,00"
+          placeholder={amountExample(0, locale)}
           inputMode="decimal"
           autoComplete="off"
         />
@@ -154,9 +153,10 @@ type PreviewProps = { from?: Account; to?: Account; amount: string; locale: stri
 
 /** Só uma previsão, para se ver de onde sai o dinheiro: quem faz as contas é a API. */
 function BalancePreview({ from, to, amount, locale }: PreviewProps) {
-  const valid = transferSchema.shape.amount.safeParse(amount)
-  if (!from || !to || !valid.success) return null
-  const cents = toCents(toApiAmount(valid.data))
+  const valid = transferAmount(locale).safeParse(amount)
+  const parsed = valid.success ? parseAmount(valid.data, locale) : null
+  if (!from || !to || parsed === null) return null
+  const cents = toCents(parsed)
   const rows = [
     { account: from, after: toCents(from.balance) - cents },
     { account: to, after: toCents(to.balance) + cents },

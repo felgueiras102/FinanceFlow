@@ -11,6 +11,3 @@ export function monthlyFrom(date: string): { startDate: string; dayOfMonth: numb
   const next = new Date(Date.UTC(y, m, Math.min(d, lastDay)))
   return { startDate: next.toISOString().slice(0, 10), dayOfMonth: d }
 }
-
-/** "12/04/2026", sem passar pelo fuso do browser. */
-export const numericDate = (date: string) => date.split('-').reverse().join('/')

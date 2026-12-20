@@ -255,9 +255,9 @@ test('shows the indicators with the change, the chart, the budgets and the lates
   const latest = screen.getByRole('region', { name: 'Últimas transações' })
   const [, ...transactions] = within(latest).getAllByRole('row')
   expect(transactions.map(text)).toEqual([
-    `12 marPingo DoceSupermercadoConta à ordem−${eur('54.90')}`,
-    `11 marVencimento · MarçoSalárioConta à ordem+${eur('1450')}`,
-    `10 marGalp Av. da LiberdadeEstornadaTransportesCartão de crédito−${eur('62.15')}`,
+    `12 marPingo DoceSupermercadoConta à ordem− ${eur('54.90')}`,
+    `11 marVencimento · MarçoSalárioConta à ordem+ ${eur('1450')}`,
+    `10 marGalp Av. da LiberdadeEstornadaTransportesCartão de crédito− ${eur('62.15')}`,
   ])
   expect(within(transactions[2]).getByText('Galp Av. da Liberdade')).toHaveClass('line-through')
   expect(within(latest).getByRole('link', { name: 'Ver todas as transações' })).toHaveAttribute(

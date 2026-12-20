@@ -104,13 +104,13 @@ test('lists the rules with their frequency, next date, status and signed amount'
   expect(income.getByText('Mensal · dia 11')).toBeInTheDocument()
   expect(income.getByText(/^11 abr/)).toBeInTheDocument()
   expect(income.getByText('Ativa')).toBeInTheDocument()
-  expect(income.getByText(/^\+1 450,00/)).toHaveClass('text-sucesso-texto')
+  expect(income.getByText(/^\+ 1 450,00/)).toHaveClass('text-sucesso-texto')
   expect(income.getByText('Salário')).toBeInTheDocument()
 
   const paused = await row(/Spotify/)
   expect(paused.getByText('Pausada')).toBeInTheDocument()
   expect(paused.getByText('—')).toBeInTheDocument() // sem próxima data enquanto está pausada
-  expect(paused.getByText(/^−10,99/)).toHaveClass('text-erro-texto')
+  expect(paused.getByText(/^− 10,99/)).toHaveClass('text-erro-texto')
 
   const ended = await row(/Curso de inglês/)
   expect(ended.getByText('Terminada')).toBeInTheDocument()

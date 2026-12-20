@@ -1,6 +1,4 @@
-import { shortDate } from '@/lib/format'
-
-const bcp47 = (locale: string) => locale.replace('_', '-')
+import { bcp47, shortDate } from '@/lib/format'
 
 /** "3 KB", "1,2 MB". */
 export function fileSize(bytes: number, locale: string) {

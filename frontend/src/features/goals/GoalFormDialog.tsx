@@ -15,10 +15,9 @@ import {
 import { Notice } from '@/features/auth/Notice'
 import { applyApiErrors } from '@/features/auth/apply-api-errors'
 import { toCents } from '@/features/transfers/types'
-import { money } from '@/lib/format'
+import { amountExample, amountInput, currencySymbol, money } from '@/lib/format'
 import { isGoalClosed, useCreateGoal, useUpdateGoal } from './api'
 import { DeleteGoalDialog } from './DeleteGoalDialog'
-import { currencySymbol } from './format'
 import { amountCents, goalSchema, toChanges, toCreateBody, type GoalValues } from './schema'
 import type { SavingsGoal } from './types'
 
@@ -70,10 +69,10 @@ function GoalForm({ goal, locale, currency, onDone, onDeleted }: FormProps) {
   const update = useUpdateGoal()
   const [confirmDelete, setConfirmDelete] = useState(false)
   const form = useForm<GoalValues>({
-    resolver: zodResolver(goalSchema),
+    resolver: zodResolver(goalSchema(locale)),
     defaultValues: {
       name: goal?.name ?? '',
-      targetAmount: goal ? goal.targetAmount.replace('.', ',') : '',
+      targetAmount: goal ? amountInput(goal.targetAmount, locale) : '',
       targetDate: goal?.targetDate ?? '',
     },
   })
@@ -82,9 +81,9 @@ function GoalForm({ goal, locale, currency, onDone, onDeleted }: FormProps) {
   const onSubmit = form.handleSubmit(async (values) => {
     try {
       if (!goal) {
-        await create.mutateAsync(toCreateBody(values))
+        await create.mutateAsync(toCreateBody(values, locale))
       } else {
-        const changes = toChanges(goal, values)
+        const changes = toChanges(goal, values, locale)
         if (Object.keys(changes).length > 0) await update.mutateAsync({ id: goal.id, changes })
       }
       onDone()
@@ -110,9 +109,9 @@ function GoalForm({ goal, locale, currency, onDone, onDeleted }: FormProps) {
           label="Quanto queres juntar"
           inputMode="decimal"
           autoComplete="off"
-          placeholder="0,00"
+          placeholder={amountExample(0, locale)}
           suffix={currencySymbol(goal?.currency ?? currency, locale)}
-          help={goal ? progressHelp(goal, target) : undefined}
+          help={goal ? progressHelp(goal, target, locale) : undefined}
         />
         <TextField form={form} name="targetDate" label="Até quando" type="date" />
       </div>
@@ -161,8 +160,8 @@ function GoalForm({ goal, locale, currency, onDone, onDeleted }: FormProps) {
  * "Passas a ter 50 %." com o alvo que está no campo. Arredonda para baixo, como a API, para não
  * prometer 100 % antes de o objetivo estar atingido.
  */
-function progressHelp(goal: SavingsGoal, target: string) {
-  const targetCents = amountCents(target)
+function progressHelp(goal: SavingsGoal, target: string, locale: string) {
+  const targetCents = amountCents(target, locale)
   if (targetCents === null) return undefined
   const contributed = toCents(goal.contributed)
   if (contributed >= targetCents) return 'Já atingiste este valor.'

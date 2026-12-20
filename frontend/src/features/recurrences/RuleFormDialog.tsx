@@ -17,14 +17,20 @@ import { SelectItem } from '@/components/ui/select'
 import { useAccounts } from '@/features/accounts/api'
 import { Notice } from '@/features/auth/Notice'
 import { applyApiErrors } from '@/features/auth/apply-api-errors'
-import { useSession } from '@/features/auth/useSession'
 import { useCategories } from '@/features/categories/api'
 import { CategoryOptions } from '@/features/categories/CategoryOptions'
 import { KIND_OPTIONS } from '@/features/categories/tree'
-import { shortDate, today as todayIn } from '@/lib/format'
+import {
+  amountExample,
+  amountInput,
+  currencySymbol,
+  numericDate,
+  shortDate,
+  today as todayIn,
+} from '@/lib/format'
+import { useFormat } from '@/lib/useFormat'
 import { useCreateRule, useUpdateRule } from './api'
 import { describeRule } from './describeRule'
-import { numericDate } from './nextMonth'
 import { previewOccurrences } from './previewOccurrences'
 import { ruleSchema, toChanges, toPayload, type RuleFormValues } from './schema'
 import {
@@ -67,9 +73,8 @@ export function RuleFormDialog({ rule, open, onOpenChange, onCloseAutoFocus }: P
 }
 
 function RuleForm({ rule, onDone }: { rule?: RecurrenceRule; onDone: () => void }) {
-  const { data: me } = useSession()
-  const locale = me?.locale ?? 'pt-PT'
-  const today = todayIn(me?.timezone)
+  const { locale, currency, timeZone } = useFormat()
+  const today = todayIn(timeZone)
   // com as arquivadas, como nas transações: a cache é a mesma
   const accounts = (useAccounts(true).data ?? []).filter((a) => !a.archived)
   const allCategories = useCategories(true).data ?? []
@@ -78,13 +83,13 @@ function RuleForm({ rule, onDone }: { rule?: RecurrenceRule; onDone: () => void 
   const editing = !!rule
 
   const form = useForm<RuleFormValues>({
-    resolver: zodResolver(ruleSchema),
+    resolver: zodResolver(ruleSchema(locale)),
     defaultValues: rule
       ? {
           type: rule.type,
           accountId: rule.accountId,
           categoryId: rule.categoryId,
-          amount: rule.amount.replace('.', ','),
+          amount: amountInput(rule.amount, locale),
           description: rule.description,
           frequency: rule.frequency,
           intervalCount: rule.intervalCount,
@@ -123,10 +128,10 @@ function RuleForm({ rule, onDone }: { rule?: RecurrenceRule; onDone: () => void 
   const submit = form.handleSubmit(async (values) => {
     try {
       if (rule) {
-        const changes = toChanges(rule, values)
+        const changes = toChanges(rule, values, locale)
         if (Object.keys(changes).length > 0) await update.mutateAsync({ id: rule.id, changes })
       } else {
-        await create.mutateAsync(toPayload(values))
+        await create.mutateAsync(toPayload(values, locale))
       }
       onDone()
     } catch (e) {
@@ -157,10 +162,10 @@ function RuleForm({ rule, onDone }: { rule?: RecurrenceRule; onDone: () => void 
           form={form}
           name="amount"
           label="Montante"
-          placeholder="0,00"
+          placeholder={amountExample(0, locale)}
           inputMode="decimal"
           autoComplete="off"
-          suffix="€"
+          suffix={currencySymbol(currency, locale)}
         />
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -201,7 +206,7 @@ function RuleForm({ rule, onDone }: { rule?: RecurrenceRule; onDone: () => void 
           <LockedField
             id="startDate"
             label="Começa em"
-            value={numericDate(rule.startDate)}
+            value={numericDate(rule.startDate, locale)}
             help="O início não se muda."
           />
         </div>

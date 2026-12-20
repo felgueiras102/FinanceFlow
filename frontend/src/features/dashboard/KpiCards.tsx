@@ -1,7 +1,7 @@
 import { ArrowDownRight, ArrowUpRight, Target, Wallet } from 'lucide-react'
 import { Indicator } from '@/components/Indicator'
 import { previousPeriodName, unitNoun, unitOf, type Period } from '@/features/period/period'
-import { money } from '@/lib/format'
+import { decimal, money } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { savingsRate, savingsRateChange } from './kpis'
 import type { Dashboard, ReportSummary } from './types'
@@ -58,13 +58,6 @@ export function KpiCards({ dashboard, summary, period, accountCount, locale }: P
     </dl>
   )
 }
-
-/** "38,6": sempre uma casa decimal. */
-const decimal = (value: number, locale: string) =>
-  new Intl.NumberFormat(locale.replace('_', '-'), {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  }).format(value)
 
 type VariationOptions = {
   /** Nas despesas, subir é mau. */

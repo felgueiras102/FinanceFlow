@@ -146,9 +146,9 @@ test('VALIDATED with ?step=confirm: shows the totals and imports', async () => {
     ).toBeInTheDocument(),
   )
   const totals = (label: string) => screen.getByText(label).nextElementSibling
-  expect(totals('Entradas')).toHaveTextContent('+80,00 €')
-  expect(totals('Saídas')).toHaveTextContent('−103,48 €')
-  expect(totals('Diferença no saldo')).toHaveTextContent('−23,48 €')
+  expect(totals('Entradas')).toHaveTextContent('+ 80,00 €')
+  expect(totals('Saídas')).toHaveTextContent('− 103,48 €')
+  expect(totals('Diferença no saldo')).toHaveTextContent('− 23,48 €')
   expect(totals('Linhas duplicadas, ignoradas')).toHaveTextContent('2')
   expect(screen.getByText('1 vai ficar sem categoria')).toBeInTheDocument()
 

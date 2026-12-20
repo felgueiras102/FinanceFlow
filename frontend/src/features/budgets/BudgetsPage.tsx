@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Notice } from '@/features/auth/Notice'
-import { useSession } from '@/features/auth/useSession'
+import { useFormat } from '@/lib/useFormat'
 import { useCategories } from '@/features/categories/api'
 import { money, today as todayIn } from '@/lib/format'
 import { useReturnFocus } from '@/lib/use-return-focus'
@@ -26,10 +26,8 @@ type DialogState = { open: boolean; budget?: Budget }
 
 export function BudgetsPage() {
   const [params, setParams] = useSearchParams()
-  const { data: me } = useSession()
-  const locale = me?.locale ?? 'pt-PT'
-  const currency = me?.baseCurrency ?? 'EUR'
-  const today = todayIn(me?.timezone)
+  const { locale, currency, timeZone } = useFormat()
+  const today = todayIn(timeZone)
   // O mês vive no endereço: recarregar ou partilhar o link mantém-no.
   const requested = params.get('month')
   const month = isMonth(requested) ? requested : today.slice(0, 7)

@@ -20,10 +20,10 @@ import type { Account } from '@/features/accounts/types'
 import { Notice } from '@/features/auth/Notice'
 import { applyApiErrors } from '@/features/auth/apply-api-errors'
 import { fromCents, toCents } from '@/features/transfers/types'
-import { money } from '@/lib/format'
+import { apiAmount } from '@/lib/amount-field'
+import { amountExample, currencySymbol, money } from '@/lib/format'
 import { isGoalClosed, useContribute } from './api'
-import { currencySymbol } from './format'
-import { amountCents, contributionSchema, toApiAmount, type ContributionValues } from './schema'
+import { amountCents, contributionSchema, type ContributionValues } from './schema'
 import type { SavingsGoal } from './types'
 
 type Props = {
@@ -70,12 +70,12 @@ function ContributeForm({ goal, accounts: allAccounts, locale, today, onDone }: 
   // a API recusa (422) uma conta noutra moeda
   const accounts = allAccounts.filter((a) => !a.archived && a.currency === goal.currency)
   const form = useForm<ContributionValues>({
-    resolver: zodResolver(contributionSchema),
+    resolver: zodResolver(contributionSchema(locale)),
     defaultValues: { accountId: accounts[0]?.id ?? '', amount: '', date: today, note: '' },
   })
   const [accountId, amount] = useWatch({ control: form.control, name: ['accountId', 'amount'] })
   const account = accounts.find((a) => a.id === accountId)
-  const cents = amountCents(amount)
+  const cents = amountCents(amount, locale)
   const fmt = (value: string | number) => money(value, locale, goal.currency)
   // available − valor < 0: a conta fica com mais reservado do que saldo. Avisa, mas não bloqueia.
   const overAllocated =
@@ -85,7 +85,7 @@ function ContributeForm({ goal, accounts: allAccounts, locale, today, onDone }: 
     try {
       await contribute.mutateAsync({
         goalId: goal.id,
-        body: { accountId, amount: toApiAmount(amount), date, ...(note && { note }) },
+        body: { accountId, amount: apiAmount(amount, locale), date, ...(note && { note }) },
       })
       onDone()
     } catch (e) {
@@ -130,7 +130,7 @@ function ContributeForm({ goal, accounts: allAccounts, locale, today, onDone }: 
           label="Quanto"
           inputMode="decimal"
           autoComplete="off"
-          placeholder="0,00"
+          placeholder={amountExample(0, locale)}
           suffix={currencySymbol(goal.currency, locale)}
         />
         <TextField form={form} name="date" label="Data" type="date" />
