@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ErrorState } from '@/components/states'
+import { ErrorState, RefreshError } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAccounts } from '@/features/accounts/api'
@@ -62,6 +62,7 @@ export function OverviewPage() {
       const failed = (dashboard.isError && !dashboard.data) || (accounts.isError && !accounts.data)
       return failed ? (
         <ErrorState
+          what="o painel"
           onRetry={() => {
             if (dashboard.isError) void dashboard.refetch()
             if (accounts.isError) void accounts.refetch()
@@ -124,6 +125,9 @@ export function OverviewPage() {
           </div>
         )}
       </header>
+      {!isNewUser && dashboard.data && dashboard.isError && !dashboard.isFetching && (
+        <RefreshError onRetry={() => void dashboard.refetch()} />
+      )}
       {content()}
       <TransactionFormDialog
         accounts={accounts.data ?? []}

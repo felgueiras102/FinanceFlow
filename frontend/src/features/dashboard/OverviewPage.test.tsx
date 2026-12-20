@@ -176,7 +176,10 @@ test('a new user is asked to create an account, with the next steps', async () =
 
   expect(await screen.findByText('Começa por criar uma conta')).toBeInTheDocument()
   expect(screen.getByText('Ainda não há nada para resumir.')).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'Criar conta' })).toHaveAttribute('href', '/accounts')
+  expect(screen.getByRole('link', { name: 'Criar conta' })).toHaveAttribute(
+    'href',
+    '/accounts?new=1',
+  )
 
   const steps = within(screen.getByRole('list', { name: 'Próximos passos' })).getAllByRole('link')
   expect(steps.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([

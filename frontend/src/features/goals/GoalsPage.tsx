@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Flag } from 'lucide-react'
-import { EmptyState, ErrorState } from '@/components/states'
+import { EmptyState, ErrorState, RefreshError } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -63,7 +63,7 @@ export function GoalsPage() {
   function content() {
     if (!goals) {
       return isError && !isFetching ? (
-        <ErrorState onRetry={() => void refetch()} />
+        <ErrorState what="os objetivos" onRetry={() => void refetch()} />
       ) : (
         <div role="status" className="space-y-4">
           <span className="sr-only">A carregar…</span>
@@ -133,6 +133,7 @@ export function GoalsPage() {
         )}
       </header>
       {hasGoals && <OverAllocationNotice accounts={accounts} locale={locale} />}
+      {goals && isError && !isFetching && <RefreshError onRetry={() => void refetch()} />}
       {content()}
       <GoalFormDialog
         goal={dialog.goal}

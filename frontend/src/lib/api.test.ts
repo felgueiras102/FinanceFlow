@@ -1,5 +1,13 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { ApiError, apiDownload, apiFetch, filenameFromDisposition, setCsrfToken } from './api'
+import {
+  ApiError,
+  apiDownload,
+  apiFetch,
+  filenameFromDisposition,
+  parseRetryAfter,
+  setCsrfToken,
+  waitText,
+} from './api'
 
 const jsonResponse = (body: unknown, status = 200, type = 'application/json') =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': type } })
@@ -105,4 +113,42 @@ test('apiDownload turns an error into an ApiError and downloads nothing', async 
   expect((error as ApiError).problem.status).toBe(429)
   expect(click).not.toHaveBeenCalled()
   click.mockRestore()
+})
+
+test('a 429 keeps the Retry-After seconds', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ title: 'Too Many Requests', status: 429 }), {
+        status: 429,
+        headers: { 'Content-Type': 'application/problem+json', 'Retry-After': '840' },
+      }),
+    ),
+  )
+  const error = await apiFetch('/auth/login', { method: 'POST', body: '{}' }).catch(
+    (e: unknown) => e,
+  )
+  expect((error as ApiError).retryAfter).toBe(840)
+})
+
+test.each([
+  [null, undefined],
+  ['', undefined],
+  ['120', 120],
+  ['0', undefined],
+  ['Wed, 21 Oct 2026 07:28:30 GMT', 30],
+  ['Wed, 21 Oct 2026 07:27:00 GMT', undefined],
+  ['amanhã', undefined],
+])('parseRetryAfter(%s) → %s', (header, expected) => {
+  expect(parseRetryAfter(header, Date.parse('Wed, 21 Oct 2026 07:28:00 GMT'))).toBe(expected)
+})
+
+test.each([
+  [undefined, 'Espera alguns minutos e tenta outra vez.'],
+  [30, 'Podes tentar outra vez dentro de 1 minuto.'],
+  [60, 'Podes tentar outra vez dentro de 1 minuto.'],
+  [61, 'Podes tentar outra vez dentro de 2 minutos.'],
+  [900, 'Podes tentar outra vez dentro de 15 minutos.'],
+])('waitText(%s)', (seconds, text) => {
+  expect(waitText(seconds)).toBe(text)
 })

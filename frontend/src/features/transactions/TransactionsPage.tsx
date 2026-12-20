@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Plus, Upload } from 'lucide-react'
 import { Link } from 'react-router'
-import { EmptyState, ErrorState, TableSkeleton } from '@/components/states'
+import { EmptyState, ErrorState, RefreshError, TableSkeleton } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { useAccounts } from '@/features/accounts/api'
 import { useFormat } from '@/lib/useFormat'
@@ -46,7 +46,7 @@ export function TransactionsPage() {
   function content() {
     if (!data) {
       return isError && !isFetching ? (
-        <ErrorState onRetry={() => void refetch()} />
+        <ErrorState what="as transações" onRetry={() => void refetch()} />
       ) : (
         <TableSkeleton rows={8} />
       )
@@ -157,6 +157,7 @@ export function TransactionsPage() {
         </div>
       </header>
       <TransactionFiltersBar filters={filters} update={update} isMobile={isMobile} {...shared} />
+      {data && isError && !isFetching && <RefreshError onRetry={() => void refetch()} />}
       {content()}
       <TransactionFormDialog
         accounts={shared.accounts}

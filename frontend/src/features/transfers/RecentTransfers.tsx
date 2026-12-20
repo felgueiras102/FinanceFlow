@@ -16,7 +16,7 @@ export function RecentTransfers({ accounts, locale, timezone }: Props) {
   function content() {
     if (!data) {
       return isError && !isFetching ? (
-        <ErrorState onRetry={() => void refetch()} />
+        <ErrorState what="as transferências" onRetry={() => void refetch()} />
       ) : (
         <TableSkeleton rows={3} />
       )

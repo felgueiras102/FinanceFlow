@@ -1,6 +1,6 @@
-import { screen } from '@testing-library/react'
+import { act, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Route, Routes } from 'react-router'
+import { Route, Routes, useLocation } from 'react-router'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { apiFetch, ApiError } from '@/lib/api'
 import { LoginPage } from './LoginPage'
@@ -16,7 +16,13 @@ vi.mock('@/lib/api', async (importOriginal) => ({
 
 beforeEach(() => {
   vi.mocked(apiFetch).mockReset()
+  sessionStorage.clear()
 })
+
+function LocationProbe() {
+  const { pathname, search } = useLocation()
+  return <p data-testid="location">{pathname + search}</p>
+}
 
 async function submitCredentials() {
   await userEvent.type(await screen.findByLabelText('Email'), 'ana@example.test')
@@ -35,7 +41,7 @@ test('validates fields before calling the API', async () => {
 
 test.each([
   [401, 'Email ou palavra-passe inválidos.'],
-  [429, 'Demasiadas tentativas. Espera uns minutos e tenta outra vez.'],
+  [429, 'Houve demasiadas tentativasEspera alguns minutos e tenta outra vez.'],
   [500, 'Não foi possível entrar. Tenta novamente.'],
 ])('explains a %i from the API', async (status, message) => {
   vi.mocked(apiFetch).mockRejectedValueOnce(new ApiError({ title: 'Error', status }))
@@ -43,6 +49,72 @@ test.each([
   await submitCredentials()
 
   expect(await screen.findByRole('alert')).toHaveTextContent(message)
+  // sem Retry-After não se sabe quanto esperar: o formulário continua ativo
+  expect(screen.getByRole('button', { name: 'Entrar' })).toBeEnabled()
+})
+
+test('after too many attempts, says how long to wait and locks the form until then', async () => {
+  vi.mocked(apiFetch).mockRejectedValueOnce(
+    new ApiError({ title: 'Too Many Requests', status: 429 }, 840),
+  )
+  renderWithProviders(<LoginPage />)
+  await submitCredentials()
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Houve demasiadas tentativasPodes tentar outra vez dentro de 14 minutos.',
+  )
+  expect(screen.getByRole('button', { name: 'Entrar' })).toBeDisabled()
+  expect(screen.getByLabelText('Email')).toBeDisabled()
+  expect(screen.getByLabelText('Palavra-passe')).toBeDisabled()
+})
+
+test('the lock ends when the wait is over', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  try {
+    vi.mocked(apiFetch).mockRejectedValueOnce(
+      new ApiError({ title: 'Too Many Requests', status: 429 }, 60),
+    )
+    renderWithProviders(<LoginPage />)
+    await submitCredentials()
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Entrar' })).toBeDisabled()
+
+    await act(() => vi.advanceTimersByTimeAsync(60_000))
+    expect(screen.getByRole('button', { name: 'Entrar' })).toBeEnabled()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('after the session ended, explains why and goes back to the same page', async () => {
+  sessionStorage.setItem('expired-from', '/reports?from=2026-01-01&to=2026-03-31')
+  vi.mocked(apiFetch).mockResolvedValue({ email: 'ana@example.test' })
+  renderWithProviders(
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/reports" element={<LocationProbe />} />
+    </Routes>,
+    '/login?expired=1',
+  )
+
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'A tua sessão terminouEstiveste algum tempo sem atividade. Entra outra vez para continuares.',
+  )
+  await submitCredentials()
+  expect(await screen.findByTestId('location')).toHaveTextContent(
+    '/reports?from=2026-01-01&to=2026-03-31',
+  )
+  expect(sessionStorage.getItem('expired-from')).toBeNull()
+})
+
+test('a wrong password does not say that the session ended', async () => {
+  vi.mocked(apiFetch).mockRejectedValueOnce(new ApiError({ title: 'Unauthorized', status: 401 }))
+  renderWithProviders(<LoginPage />)
+  await submitCredentials()
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Email ou palavra-passe inválidos.')
+  expect(screen.queryByText('A tua sessão terminou')).not.toBeInTheDocument()
 })
 
 test('redirects to login, enters the private page and logs out', async () => {

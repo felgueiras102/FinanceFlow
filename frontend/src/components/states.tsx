@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { LucideIcon } from 'lucide-react'
+import { TriangleAlert, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 
@@ -43,11 +43,51 @@ export function EmptyState({ title, description, action, icon: Icon }: EmptyStat
   )
 }
 
-export function ErrorState({ onRetry }: { onRetry: () => void }) {
+type ErrorStateProps = {
+  /** O que falhou, depois de "Não foi possível carregar" (ex.: "as contas"). */
+  what?: string
+  onRetry: () => void
+}
+
+/**
+ * A API falhou e não há nada para mostrar (Figma "Erro ao carregar"). Diz o que falhou e que os
+ * dados estão guardados: uma lista vazia ("Ainda não tens contas") seria um susto.
+ */
+export function ErrorState({ what = 'os dados', onRetry }: ErrorStateProps) {
   return (
-    <div role="alert" className="flex flex-col items-center gap-4 py-12 text-center">
-      <p>Não foi possível carregar os dados.</p>
-      <Button variant="outline" onClick={onRetry}>
+    <div
+      role="alert"
+      className="flex flex-col items-center gap-4 rounded-xl bg-card px-6 py-12 text-center ring-1 ring-foreground/10"
+    >
+      <span className="flex size-12 items-center justify-center rounded-full bg-accent text-accent-foreground">
+        <TriangleAlert aria-hidden="true" className="size-5" />
+      </span>
+      <div className="space-y-1">
+        <p className="font-heading text-lg font-semibold">Não foi possível carregar {what}</p>
+        <p className="text-sm text-muted-foreground">
+          Os teus dados estão guardados. Tenta de novo daqui a pouco.
+        </p>
+      </div>
+      <Button onClick={onRetry}>Tentar de novo</Button>
+    </div>
+  )
+}
+
+/**
+ * Os dados já estão no ecrã mas a atualização falhou: ficam, com este aviso por cima,
+ * em vez de serem trocados pelo erro.
+ */
+export function RefreshError({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div
+      role="status"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-aviso-fundo px-4 py-3 text-[0.8125rem] text-aviso-texto"
+    >
+      <p className="flex items-center gap-3">
+        <TriangleAlert aria-hidden="true" className="size-4 shrink-0 text-aviso" />
+        Não foi possível atualizar. Estás a ver os dados de há pouco.
+      </p>
+      <Button variant="outline" size="sm" onClick={onRetry}>
         Tentar de novo
       </Button>
     </div>

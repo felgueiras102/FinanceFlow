@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ErrorState } from '@/components/states'
+import { ErrorState, RefreshError } from '@/components/states'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useFormat } from '@/lib/useFormat'
 import { useCashflow, useSummary } from '@/features/dashboard/api'
@@ -63,7 +63,7 @@ export function ReportsPage() {
   function content() {
     if (!summary.data) {
       return summary.isError ? (
-        <ErrorState onRetry={() => void summary.refetch()} />
+        <ErrorState what="o relatório" onRetry={() => void summary.refetch()} />
       ) : (
         <ReportsSkeleton />
       )
@@ -122,6 +122,9 @@ export function ReportsPage() {
         </div>
         <PeriodSelector value={period} onChange={setPeriod} locale={locale} today={today} />
       </header>
+      {summary.data && summary.isError && !summary.isFetching && (
+        <RefreshError onRetry={() => void summary.refetch()} />
+      )}
       {content()}
     </section>
   )

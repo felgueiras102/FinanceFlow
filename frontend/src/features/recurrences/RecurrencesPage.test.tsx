@@ -199,7 +199,9 @@ test('shows an error with a retry', async () => {
     return fakeApi(path, init) as never
   })
   renderPage()
-  expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar os dados.')
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Não foi possível carregar as recorrências',
+  )
 })
 
 test('on mobile each rule is a list item with a menu', async () => {

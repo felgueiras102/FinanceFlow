@@ -1,5 +1,6 @@
-import { useState } from 'react'
-import { EmptyState, ErrorState } from '@/components/states'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router'
+import { EmptyState, ErrorState, RefreshError } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
@@ -31,7 +32,15 @@ const netWorth = (accounts: Account[]) =>
 
 export function AccountsPage() {
   const [showArchived, setShowArchived] = useState(false)
-  const [dialog, setDialog] = useState<'account' | 'transfer' | null>(null)
+  const [params, setParams] = useSearchParams()
+  // "?new=1" (o "Criar conta" do painel de uma conta nova) abre logo o diálogo
+  const [dialog, setDialog] = useState<'account' | 'transfer' | null>(() =>
+    params.has('new') ? 'account' : null,
+  )
+  useEffect(() => {
+    // tira-o do endereço: recarregar a página não volta a abrir o diálogo
+    if (params.has('new')) setParams({}, { replace: true })
+  }, [params, setParams])
   const { opener, onCloseAutoFocus } = useReturnFocus<HTMLButtonElement>()
   // Pede sempre as arquivadas: o resumo conta-as mesmo quando estão escondidas.
   const { data: accounts, isError, isFetching, refetch } = useAccounts(true)
@@ -47,7 +56,7 @@ export function AccountsPage() {
   function content() {
     if (!accounts) {
       return isError && !isFetching ? (
-        <ErrorState onRetry={() => void refetch()} />
+        <ErrorState what="as contas" onRetry={() => void refetch()} />
       ) : (
         <div role="status" className={GRID}>
           <span className="sr-only">A carregar…</span>
@@ -121,6 +130,7 @@ export function AccountsPage() {
           </div>
         )}
       </header>
+      {accounts && isError && !isFetching && <RefreshError onRetry={() => void refetch()} />}
       {content()}
       {!!accounts?.length && (
         <RecentTransfers accounts={accounts} locale={locale} timezone={timeZone} />
