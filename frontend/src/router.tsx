@@ -1,4 +1,4 @@
-import { createBrowserRouter } from 'react-router'
+import { createBrowserRouter, Navigate } from 'react-router'
 import { AccountsPage } from '@/features/accounts/AccountsPage'
 import { BudgetsPage } from '@/features/budgets/BudgetsPage'
 import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage'
@@ -7,13 +7,13 @@ import { RegisterPage } from '@/features/auth/RegisterPage'
 import { RequireAuth } from '@/features/auth/RequireAuth'
 import { ResetPasswordPage } from '@/features/auth/ResetPasswordPage'
 import { VerifyEmailPage } from '@/features/auth/VerifyEmailPage'
-import { CategoryManager } from '@/features/categories/CategoryManager'
 import { OverviewPage } from '@/features/dashboard/OverviewPage'
 import { GoalsPage } from '@/features/goals/GoalsPage'
 import { ImportsPage } from '@/features/imports/ImportsPage'
 import { ImportWizard } from '@/features/imports/ImportWizard'
 import { ProfilePage } from '@/features/profile/ProfilePage'
 import { RecurrencesPage } from '@/features/recurrences/RecurrencesPage'
+import { SettingsPage } from '@/features/settings/SettingsPage'
 import { ReportsPage } from '@/features/reports/ReportsPage'
 import { TransactionsPage } from '@/features/transactions/TransactionsPage'
 import { TransfersPage } from '@/features/transfers/TransfersPage'
@@ -55,8 +55,9 @@ export const router = createBrowserRouter([
               { path: 'profile', element: <ProfilePage /> },
               // Sem entrada no menu: chega-se pelo "Ver todas" das Contas, que fica destacada.
               { path: 'transfers', element: <TransfersPage /> },
-              // Sem entrada no menu: a #85 põe as categorias dentro das Definições.
-              { path: 'categories', element: <CategoryManager /> },
+              { path: 'settings', element: <SettingsPage /> },
+              // o endereço antigo: as categorias passaram para dentro das Definições
+              { path: 'categories', element: <Navigate to="/settings#categorias" replace /> },
               // dentro do layout, e só depois de entrar: o menu fica à mão
               { path: '*', element: <NotFoundPage /> },
             ],

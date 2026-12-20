@@ -18,7 +18,7 @@ const TABS = [
   { kind: 'INCOME', label: 'Rendimentos' },
 ] as const
 
-/** A #85 passa este componente para dentro das Definições. */
+/** O cartão "Categorias" das Definições (Figma "Definições"). */
 export function CategoryManager() {
   const [kind, setKind] = useState<CategoryKind>('EXPENSE')
   const [showArchived, setShowArchived] = useState(false)
@@ -76,16 +76,23 @@ export function CategoryManager() {
   }
 
   return (
-    <section className="max-w-3xl space-y-6">
-      <header>
-        <h1 className="text-3xl font-semibold">Categorias</h1>
-        <p className="text-sm text-muted-foreground">
+    // "#categorias": o endereço antigo (/categories) leva diretamente aqui
+    <Card
+      id="categorias"
+      aria-labelledby="categories-title"
+      className="scroll-mt-6 gap-4 px-5 py-5"
+    >
+      <div>
+        <h2 id="categories-title" className="font-heading text-lg font-semibold">
+          Categorias
+        </h2>
+        <p className="text-xs text-muted-foreground">
           No máximo dois níveis. Ao arquivar, podes reatribuir as transações.
         </p>
-      </header>
+      </div>
       {all && isError && !isFetching && <RefreshError onRetry={() => void refetch()} />}
-      <Card className="gap-4 p-4 md:p-5">{content()}</Card>
-    </section>
+      {content()}
+    </Card>
   )
 }
 

@@ -4,6 +4,7 @@ import {
   House,
   List,
   Repeat,
+  SlidersHorizontal,
   Target,
   Upload,
   Wallet,
@@ -26,8 +27,7 @@ type NavGroup = {
   items: NavItem[]
 }
 
-// Cada entrada entra quando a página existir, para nenhum link dar 404
-// (Definições entra no grupo "Dados" com a #85).
+// Cada entrada entra quando a página existir, para nenhum link dar 404.
 export const NAV_GROUPS: NavGroup[] = [
   {
     items: [
@@ -44,6 +44,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: '/imports', label: 'Importar CSV', icon: Upload },
       { to: '/reports', label: 'Relatórios', icon: ChartPie, period: true },
+      { to: '/settings', label: 'Definições', icon: SlidersHorizontal },
     ],
   },
 ]
