@@ -46,13 +46,13 @@ final class ImportController extends AbstractController
     }
 
     /** Multipart: "file" and "accountId". */
-    #[Route('/csv', methods: ['POST'])]
+    #[Route('/csv', methods: ['POST'], name: 'import_upload')]
     public function upload(#[CurrentUser] User $user, Request $request, UploadCsv $upload): JsonResponse
     {
         return $this->json($upload($user, $request->files->get('file'), $request->request->get('accountId')), 201);
     }
 
-    #[Route('', methods: ['GET'])]
+    #[Route('', methods: ['GET'], name: 'import_list')]
     public function list(
         #[CurrentUser] User $user,
         #[MapQueryString(validationFailedStatusCode: 422)] ImportListQuery $query = new ImportListQuery(),
@@ -67,7 +67,7 @@ final class ImportController extends AbstractController
         ]);
     }
 
-    #[Route('/{id}', methods: ['GET'], requirements: ['id' => Requirement::UUID])]
+    #[Route('/{id}', methods: ['GET'], requirements: ['id' => Requirement::UUID], name: 'import_show')]
     public function show(
         Uuid $id,
         #[CurrentUser] User $user,
@@ -87,13 +87,13 @@ final class ImportController extends AbstractController
             $query->page, $query->limit, \count($rows), $preview));
     }
 
-    #[Route('/{id}/mapping', methods: ['PUT'], requirements: ['id' => Requirement::UUID])]
+    #[Route('/{id}/mapping', methods: ['PUT'], requirements: ['id' => Requirement::UUID], name: 'import_map')]
     public function map(Uuid $id, #[CurrentUser] User $user, #[MapRequestPayload] MappingInput $in, MapImportBatch $map): JsonResponse
     {
         return $this->json(MappingOutput::from($map($this->batch($id, $user), $in)));
     }
 
-    #[Route('/{id}/rows/{rowId}', methods: ['PATCH'], requirements: ['id' => Requirement::UUID, 'rowId' => Requirement::UUID])]
+    #[Route('/{id}/rows/{rowId}', methods: ['PATCH'], requirements: ['id' => Requirement::UUID, 'rowId' => Requirement::UUID], name: 'import_row_action')]
     public function rowAction(Uuid $id, Uuid $rowId, #[CurrentUser] User $user, #[MapRequestPayload] RowActionInput $in, ReviewImportRow $review): JsonResponse
     {
         $batch = $this->batch($id, $user);
@@ -106,7 +106,7 @@ final class ImportController extends AbstractController
         return $this->json(ImportRowOutput::from($review->act($batch, $this->row($rowId, $batch), $action)));
     }
 
-    #[Route('/{id}/rows/{rowId}/category', methods: ['PUT'], requirements: ['id' => Requirement::UUID, 'rowId' => Requirement::UUID])]
+    #[Route('/{id}/rows/{rowId}/category', methods: ['PUT'], requirements: ['id' => Requirement::UUID, 'rowId' => Requirement::UUID], name: 'import_row_category')]
     public function rowCategory(
         Uuid $id,
         Uuid $rowId,
@@ -123,7 +123,7 @@ final class ImportController extends AbstractController
         return $this->json(ImportRowOutput::from($review->chooseCategory($batch, $row, $category)));
     }
 
-    #[Route('/{id}/confirm', methods: ['POST'], requirements: ['id' => Requirement::UUID])]
+    #[Route('/{id}/confirm', methods: ['POST'], requirements: ['id' => Requirement::UUID], name: 'import_confirm')]
     public function confirm(Uuid $id, #[CurrentUser] User $user, ConfirmImport $confirm): JsonResponse
     {
         return $this->json($confirm($this->batch($id, $user)));

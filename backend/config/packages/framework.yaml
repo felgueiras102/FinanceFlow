@@ -19,6 +19,17 @@ framework:
     #esi: true
     #fragments: true
 
+# Em produção é sempre HTTPS, atrás de um proxy (#72). Sem trusted_proxies, o PHP vê HTTP: o
+# isSecure() dá false, o HSTS não sai e o cookie_secure: auto criaria cookies sem Secure.
+when@prod:
+    framework:
+        session:
+            cookie_secure: true
+            cookie_httponly: true
+            cookie_samesite: lax
+        trusted_proxies: '%env(TRUSTED_PROXIES)%'
+        trusted_headers: ['x-forwarded-for', 'x-forwarded-proto', 'x-forwarded-host', 'x-forwarded-port']
+
 when@test:
     framework:
         test: true

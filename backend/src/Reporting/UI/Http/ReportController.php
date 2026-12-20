@@ -26,7 +26,7 @@ final class ReportController extends AbstractController
     }
 
     /** Receitas, despesas e net do período, comparados com o período anterior. */
-    #[Route('/summary', methods: ['GET'])]
+    #[Route('/summary', methods: ['GET'], name: 'report_summary')]
     public function summary(
         #[CurrentUser] User $user,
         #[MapQueryString(validationFailedStatusCode: 422)] ReportQuery $query = new ReportQuery(),
@@ -35,7 +35,7 @@ final class ReportController extends AbstractController
     }
 
     /** ?granularity=month|week (por defeito month). Máximo de 5 anos, ou 1 ano por semanas. */
-    #[Route('/cashflow', methods: ['GET'])]
+    #[Route('/cashflow', methods: ['GET'], name: 'report_cashflow')]
     public function cashflow(
         #[CurrentUser] User $user,
         #[MapQueryString(validationFailedStatusCode: 422)] ReportQuery $query = new ReportQuery(),
@@ -49,7 +49,7 @@ final class ReportController extends AbstractController
      * ?type=EXPENSE|INCOME (por defeito EXPENSE). Totais por categoria; cada mãe inclui as subcategorias.
      * percent é a parte do total geral, com 1 casa.
      */
-    #[Route('/categories', methods: ['GET'])]
+    #[Route('/categories', methods: ['GET'], name: 'report_categories')]
     public function categories(
         #[CurrentUser] User $user,
         #[MapQueryString(validationFailedStatusCode: 422)] ReportQuery $query = new ReportQuery(),

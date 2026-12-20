@@ -71,7 +71,7 @@ export function AppSidebar() {
                   // com o menu só em ícones o título esconde-se (estilo do shadcn)
                   <SidebarGroupLabel
                     id={labelId}
-                    className="h-7 px-3 text-[0.6875rem] font-semibold tracking-wider text-sidebar-foreground/70 uppercase"
+                    className="h-7 px-3 text-[0.6875rem] font-semibold tracking-wider text-sidebar-foreground uppercase"
                   >
                     {label}
                   </SidebarGroupLabel>

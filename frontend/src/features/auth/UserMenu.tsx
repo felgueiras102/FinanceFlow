@@ -44,7 +44,8 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
         <Button
           variant="ghost"
           size={compact ? 'icon' : 'default'}
-          aria-label={me?.email}
+          // em telemóvel só há o avatar; com o email à vista, o nome é o texto do botão (WCAG 2.5.3)
+          aria-label={compact ? me?.email : undefined}
           className={cn(
             'hover:bg-sidebar-accent hover:text-white focus-visible:ring-sidebar-ring focus-visible:ring-offset-0 aria-expanded:bg-sidebar-accent aria-expanded:text-white dark:hover:bg-sidebar-accent',
             !compact &&

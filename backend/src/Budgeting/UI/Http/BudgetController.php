@@ -37,7 +37,7 @@ final class BudgetController extends AbstractController
     }
 
     /** ?month=YYYY-MM; sem ele, o mês atual no fuso do utilizador. */
-    #[Route('', methods: ['GET'])]
+    #[Route('', methods: ['GET'], name: 'budget_list')]
     public function list(#[CurrentUser] User $user, UserClock $clock, #[MapQueryParameter] ?string $month = null): JsonResponse
     {
         if (null === $month || '' === $month) {
@@ -51,19 +51,19 @@ final class BudgetController extends AbstractController
         return $this->json($this->overview->forMonth($user, $start));
     }
 
-    #[Route('', methods: ['POST'])]
+    #[Route('', methods: ['POST'], name: 'budget_create')]
     public function create(#[CurrentUser] User $user, #[MapRequestPayload] CreateBudgetInput $in, CreateBudget $create): JsonResponse
     {
         return $this->json($this->overview->forBudget($user, $create($user, $in)), 201);
     }
 
-    #[Route('/{id}', methods: ['GET'], requirements: ['id' => Requirement::UUID])]
+    #[Route('/{id}', methods: ['GET'], requirements: ['id' => Requirement::UUID], name: 'budget_show')]
     public function show(Uuid $id, #[CurrentUser] User $user): JsonResponse
     {
         return $this->json($this->overview->forBudget($user, $this->get($id, $user)));
     }
 
-    #[Route('/{id}', methods: ['PATCH'], requirements: ['id' => Requirement::UUID])]
+    #[Route('/{id}', methods: ['PATCH'], requirements: ['id' => Requirement::UUID], name: 'budget_update')]
     public function update(Uuid $id, #[CurrentUser] User $user, #[MapRequestPayload] UpdateBudgetInput $in): JsonResponse
     {
         $budget = $this->get($id, $user);
@@ -74,7 +74,7 @@ final class BudgetController extends AbstractController
         return $this->json($this->overview->forBudget($user, $budget));
     }
 
-    #[Route('/{id}', methods: ['DELETE'], requirements: ['id' => Requirement::UUID])]
+    #[Route('/{id}', methods: ['DELETE'], requirements: ['id' => Requirement::UUID], name: 'budget_delete')]
     public function delete(Uuid $id, #[CurrentUser] User $user): Response
     {
         // um orçamento é configuração, não um registo contabilístico: pode apagar-se

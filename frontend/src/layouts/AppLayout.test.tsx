@@ -96,7 +96,7 @@ test('on mobile the menu opens over the page and closes after choosing one', asy
 
 test('the user menu changes the theme', async () => {
   renderLayout('/')
-  await userEvent.click(await screen.findByRole('button', { name: 'ana.silva@example.test' }))
+  await userEvent.click(await screen.findByRole('button', { name: /ana\.silva@example\.test/ }))
   expect(await screen.findByRole('menuitemradio', { name: 'Sistema' })).toBeChecked()
 
   await userEvent.click(screen.getByRole('menuitemradio', { name: 'Escuro' }))

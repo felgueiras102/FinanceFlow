@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Ledger\Application\Transfer;
 
 use App\Audit\Application\AuditLogger;
+use App\Identity\Application\UserClock;
 use App\Identity\Domain\User;
 use App\Ledger\Domain\Transfer;
 use App\Ledger\Domain\TransferAlreadyReversed;
@@ -22,6 +23,7 @@ final readonly class ReverseTransfer
         private TransferRepository $transfers,
         private AuditLogger $audit,
         private EntityManagerInterface $em,
+        private UserClock $clock,
     ) {
     }
 
@@ -30,7 +32,8 @@ final readonly class ReverseTransfer
     {
         $original = $this->transfers->findOwned($id, $user)
             ?? throw new NotFoundHttpException('Transfer not found.');
-        $today = new \DateTimeImmutable('today', new \DateTimeZone($user->getTimezone()));
+        // a data do estorno é "hoje" no fuso do utilizador, não em UTC
+        $today = $this->clock->today($user);
 
         try {
             return $this->em->wrapInTransaction(function () use ($original, $user, $today): Transfer {

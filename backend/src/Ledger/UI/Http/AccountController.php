@@ -42,7 +42,7 @@ final class AccountController extends AbstractController
     /**
      * ?asOf=YYYY-MM-DD dá o saldo no fim desse dia. As alocações (allocated/available) são sempre as atuais.
      */
-    #[Route('', methods: ['GET'])]
+    #[Route('', methods: ['GET'], name: 'account_list')]
     public function list(
         #[CurrentUser] User $user,
         #[MapQueryParameter] bool $includeArchived = false,
@@ -58,7 +58,7 @@ final class AccountController extends AbstractController
         ));
     }
 
-    #[Route('', methods: ['POST'])]
+    #[Route('', methods: ['POST'], name: 'account_create')]
     public function create(#[CurrentUser] User $user, #[MapRequestPayload] CreateAccountInput $in, CreateAccount $create): JsonResponse
     {
         $account = $create($user, $in);
@@ -67,7 +67,7 @@ final class AccountController extends AbstractController
         return $this->json(AccountOutput::from($account, new AccountSummary($account->getOpeningBalance(), 0)), 201);
     }
 
-    #[Route('/{id}', methods: ['GET'], requirements: ['id' => Requirement::UUID])]
+    #[Route('/{id}', methods: ['GET'], requirements: ['id' => Requirement::UUID], name: 'account_show')]
     public function show(Uuid $id, #[CurrentUser] User $user, #[MapQueryParameter] ?string $asOf = null): JsonResponse
     {
         $date = self::parseAsOf($asOf);
@@ -76,7 +76,7 @@ final class AccountController extends AbstractController
         return $this->json($this->output($account, $date));
     }
 
-    #[Route('/{id}', methods: ['PATCH'], requirements: ['id' => Requirement::UUID])]
+    #[Route('/{id}', methods: ['PATCH'], requirements: ['id' => Requirement::UUID], name: 'account_update')]
     public function update(Uuid $id, #[CurrentUser] User $user, #[MapRequestPayload] UpdateAccountInput $in): JsonResponse
     {
         $account = $this->get($id, $user);
@@ -95,7 +95,7 @@ final class AccountController extends AbstractController
         return $this->json($this->output($account));
     }
 
-    #[Route('/{id}/archive', methods: ['POST'], requirements: ['id' => Requirement::UUID])]
+    #[Route('/{id}/archive', methods: ['POST'], requirements: ['id' => Requirement::UUID], name: 'account_archive')]
     public function archive(Uuid $id, #[CurrentUser] User $user): JsonResponse
     {
         $this->get($id, $user)->archive();
