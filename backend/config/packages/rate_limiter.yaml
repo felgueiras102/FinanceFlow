@@ -39,3 +39,8 @@ when@test:
         login_ip: { limit: 100000 }
         register: { limit: 100000 }
         password_reset: { limit: 100000 }
+
+when@dev:
+    rate_limiter:
+        # os testes E2E (#64) registam vários utilizadores por execução, todos do mesmo IP
+        register: { limit: 100 }
