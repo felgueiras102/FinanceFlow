@@ -3433,13 +3433,26 @@
                                 "additionalProperties": {
                                     "anyOf": [
                                         {
-                                            "$ref": "#/$defs/types/object_null_or_true",
+                                            "$ref": "#/$defs/types/object",
                                             "properties": {
                                                 "value": {
                                                     "$ref": "#/$defs/types/variable"
                                                 }
                                             },
                                             "additionalProperties": false
+                                        },
+                                        {
+                                            "$ref": "#/$defs/types/array"
+                                        },
+                                        {
+                                            "$ref": "#/$defs/types/object",
+                                            "propertyNames": {
+                                                "not": {
+                                                    "enum": [
+                                                        "value"
+                                                    ]
+                                                }
+                                            }
                                         },
                                         {
                                             "type": [
