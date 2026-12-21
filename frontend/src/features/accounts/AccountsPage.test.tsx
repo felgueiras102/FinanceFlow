@@ -29,6 +29,10 @@ const account = (id: string, name: string, archived = false): Account => ({
   allocated: '0.00',
   available: '0.00',
   warning: false,
+  institution: null,
+  iban: null,
+  cardLastDigits: null,
+  lastTransactionDate: null,
 })
 
 let accounts: Account[]
@@ -118,6 +122,34 @@ test('edits only the name and the type', async () => {
 
   expect(await screen.findByRole('heading', { name: 'Nova' })).toBeInTheDocument()
   expect(calls('PATCH')).toEqual([['/accounts/a', { name: 'Nova', type: 'CHECKING' }]])
+})
+
+test('the bank and the IBAN identify the account, without showing the whole IBAN', async () => {
+  accounts = [account('a', 'Conta à ordem')]
+  renderWithProviders(<AccountsPage />)
+  await openMenu('Conta à ordem', 'Editar')
+
+  await userEvent.type(await screen.findByLabelText('Banco (opcional)'), 'CGD')
+  await userEvent.type(screen.getByLabelText('IBAN (opcional)'), 'pt50 0002 0123 1234 5678 9015 4')
+  // um cartão não tem IBAN: o campo é só das contas à ordem e de poupança
+  expect(screen.queryByLabelText('Últimos 4 dígitos (opcional)')).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+
+  await waitFor(() =>
+    expect(calls('PATCH')).toEqual([
+      [
+        '/accounts/a',
+        {
+          name: 'Conta à ordem',
+          type: 'CHECKING',
+          institution: 'CGD',
+          iban: 'PT50000201231234567890154',
+        },
+      ],
+    ]),
+  )
+  const card = screen.getByRole('heading', { name: 'Conta à ordem' }).closest('li')!
+  expect(await within(card).findByText(/CGD · PT50 ···· 0154$/)).toBeInTheDocument()
 })
 
 test('archives after confirmation and shows archived accounts on demand', async () => {
@@ -240,7 +272,8 @@ test('shows each balance and the net worth, and both balances update after a tra
   // sem recarregar a página
   await waitFor(() => expect(card('Conta à ordem')).toHaveTextContent(`Saldo: ${eur('749.5')}`))
   expect(card('Cartão')).toHaveTextContent(`Saldo: ${eur('0')}`)
-  expect(screen.getAllByText(eur('749.5'))).toHaveLength(2) // o total não muda
+  // o total não muda; o cartão da conta e o "Saldo por conta" mostram o novo saldo
+  expect(screen.getAllByText(eur('749.5'))).toHaveLength(3)
 })
 
 const pickType = async (dialog: ReturnType<typeof within>, label: string) => {
@@ -357,11 +390,11 @@ test('each card shows how many transactions it has, and when it was archived', a
   await userEvent.click(await screen.findByRole('switch'))
   const card = (name: string) => screen.getByRole('heading', { name }).closest('li')!
 
-  expect(card('Conta à ordem')).toHaveTextContent('86 transações')
-  expect(card('Carteira')).toHaveTextContent('1 transação')
-  expect(card('Antiga')).toHaveTextContent('214 transações · arquivada em janeiro de 2026')
+  expect(card('Conta à ordem')).toHaveTextContent('86 movimentos')
+  expect(card('Carteira')).toHaveTextContent('1 movimento')
+  expect(card('Antiga')).toHaveTextContent('214 movimentos · arquivada em janeiro de 2026')
   // arquivada antes de a data ser guardada
-  expect(card('Mais antiga')).toHaveTextContent(/0 transações$/)
+  expect(card('Mais antiga')).toHaveTextContent(/0 movimentos$/)
 })
 
 test('editing explains that the balance comes from the transactions', async () => {

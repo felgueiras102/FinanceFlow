@@ -27,6 +27,14 @@ export type Account = {
   available: string
   /** true quando o reservado passa do saldo. É só um aviso. */
   warning: boolean
+  /** O banco ou o emissor do cartão ("CGD", "Visa"). Opcional. */
+  institution: string | null
+  /** Só nas contas à ordem e de poupança, sem espaços. Opcional. */
+  iban: string | null
+  /** Só nos cartões: os 4 últimos dígitos. Opcional. */
+  cardLastDigits: string | null
+  /** YYYY-MM-DD do movimento mais recente; null sem movimentos. */
+  lastTransactionDate: string | null
 }
 
 export const ACCOUNT_TYPE_LABEL: Record<AccountType, string> = {

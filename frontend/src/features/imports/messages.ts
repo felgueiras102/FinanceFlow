@@ -42,6 +42,10 @@ export function rowMessage(row: ImportRow, mapping: Mapping | null): string | nu
         ? `A data ${date} não existe.`
         : `"${date}" não é uma data em ${DATE_FORMAT_LABEL[mapping?.dateFormat ?? 'd/m/Y']}.`
     }
+    case 'BEFORE_OPENING_DATE': {
+      const date = cell(row, mapping?.dateColumn)
+      return `${date ? `A data ${date}` : 'A data'} é anterior à abertura da conta.`
+    }
     case 'INVALID_AMOUNT': {
       const amount = rawAmount(row, mapping)
       return amount ? `O valor "${amount}" não é um número.` : 'Falta o valor.'

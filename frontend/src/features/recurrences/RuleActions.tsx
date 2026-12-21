@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { EllipsisVertical } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -9,6 +9,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { usePauseRule, useResumeRule } from './api'
+import { RuleConfirmDialog } from './RuleConfirmDialog'
 import type { RecurrenceRule } from './types'
 
 export const RESUME_HINT = 'As ocorrências do período em pausa não são criadas.'
@@ -31,8 +32,28 @@ export function RuleActions({ rule, onEdit, variant }: Props) {
   const busy =
     (pause.isPending && pause.variables === rule.id) ||
     (resume.isPending && resume.variables === rule.id)
+  const [confirming, setConfirming] = useState<'pause' | 'resume' | null>(null)
+  // o botão que abriu o diálogo; no menu, o das ações (o item já não existe)
+  const opener = useRef<HTMLButtonElement | null>(null)
 
   if (rule.status === 'ENDED') return <span className="text-muted-foreground">—</span>
+
+  const ask = (action: 'pause' | 'resume', button?: HTMLButtonElement) => {
+    opener.current = button ?? trigger.current
+    setConfirming(action)
+  }
+  const dialog = (
+    <RuleConfirmDialog
+      rule={rule}
+      action={confirming}
+      onOpenChange={(open) => !open && setConfirming(null)}
+      onConfirm={() => (confirming === 'pause' ? pause : resume).mutate(rule.id)}
+      onCloseAutoFocus={(event) => {
+        event.preventDefault()
+        opener.current?.focus()
+      }}
+    />
+  )
 
   if (variant === 'menu') {
     return (
@@ -47,15 +68,16 @@ export function RuleActions({ rule, onEdit, variant }: Props) {
             Editar
           </DropdownMenuItem>
           {rule.status === 'ACTIVE' ? (
-            <DropdownMenuItem disabled={busy} onSelect={() => pause.mutate(rule.id)}>
+            <DropdownMenuItem disabled={busy} onSelect={() => ask('pause')}>
               Pausar
             </DropdownMenuItem>
           ) : (
-            <DropdownMenuItem disabled={busy} onSelect={() => resume.mutate(rule.id)}>
+            <DropdownMenuItem disabled={busy} onSelect={() => ask('resume')}>
               Retomar
             </DropdownMenuItem>
           )}
         </DropdownMenuContent>
+        {dialog}
       </DropdownMenu>
     )
   }
@@ -78,7 +100,7 @@ export function RuleActions({ rule, onEdit, variant }: Props) {
           className="px-0 font-normal text-muted-foreground"
           aria-label={`Pausar: ${name}`}
           disabled={busy}
-          onClick={() => pause.mutate(rule.id)}
+          onClick={(event) => ask('pause', event.currentTarget)}
         >
           Pausar
         </Button>
@@ -91,7 +113,7 @@ export function RuleActions({ rule, onEdit, variant }: Props) {
               className="px-0 font-normal text-muted-foreground"
               aria-label={`Retomar: ${name}`}
               disabled={busy}
-              onClick={() => resume.mutate(rule.id)}
+              onClick={(event) => ask('resume', event.currentTarget)}
             >
               Retomar
             </Button>
@@ -99,6 +121,7 @@ export function RuleActions({ rule, onEdit, variant }: Props) {
           <TooltipContent>{RESUME_HINT}</TooltipContent>
         </Tooltip>
       )}
+      {dialog}
     </div>
   )
 }

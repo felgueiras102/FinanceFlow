@@ -32,6 +32,7 @@ final readonly class RegisterUser
 
         $user = new User($in->email, $in->timezone, $in->locale, $in->baseCurrency);
         $user->setPasswordHash($this->hasher->hashPassword($user, $in->password));
+        $user->rename($in->name);
 
         $this->em->wrapInTransaction(function () use ($user): void {
             try {

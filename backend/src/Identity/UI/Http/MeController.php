@@ -40,6 +40,9 @@ final readonly class MeController
 
         $before = self::preferences($user);
         $user->updatePreferences($in->timezone, $in->locale, $in->baseCurrency);
+        if (null !== $in->name) {
+            $user->rename($in->name);
+        }
 
         $changes = [];
         foreach (self::preferences($user) as $field => $value) {
@@ -55,9 +58,9 @@ final readonly class MeController
         return new JsonResponse(MeOutput::from($user, !$this->hasTransactions->forUser($user)));
     }
 
-    /** @return array{timezone: string, locale: string, baseCurrency: string} */
+    /** @return array{name: ?string, timezone: string, locale: string, baseCurrency: string} */
     private static function preferences(User $user): array
     {
-        return ['timezone' => $user->getTimezone(), 'locale' => $user->getLocale(), 'baseCurrency' => $user->getBaseCurrency()];
+        return ['name' => $user->getName(), 'timezone' => $user->getTimezone(), 'locale' => $user->getLocale(), 'baseCurrency' => $user->getBaseCurrency()];
     }
 }

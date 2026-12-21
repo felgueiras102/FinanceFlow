@@ -4,6 +4,7 @@ import {
   amountInput,
   currencySymbol,
   money,
+  moneyCompact,
   numericDate,
   parseAmount,
 } from './format'
@@ -21,7 +22,17 @@ describe('money', () => {
   })
 
   test('accepts the profile spelling pt_PT', () => {
-    expect(plain(money('-12.3', 'pt_PT', 'EUR'))).toBe('-12,30 €')
+    expect(plain(money('12.3', 'pt_PT', 'EUR'))).toBe('12,30 €')
+  })
+
+  test('a negative has the minus sign of the Figma, with a space that does not break', () => {
+    expect(money('-412.8', 'pt-PT', 'EUR')).toMatch(/^\u2212\u00a0412,80\s€$/)
+    expect(moneyCompact('-168', 'pt-PT', 'EUR')).toMatch(/^\u2212\u00a0168\s€$/)
+  })
+
+  test('a value that rounds to zero has no sign', () => {
+    expect(plain(money('-0.001', 'pt-PT', 'EUR'))).toBe('0,00 €')
+    expect(plain(money('-0', 'pt-PT', 'EUR'))).toBe('0,00 €')
   })
 })
 

@@ -65,3 +65,19 @@ export function topShares({ items, total }: CategoryReport, shown = 5): ShareRow
     },
   ]
 }
+
+/**
+ * O último dia de cada mês de `from` a `to` (ou hoje, no mês corrente). Os meses que ainda não
+ * começaram ficam de fora: o saldo deles seria só o de hoje.
+ */
+export function monthEnds({ from, to }: { from: string; to: string }, today: string): string[] {
+  const ends: string[] = []
+  const [year, month] = from.split('-').map(Number)
+  for (let i = 0; ; i++) {
+    const first = new Date(Date.UTC(year, month - 1 + i, 1)).toISOString().slice(0, 10)
+    if (first > to || first > today) break
+    const last = new Date(Date.UTC(year, month + i, 0)).toISOString().slice(0, 10)
+    ends.push(last < today ? last : today)
+  }
+  return ends
+}

@@ -83,7 +83,7 @@ test('separates expenses from income, collapses children and shows the archived 
   expect(screen.getByText('Antiga')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Arquivar: Antiga' })).not.toBeInTheDocument()
 
-  await userEvent.click(screen.getByRole('tab', { name: 'Rendimentos' }))
+  await userEvent.click(screen.getByRole('tab', { name: 'Rendimento' }))
   expect(screen.getByText('Salário')).toBeInTheDocument()
 })
 
@@ -101,6 +101,20 @@ test('creates a subcategory inside the chosen parent', async () => {
   // não há 3.º nível
   expect(screen.queryByRole('button', { name: 'Nova subcategoria: Cinema' })).toBeNull()
   expect(screen.getByRole('button', { name: 'Nova subcategoria: Lazer' })).toHaveFocus()
+})
+
+test('a name already used in the same place is shown on the name field', async () => {
+  renderWithProviders(<CategoryManager />)
+  const dialog = await openDialog('Nova subcategoria: Lazer')
+  await userEvent.type(dialog.getByLabelText('Nome'), 'Cinema')
+  vi.mocked(apiFetch).mockRejectedValueOnce(
+    new ApiError({ title: 'Conflict', status: 409, code: 'CATEGORY_NAME_TAKEN' }),
+  )
+  await userEvent.click(dialog.getByRole('button', { name: 'Criar categoria' }))
+  expect(
+    await dialog.findByText('Já existe uma subcategoria com este nome aqui.'),
+  ).toBeInTheDocument()
+  expect(dialog.getByLabelText('Nome')).toHaveAttribute('aria-invalid', 'true')
 })
 
 test('changing the kind of a new category clears the parent', async () => {

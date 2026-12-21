@@ -90,6 +90,10 @@ final class AccountController extends AbstractController
         if (null !== $in->creditLimit) {
             $account->changeCreditLimit('' === $in->creditLimit ? null : Money::of($in->creditLimit, $account->getCurrency()));
         }
+        if (null !== $in->institution || null !== $in->iban || null !== $in->cardLastDigits) {
+            $account->changeBankDetails($in->institution ?? $account->getInstitution(), $in->iban ?? $account->getIban(),
+                $in->cardLastDigits ?? $account->getCardLastDigits());
+        }
         $this->em->flush();
 
         return $this->json($this->output($account));

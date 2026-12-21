@@ -45,6 +45,18 @@ final class ImportRowParserTest extends TestCase
         self::assertSame('Renda', $row->description);
     }
 
+    public function testRowBeforeTheOpeningOfTheAccountIsInvalid(): void
+    {
+        $parser = new ImportRowParser();
+        $opening = new \DateTimeImmutable('2026-12-01');
+
+        $before = $parser->parse(['30/11/2026', 'Renda', '-650,00'], self::amountMapping(), 2, $opening);
+        self::assertSame(RowError::BEFORE_OPENING_DATE, $before->error);
+        self::assertSame('Date "30/11/2026" is before the opening date of the account.', $before->errorMessage);
+
+        self::assertTrue($parser->parse(['01/12/2026', 'Renda', '-650,00'], self::amountMapping(), 2, $opening)->isValid(), 'the opening day itself is fine');
+    }
+
     public function testLeapDay(): void
     {
         self::assertTrue((new ImportRowParser())->parse(['29/02/2028', 'Renda', '-1'], self::amountMapping())->isValid());

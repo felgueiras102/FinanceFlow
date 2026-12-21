@@ -62,9 +62,14 @@ export function BudgetsPage() {
     }
     if (data.length === 0) {
       return (
-        <div className="rounded-xl bg-card px-4 ring-1 ring-foreground/10">
-          <EmptyState title="Ainda não tens orçamentos para este mês" action={newButton} />
-        </div>
+        <Card className="px-4">
+          <EmptyState
+            icon={Target}
+            title="Ainda não tens orçamentos para este mês"
+            description="Define um limite por categoria e vê, ao longo do mês, quanto ainda podes gastar."
+            action={newButton}
+          />
+        </Card>
       )
     }
 
@@ -104,9 +109,10 @@ export function BudgetsPage() {
             <h2 className="font-heading text-lg font-semibold">Por categoria</h2>
             <p className="text-xs text-muted-foreground">Ordenado por % usado</p>
           </div>
-          <ul className="grid gap-x-10 gap-y-4 md:grid-cols-2">
+          {/* em colunas e não em linhas: os mais usados ficam todos à esquerda, de cima para baixo */}
+          <ul className="gap-x-10 md:columns-2">
             {byPercentDesc(data).map((budget) => (
-              <li key={budget.id}>
+              <li key={budget.id} className="mb-4 break-inside-avoid last:mb-0">
                 <BudgetRow budget={budget} locale={locale} onEdit={open(budget)} />
               </li>
             ))}

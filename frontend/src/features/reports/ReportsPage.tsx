@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ErrorState, RefreshError } from '@/components/states'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useFormat } from '@/lib/useFormat'
+import { useTotalBalancesAsOf } from '@/features/accounts/api'
 import { useCashflow, useSummary } from '@/features/dashboard/api'
 import { lastMonthsOf, unitNoun, unitOf } from '@/features/period/period'
 import { PeriodSelector } from '@/features/period/PeriodSelector'
@@ -11,8 +12,8 @@ import { cn } from '@/lib/utils'
 import { useCategoryReport } from './api'
 import { CategoryBars } from './CategoryBars'
 import { CategoryDetail } from './CategoryDetail'
-import { capitalize, rangePhrase } from './format'
-import { MonthlyNetChart } from './MonthlyNetChart'
+import { capitalize, monthEnds, rangePhrase } from './format'
+import { MonthEndBalanceChart } from './MonthEndBalanceChart'
 import { MonthlyTable } from './MonthlyTable'
 import { ReportKpis } from './ReportKpis'
 import type { CategoryReportType } from './types'
@@ -51,7 +52,8 @@ export function ReportsPage() {
   const summary = useSummary(period)
   // a tabela usa os meses do período; o gráfico, os 12 meses que acabam no fim dele
   const months = useCashflow(period)
-  const trend = useCashflow(lastMonthsOf(12, period))
+  // o gráfico: o saldo no fim de cada um dos 12 meses que acabam no fim do período (até hoje)
+  const balances = useTotalBalancesAsOf(monthEnds(lastMonthsOf(12, period), today))
   const expenses = useCategoryReport(period, 'EXPENSE')
   // com "Despesas", é o mesmo pedido (e a mesma cache) que o de cima
   const detail = useCategoryReport(period, type)
@@ -68,7 +70,7 @@ export function ReportsPage() {
         <ReportsSkeleton />
       )
     }
-    const loading = [summary, months, trend, expenses, detail].some((q) => q.isPlaceholderData)
+    const loading = [summary, months, expenses, detail].some((q) => q.isPlaceholderData)
     return (
       <div className={cn('space-y-6 transition-opacity', loading && 'opacity-60')}>
         <ReportKpis
@@ -86,10 +88,11 @@ export function ReportsPage() {
             phrase={phrase}
             locale={locale}
           />
-          <MonthlyNetChart
-            cashflow={trend.data}
-            isError={trend.isError}
-            onRetry={() => void trend.refetch()}
+          <MonthEndBalanceChart
+            balances={balances.data}
+            currency={summary.data.currency}
+            isError={balances.isError}
+            onRetry={balances.refetch}
             locale={locale}
           />
         </div>

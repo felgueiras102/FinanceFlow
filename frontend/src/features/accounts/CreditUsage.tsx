@@ -26,7 +26,7 @@ export function CreditUsage({ account, locale }: { account: Account; locale: str
           '[&::-webkit-progress-bar]:bg-muted',
           over
             ? '[&::-moz-progress-bar]:bg-erro-texto [&::-webkit-progress-value]:bg-erro-texto'
-            : '[&::-moz-progress-bar]:bg-primary [&::-webkit-progress-value]:bg-primary',
+            : '[&::-moz-progress-bar]:bg-aviso [&::-webkit-progress-value]:bg-aviso',
           'bg-muted',
         )}
       />

@@ -11,6 +11,7 @@ final readonly class MeOutput
     private function __construct(
         public string $id,
         public string $email,
+        public ?string $name,
         public bool $emailVerified,
         public string $timezone,
         public string $locale,
@@ -26,6 +27,7 @@ final readonly class MeOutput
         return new self(
             (string) $user->getId(),
             $user->getEmail(),
+            $user->getName(),
             $user->isEmailVerified(),
             $user->getTimezone(),
             $user->getLocale(),

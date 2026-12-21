@@ -15,13 +15,13 @@ final class ListTransactionsTest extends LedgerTestCase
     /**
      * @param array<string, int|string> $query
      *
-     * @return array{items: list<array<string, string>>, page: int, limit: int, total: int}
+     * @return array{items: list<array<string, string>>, page: int, limit: int, total: int, net: string}
      */
     private function listAs(KernelBrowser $client, User $user, array $query = []): array
     {
         $this->requestAs($client, $user, 'GET', self::URI.'?'.http_build_query($query));
         self::assertResponseIsSuccessful();
-        /** @var array{items: list<array<string, string>>, page: int, limit: int, total: int} $page */
+        /** @var array{items: list<array<string, string>>, page: int, limit: int, total: int, net: string} $page */
         $page = self::json($client);
 
         return $page;
@@ -42,13 +42,14 @@ final class ListTransactionsTest extends LedgerTestCase
     {
         $client = static::createClient();
         $alice = $this->createUser();
-        self::assertSame(['items' => [], 'page' => 1, 'limit' => 25, 'total' => 0], $this->listAs($client, $alice));
+        self::assertSame(['items' => [], 'page' => 1, 'limit' => 25, 'total' => 0, 'net' => '0.00'], $this->listAs($client, $alice));
 
         $id = $this->createExpense($client, $alice, $this->createAccount($client, $alice), $this->createCategory($client, $alice, 'Casa'));
         $this->requestAs($client, $alice, 'GET', self::URI.'/'.$id);
         $transaction = self::json($client);
 
-        self::assertSame(['items' => [$transaction], 'page' => 1, 'limit' => 25, 'total' => 1], $this->listAs($client, $alice));
+        $page = $this->listAs($client, $alice);
+        self::assertSame(['items' => [$transaction], 'page' => 1, 'limit' => 25, 'total' => 1], array_diff_key($page, ['net' => true]));
     }
 
     public function testFiltersByAccountAndType(): void
@@ -67,6 +68,22 @@ final class ListTransactionsTest extends LedgerTestCase
         $this->assertFinds($client, $alice, ['type' => 'INCOME'], [$income]);
         $this->assertFinds($client, $alice, ['type' => 'TRANSFER_IN'], []);
         $this->assertFinds($client, $alice, ['accountId' => $second, 'type' => 'EXPENSE'], [$other]);
+    }
+
+    public function testNetCoversEveryPageAndFollowsTheFilters(): void
+    {
+        $client = static::createClient();
+        $alice = $this->createUser();
+        $account = $this->createAccount($client, $alice);
+        $home = $this->createCategory($client, $alice, 'Casa');
+        $salary = $this->createCategory($client, $alice, 'Salário', 'INCOME');
+        $this->createExpense($client, $alice, $account, $home, ['amount' => '54.90']);
+        $this->createExpense($client, $alice, $account, $home, ['amount' => '10.10']);
+        $this->createExpense($client, $alice, $account, $salary, ['type' => 'INCOME', 'amount' => '1450.00']);
+
+        // a página só tem uma transação; o saldo é das três
+        self::assertSame('1385.00', $this->listAs($client, $alice, ['limit' => 1])['net']);
+        self::assertSame('-65.00', $this->listAs($client, $alice, ['type' => 'EXPENSE'])['net']);
     }
 
     public function testParentCategoryIncludesSubcategories(): void
@@ -103,7 +120,7 @@ final class ListTransactionsTest extends LedgerTestCase
         $this->assertFinds($client, $alice, ['to' => '2026-03-01'], [$before, $first]);
     }
 
-    public function testTextSearchIgnoresCaseAndTreatsWildcardsLiterally(): void
+    public function testTextSearchIgnoresCaseAndAccentsAndTreatsWildcardsLiterally(): void
     {
         $client = static::createClient();
         $alice = $this->createUser();
@@ -116,6 +133,10 @@ final class ListTransactionsTest extends LedgerTestCase
 
         $this->assertFinds($client, $alice, ['q' => 'super'], [$super]);
         $this->assertFinds($client, $alice, ['q' => 'água'], [$super]);
+        // os extratos dos bancos vêm muitas vezes sem acentos, e ao contrário
+        $this->assertFinds($client, $alice, ['q' => 'agua'], [$super]);
+        $this->assertFinds($client, $alice, ['q' => 'ÁGUA'], [$super]);
+        $this->assertFinds($client, $alice, ['q' => 'supérmercado'], [$super]);
         $this->assertFinds($client, $alice, ['q' => '%'], [$percent]);
         $this->assertFinds($client, $alice, ['q' => '_'], [$underscore]);
         $this->assertFinds($client, $alice, ['q' => '\\'], [$backslash]);

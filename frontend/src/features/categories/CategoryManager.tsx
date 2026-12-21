@@ -14,8 +14,8 @@ import { CategoryRow } from './CategoryRow'
 import { buildTree, type Category, type CategoryKind, type CategoryNode } from './tree'
 
 const TABS = [
-  { kind: 'EXPENSE', label: 'Despesas' },
-  { kind: 'INCOME', label: 'Rendimentos' },
+  { kind: 'EXPENSE', label: 'Despesa' },
+  { kind: 'INCOME', label: 'Rendimento' },
 ] as const
 
 /** O cartão "Categorias" das Definições (Figma "Definições"). */

@@ -148,7 +148,15 @@ export function TransactionsTable({ filters, update, ...list }: TableProps) {
                     </div>
                   </>
                 ) : row.transaction.transferId ? (
-                  <TransferLink />
+                  <>
+                    <div className="hidden xl:block">
+                      <TransferLink />
+                    </div>
+                    {/* em tablet, só o ícone, como o menu das outras ações: o texto não cabe */}
+                    <div className="xl:hidden">
+                      <TransferLink compact />
+                    </div>
+                  </>
                 ) : (
                   <span className="text-muted-foreground">—</span>
                 )}

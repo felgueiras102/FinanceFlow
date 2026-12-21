@@ -12,11 +12,20 @@ type Props = {
   summary?: ReportSummary
   period: Period
   accountCount: number
+  /** Variação do saldo total face ao fim do período anterior, em %. Só no período atual. */
+  balanceChange?: number | null
   locale: string
 }
 
 /** Os quatro indicadores do topo do painel, num `<dl>`. */
-export function KpiCards({ dashboard, summary, period, accountCount, locale }: Props) {
+export function KpiCards({
+  dashboard,
+  summary,
+  period,
+  accountCount,
+  balanceChange,
+  locale,
+}: Props) {
   const fmt = (value: string) => money(value, locale, dashboard.currency)
   const noun = unitNoun(unitOf(period))
   const previous = previousPeriodName(period, locale)
@@ -30,6 +39,7 @@ export function KpiCards({ dashboard, summary, period, accountCount, locale }: P
         label="Saldo total"
         value={fmt(dashboard.totalBalance)}
         caption={accountCount === 1 ? 'em 1 conta' : `em ${accountCount} contas`}
+        {...variation(balanceChange, { goodWhenUp: true, previous, locale })}
       />
       <Indicator
         icon={ArrowUpRight}

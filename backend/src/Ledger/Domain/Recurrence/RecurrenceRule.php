@@ -59,6 +59,8 @@ class RecurrenceRule implements UserOwned
         if ($account->isArchived()) {
             throw new \DomainException('Account is archived.');
         }
+        // the occurrences are never before the start: so none is before the opening either
+        $account->assertOpenOn($startDate);
         if ($intervalCount < 1) {
             throw new \DomainException('intervalCount must be at least 1.');
         }

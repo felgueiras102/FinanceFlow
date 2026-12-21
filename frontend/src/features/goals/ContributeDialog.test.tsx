@@ -35,6 +35,10 @@ const account = (id: string, name: string, balance: string, allocated: string): 
     allocated,
     available,
     warning: Number(available) < 0,
+    institution: null,
+    iban: null,
+    cardLastDigits: null,
+    lastTransactionDate: null,
   }
 }
 
@@ -88,6 +92,21 @@ beforeEach(() => {
   vi.mocked(apiFetch)
     .mockReset()
     .mockResolvedValue({ ...goal } as never)
+})
+
+test('suggests the account with the most money available, not the first one', () => {
+  renderWithProviders(
+    <ContributeDialog
+      goal={goal}
+      accounts={[accounts[1], accounts[0]]}
+      locale="pt-PT"
+      today="2026-03-12"
+      open
+      onOpenChange={vi.fn()}
+    />,
+  )
+  const dialog = within(screen.getByRole('dialog', { name: 'Contribuir' }))
+  expect(dialog.getByRole('combobox', { name: 'Conta' })).toHaveTextContent('Conta à ordem')
 })
 
 test('previews the goal after the contribution and posts a normalised amount', async () => {

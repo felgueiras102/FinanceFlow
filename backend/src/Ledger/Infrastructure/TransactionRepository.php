@@ -11,8 +11,11 @@ use App\Ledger\Domain\Category;
 use App\Ledger\Domain\Transaction;
 use App\Ledger\Domain\TransactionType;
 use App\Shared\Infrastructure\Doctrine\FindsOwned;
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\Types\Types;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\ORM\Tools\Pagination\Paginator;
 use Doctrine\Persistence\ManagerRegistry;
 use Symfony\Bridge\Doctrine\Types\UuidType;
@@ -41,6 +44,35 @@ final class TransactionRepository extends ServiceEntityRepository implements Has
     /** @return Paginator<Transaction> */
     public function search(User $user, TransactionFilter $filter): Paginator
     {
+        $qb = $this->filtered($user, $filter)
+            ->orderBy(self::SORT[$filter->sort], $filter->direction)
+            ->addOrderBy('t.id', 'DESC')   // desempate: ordem estável entre páginas
+            ->setFirstResult(($filter->page - 1) * $filter->limit)
+            ->setMaxResults($filter->limit);
+
+        /** @var Paginator<Transaction> $page */
+        $page = new Paginator($qb, fetchJoinCollection: false);
+
+        return $page;
+    }
+
+    /**
+     * Entradas − saídas de todas as transações do filtro (não só da página), com o sinal com que
+     * mexem no saldo. Um estorno e a original anulam-se; as duas pernas de uma transferência
+     * também, quando as duas contas entram no filtro. Ex.: "-412.30".
+     */
+    public function netOf(User $user, TransactionFilter $filter): string
+    {
+        /** @var numeric-string|null $sum */
+        $sum = $this->filtered($user, $filter)
+            ->select("SUM(CASE WHEN t.type IN ('INCOME', 'TRANSFER_IN') THEN t.amount ELSE -t.amount END)")
+            ->getQuery()->getSingleScalarResult();
+
+        return (string) BigDecimal::of($sum ?? '0')->toScale(2, RoundingMode::HalfUp);
+    }
+
+    private function filtered(User $user, TransactionFilter $filter): QueryBuilder
+    {
         $qb = $this->createQueryBuilder('t')
             ->andWhere('t.user = :user')->setParameter('user', $user->getId(), UuidType::NAME);
 
@@ -62,18 +94,11 @@ final class TransactionRepository extends ServiceEntityRepository implements Has
             $qb->andWhere('t.transactionDate <= :to')->setParameter('to', new \DateTimeImmutable($filter->to), Types::DATE_IMMUTABLE);
         }
         if (null !== $filter->q && '' !== $filter->q) {   // "0" é uma pesquisa válida
-            $qb->andWhere('LOWER(t.description) LIKE LOWER(:q)')
+            // "farmacia" encontra "Farmácia": os extratos dos bancos vêm muitas vezes sem acentos
+            $qb->andWhere('FOLD_ACCENTS(t.description) LIKE FOLD_ACCENTS(:q)')
                 ->setParameter('q', '%'.addcslashes($filter->q, '%_\\').'%');
         }
 
-        $qb->orderBy(self::SORT[$filter->sort], $filter->direction)
-            ->addOrderBy('t.id', 'DESC')   // desempate: ordem estável entre páginas
-            ->setFirstResult(($filter->page - 1) * $filter->limit)
-            ->setMaxResults($filter->limit);
-
-        /** @var Paginator<Transaction> $page */
-        $page = new Paginator($qb, fetchJoinCollection: false);
-
-        return $page;
+        return $qb;
     }
 }

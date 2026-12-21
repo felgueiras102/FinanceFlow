@@ -38,6 +38,7 @@ final class CreateAccount
         if (null !== $in->creditLimit) {
             $account->changeCreditLimit(Money::of($in->creditLimit, $currency));
         }
+        $account->changeBankDetails($in->institution, $in->iban, $in->cardLastDigits);
         $this->em->persist($account);
         $this->em->flush();
 

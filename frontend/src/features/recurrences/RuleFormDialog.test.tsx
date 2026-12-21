@@ -139,7 +139,7 @@ test('a day left over from a monthly rule is not sent with a weekly one', async 
 test('changing the type clears the category', async () => {
   const dialog = await renderDialog()
   await chooseOption(dialog.getByRole('combobox', { name: 'Categoria' }), 'Casa')
-  await userEvent.click(dialog.getByRole('radio', { name: 'Rendimento' }))
+  await userEvent.click(dialog.getByRole('radio', { name: 'Receita' }))
   await userEvent.click(dialog.getByRole('combobox', { name: 'Categoria' }))
   const options = await screen.findAllByRole('option')
   expect(options.map((o) => o.textContent)).toEqual(['Salário'])

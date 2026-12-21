@@ -2,14 +2,16 @@ import { useState } from 'react'
 import { ErrorState, RefreshError } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useAccounts } from '@/features/accounts/api'
+import { useAccounts, useTotalBalanceAsOf } from '@/features/accounts/api'
+import { firstName } from '@/features/auth/initials'
+import { useSession } from '@/features/auth/useSession'
 import { useFormat } from '@/lib/useFormat'
 import { useCategories } from '@/features/categories/api'
 import { lastMonthsOf, periodPhrase } from '@/features/period/period'
 import { PeriodSelector } from '@/features/period/PeriodSelector'
 import { usePeriod } from '@/features/period/usePeriod'
 import { TransactionFormDialog } from '@/features/transactions/TransactionFormDialog'
-import { today as todayIn } from '@/lib/format'
+import { addDays, today as todayIn } from '@/lib/format'
 import { useReturnFocus } from '@/lib/use-return-focus'
 import { cn } from '@/lib/utils'
 import { useCashflow, useDashboard, useSummary } from './api'
@@ -36,6 +38,11 @@ function DashboardSkeleton() {
   )
 }
 
+/** De `before` para `now`, em %. Sem base (zero), não há variação. */
+function percentChange(now: number, before: number) {
+  return before === 0 ? null : ((now - before) * 100) / Math.abs(before)
+}
+
 /** A página inicial: o resumo do período escolhido (Figma "Painel"). */
 export function OverviewPage() {
   const { locale, timeZone } = useFormat()
@@ -50,6 +57,11 @@ export function OverviewPage() {
   const dashboard = useDashboard(period)
   const summary = useSummary(period)
   const cashflow = useCashflow(lastMonthsOf(6, period))
+  const { data: me } = useSession()
+  const greeting = firstName(me?.name)
+  // o saldo total é o de hoje: só se compara com o fim do período anterior no período atual
+  const isCurrent = period.from <= today && today <= period.to
+  const balanceBefore = useTotalBalanceAsOf(isCurrent ? addDays(period.from, -1) : null)
   const [creating, setCreating] = useState(false)
   const { opener, onCloseAutoFocus } = useReturnFocus<HTMLButtonElement>()
 
@@ -84,6 +96,11 @@ export function OverviewPage() {
           summary={summary.data}
           period={period}
           accountCount={accounts.data.length}
+          balanceChange={
+            balanceBefore.data === undefined || balanceBefore.data === null
+              ? null
+              : percentChange(Number(dashboard.data.totalBalance), balanceBefore.data)
+          }
           locale={locale}
         />
         <div className="grid gap-4 xl:grid-cols-3">
@@ -109,7 +126,7 @@ export function OverviewPage() {
     <section className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-semibold">Painel</h1>
+          <h1 className="text-3xl font-semibold">{greeting ? `Olá, ${greeting}` : 'Painel'}</h1>
           <p className="text-sm text-muted-foreground">
             {isNewUser
               ? 'Ainda não há nada para resumir.'

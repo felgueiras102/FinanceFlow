@@ -6,6 +6,9 @@ const valid = {
   type: 'CHECKING',
   openingBalance: '1250,50',
   creditLimit: '',
+  institution: '',
+  iban: '',
+  cardLastDigits: '',
 }
 
 const ptPT = accountSchema('pt-PT')
@@ -47,4 +50,18 @@ test('the error message shows the example the en-GB way', () => {
   expect(result.error?.issues.map((issue) => issue.message)).toEqual([
     'Valor inválido. Usa, por exemplo, 1250.00.',
   ])
+})
+
+test('the IBAN is optional, ignores spaces and must look like one', () => {
+  const parse = (iban: string) => ptPT.safeParse({ ...valid, iban })
+  expect(parse('pt50 0002 0123 1234 5678 9015 4').data?.iban).toBe('PT50000201231234567890154')
+  expect(parse('').success).toBe(true)
+  expect(parse('1234').success).toBe(false)
+})
+
+test('a card keeps only the last 4 digits', () => {
+  const parse = (cardLastDigits: string) => ptPT.safeParse({ ...valid, cardLastDigits })
+  expect(parse('1190').success).toBe(true)
+  expect(parse('').success).toBe(true)
+  expect(parse('4111111111111111').success).toBe(false)
 })

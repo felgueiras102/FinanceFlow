@@ -55,6 +55,9 @@ describe('rowMessage', () => {
     expect(rowMessage(row('INVALID_AMOUNT', ['03/02/2026', 'LEVANTAMENTO', 'abc']), mapping)).toBe(
       'O valor "abc" não é um número.',
     )
+    expect(
+      rowMessage(row('BEFORE_OPENING_DATE', ['28/01/2026', 'RENDA', '-650,00']), mapping),
+    ).toBe('A data 28/01/2026 é anterior à abertura da conta.')
     expect(rowMessage(row('ALREADY_IMPORTED', ['05/02/2026', 'GINASIO', '-34,90']), mapping)).toBe(
       'Já tens uma igual nesta conta.',
     )

@@ -64,6 +64,16 @@ type FormProps = Omit<Props, 'open' | 'onOpenChange' | 'onCloseAutoFocus' | 'goa
   onDone: () => void
 }
 
+/**
+ * A conta sugerida: a que tem mais dinheiro livre, e não a primeira por ordem alfabética (que podia
+ * ser um cartão de crédito em dívida).
+ */
+const mostAvailable = (accounts: Account[]) =>
+  accounts.reduce<Account | undefined>(
+    (best, a) => (!best || Number(a.available) > Number(best.available) ? a : best),
+    undefined,
+  )
+
 function ContributeForm({ goal, accounts: allAccounts, locale, today, onDone }: FormProps) {
   const qc = useQueryClient()
   const contribute = useContribute()
@@ -71,7 +81,12 @@ function ContributeForm({ goal, accounts: allAccounts, locale, today, onDone }: 
   const accounts = allAccounts.filter((a) => !a.archived && a.currency === goal.currency)
   const form = useForm<ContributionValues>({
     resolver: zodResolver(contributionSchema(locale)),
-    defaultValues: { accountId: accounts[0]?.id ?? '', amount: '', date: today, note: '' },
+    defaultValues: {
+      accountId: mostAvailable(accounts)?.id ?? '',
+      amount: '',
+      date: today,
+      note: '',
+    },
   })
   const [accountId, amount] = useWatch({ control: form.control, name: ['accountId', 'amount'] })
   const account = accounts.find((a) => a.id === accountId)

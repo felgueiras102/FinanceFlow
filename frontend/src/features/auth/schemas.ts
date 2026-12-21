@@ -10,10 +10,12 @@ const password = z
 export const loginSchema = z.object({
   email: z.email('Email inválido.'),
   password: z.string().min(1, 'Indica a palavra-passe.'),
+  rememberMe: z.boolean(),
 })
 
 // A moeda base não é pedida: a API usa EUR por omissão.
 export const registerSchema = z.object({
+  name: z.string().max(100, 'O nome é demasiado longo.'),
   email,
   password,
   timezone: z.string().min(1, 'Indica o fuso horário.'),

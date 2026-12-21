@@ -37,7 +37,7 @@ export function GoalCard({ goal, locale, today, onEdit, onContribute }: Props) {
   return (
     <Card
       className={cn(
-        'relative h-full gap-0 px-5 py-5 hover:bg-muted/30 has-focus-visible:ring-3 has-focus-visible:ring-ring/50',
+        'group relative h-full gap-0 px-5 py-5 hover:bg-muted/30 has-focus-visible:ring-3 has-focus-visible:ring-ring/50',
         achieved && 'border border-acento ring-1 ring-acento',
       )}
     >
@@ -51,7 +51,8 @@ export function GoalCard({ goal, locale, today, onEdit, onContribute }: Props) {
               type="button"
               onClick={onEdit}
               aria-label={`Editar objetivo ${goal.name}`}
-              className="text-left outline-none after:absolute after:inset-0 after:rounded-xl"
+              // o cartão todo abre a edição: o cursor e o sublinhado dizem-no
+              className="cursor-pointer text-left underline-offset-2 outline-none group-hover:underline after:absolute after:inset-0 after:rounded-xl"
             >
               {goal.name}
             </button>

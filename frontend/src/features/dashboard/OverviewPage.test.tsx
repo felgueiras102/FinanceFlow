@@ -293,6 +293,30 @@ test('changing the period updates the address and the data', async () => {
   expect(screen.getByText('Receitas do trimestre')).toBeInTheDocument()
 })
 
+test('greets by first name and compares the balance with the end of the previous month', async () => {
+  vi.mocked(apiFetch).mockImplementation(async (path) => {
+    if (path === '/me')
+      return { name: 'Ana Silva', timezone: 'Europe/Lisbon', locale: 'pt-PT', baseCurrency: 'EUR' }
+    // o saldo no fim do mês anterior: 12 480,35 € agora é + 4,2 %
+    if (path.includes('asOf=')) return [{ ...accounts[0], balance: '11977.30' }]
+    return fakeApi(path) as never
+  })
+  renderPage('')
+
+  expect(await screen.findByRole('heading', { level: 1, name: 'Olá, Ana' })).toBeInTheDocument()
+  await waitFor(() => expect(text(indicator('Saldo total'))).toMatch(/\+ 4,2 % vs\. \p{L}+/u))
+  const asOf = requested().find((path) => path.includes('asOf='))
+  expect(asOf).toMatch(/^\/accounts\?includeArchived=true&asOf=\d{4}-\d{2}-\d{2}$/)
+})
+
+test('a past period keeps the balance of today, without a comparison', async () => {
+  renderPage()
+  expect(
+    text(await screen.findByText('Saldo total').then(() => indicator('Saldo total'))),
+  ).toContain('em 2 contas')
+  expect(requested().some((path) => path.includes('asOf='))).toBe(false)
+})
+
 test('without a period in the address, shows the current month', async () => {
   renderPage('')
   await screen.findByText(/^Este é o resumo de/)

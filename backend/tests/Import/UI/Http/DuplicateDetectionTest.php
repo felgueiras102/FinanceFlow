@@ -58,4 +58,82 @@ final class DuplicateDetectionTest extends ImportTestCase
 
         self::assertSame(3, $this->map($client, $user, $other)['validRows']);
     }
+
+    public function testTransactionRecordedByHandIsADuplicate(): void
+    {
+        $client = static::createClient();
+        $user = $this->createVerifiedUser();
+        $accountId = $this->createAccount($client, $user);
+        $category = $this->createCategory($client, $user, 'Supermercado');
+        // other case and spacing, without accents: the same movement
+        $this->createExpense($client, $user, $accountId, $category, ['amount' => '45.20', 'date' => '2026-12-01', 'description' => '  supermercado   CONTINENTE ']);
+        $this->createCategory($client, $user, 'Salário', 'INCOME');
+
+        $id = $this->uploadOk($client, $user, $accountId, self::CLEAN_CSV);
+        $result = $this->map($client, $user, $id);
+
+        self::assertSame(2, $result['validRows']);
+        self::assertSame(1, $result['duplicateRows']);
+        $row = $this->rowWith($client, $user, $id, 'Supermercado Continente');
+        self::assertSame(['DUPLICATE', 'ALREADY_IMPORTED'], [$row['status'], $row['errorCode']]);
+    }
+
+    public function testRecordedTransactionWithAnotherAmountDateOrDirectionIsNotADuplicate(): void
+    {
+        $client = static::createClient();
+        $user = $this->createVerifiedUser();
+        $accountId = $this->createAccount($client, $user);
+        $category = $this->createCategory($client, $user, 'Supermercado');
+        $this->createExpense($client, $user, $accountId, $category, ['amount' => '45.21', 'date' => '2026-12-01', 'description' => 'Supermercado Continente']);
+        $this->createExpense($client, $user, $accountId, $category, ['amount' => '45.20', 'date' => '2026-12-02', 'description' => 'Supermercado Continente']);
+        // the CSV has a credit of 1 850,00; an expense of the same amount is another movement
+        $this->createExpense($client, $user, $accountId, $category, ['amount' => '1850.00', 'date' => '2026-12-02', 'description' => 'Salário']);
+
+        $id = $this->uploadOk($client, $user, $accountId, self::CLEAN_CSV);
+
+        self::assertSame(3, $this->map($client, $user, $id)['validRows']);
+    }
+
+    public function testReversedTransactionRecordedByHandIsNotADuplicate(): void
+    {
+        $client = static::createClient();
+        $user = $this->createVerifiedUser();
+        $accountId = $this->createAccount($client, $user);
+        $category = $this->createCategory($client, $user, 'Supermercado');
+        $tx = $this->createExpense($client, $user, $accountId, $category, ['amount' => '45.20', 'date' => '2026-12-01', 'description' => 'Supermercado Continente']);
+        $this->requestAs($client, $user, 'POST', "/api/v1/transactions/$tx/reversal");
+        self::assertResponseIsSuccessful();
+
+        $id = $this->uploadOk($client, $user, $accountId, self::CLEAN_CSV);
+
+        self::assertSame(3, $this->map($client, $user, $id)['validRows']);
+    }
+
+    public function testTransactionRecordedAfterTheMappingIsCaughtOnConfirmation(): void
+    {
+        $client = static::createClient();
+        $user = $this->createVerifiedUser();
+        $accountId = $this->createAccount($client, $user);
+        $id = $this->uploadAndMap($client, $user, $accountId, self::CLEAN_CSV);
+        $category = $this->createCategory($client, $user, 'Farmácia');
+        $this->createExpense($client, $user, $accountId, $category, ['amount' => '12.00', 'date' => '2026-12-03', 'description' => 'Farmácia']);
+
+        $this->confirm($client, $user, $id);
+
+        self::assertResponseIsSuccessful();
+        self::assertSame('DUPLICATE', $this->rowWith($client, $user, $id, 'Farmácia')['status']);
+    }
+
+    public function testRowsBeforeTheOpeningOfTheAccountAreInvalidAndTheRestImports(): void
+    {
+        $client = static::createClient();
+        $user = $this->createVerifiedUser();
+        $accountId = $this->createAccount($client, $user, ['openingDate' => '2026-12-02']);
+        $id = $this->uploadAndMap($client, $user, $accountId, self::CLEAN_CSV);
+
+        $row = $this->rowWith($client, $user, $id, 'Supermercado Continente');
+        self::assertSame(['INVALID', 'BEFORE_OPENING_DATE'], [$row['status'], $row['errorCode']]);
+
+        self::assertSame(2, $this->confirm($client, $user, $id)['imported']);
+    }
 }

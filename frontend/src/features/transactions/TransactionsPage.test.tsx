@@ -45,7 +45,13 @@ function fakeApi(path: string, init: RequestInit = {}): unknown {
   }
   if (!init.method && path.startsWith('/transactions?')) {
     const page = Number(new URLSearchParams(path.split('?')[1]).get('page'))
-    return { items: transactions, page, limit: 25, total: total ?? transactions.length }
+    return {
+      items: transactions,
+      page,
+      limit: 25,
+      total: total ?? transactions.length,
+      net: '-412.30',
+    }
   }
   const body = init.body ? JSON.parse(init.body as string) : {}
   const id = decodeURIComponent(path.split('/')[2] ?? '')
@@ -126,7 +132,11 @@ test('ignores values in the URL that the API would reject', async () => {
 test('filters, searches after a pause and goes back to the first page', async () => {
   total = 60
   renderPage('?page=3')
-  expect(await screen.findByText('Página 3 de 3')).toBeInTheDocument()
+  expect(
+    await screen.findByText(/^A mostrar 51(–\d+)? de 60 · ordenado por data \(mais recentes\)$/),
+  ).toBeInTheDocument()
+  // o saldo é de todas as páginas, como vem da API
+  expect(screen.getByText('60 transações · saldo do período − 412,30 €')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Seguinte' })).toBeDisabled()
 
   await userEvent.click(screen.getByRole('combobox', { name: 'Tipo: todos' }))
@@ -204,7 +214,7 @@ test('edits only what changed and keeps the account and the type locked', async 
   const dialog = within(await screen.findByRole('dialog', { name: 'Editar transação' }))
   expect(dialog.getByLabelText('Conta')).toBeDisabled()
   expect(dialog.getByLabelText('Conta')).toHaveValue('Conta à ordem')
-  expect(dialog.getByRole('radio', { name: 'Rendimento' })).toBeDisabled()
+  expect(dialog.getByRole('radio', { name: 'Receita' })).toBeDisabled()
   expect(dialog.getByLabelText('Montante')).toHaveValue('12,50')
 
   await userEvent.type(dialog.getByLabelText('Descrição'), ' Porto')
@@ -214,6 +224,25 @@ test('edits only what changed and keeps the account and the type locked', async 
     ['/transactions/Pingo Doce', { description: 'Pingo Doce Porto' }],
   ])
   await waitFor(() => expect(edit).toHaveFocus())
+})
+
+test('a date before the opening of the account is shown on the date field', async () => {
+  renderPage()
+  await userEvent.click(
+    (await row(/Pingo Doce/)).getByRole('button', { name: 'Editar: Pingo Doce' }),
+  )
+  const dialog = within(await screen.findByRole('dialog', { name: 'Editar transação' }))
+  vi.mocked(apiFetch).mockRejectedValueOnce(
+    new ApiError({ title: 'Unprocessable', status: 422, code: 'DATE_BEFORE_ACCOUNT_OPENING' }),
+  )
+  await userEvent.type(dialog.getByLabelText('Descrição'), ' Porto')
+  await userEvent.click(dialog.getByRole('button', { name: 'Guardar' }))
+  expect(
+    await dialog.findByText(
+      'A data é anterior à abertura da conta. Escolhe uma data a partir desse dia.',
+    ),
+  ).toBeInTheDocument()
+  expect(dialog.getByLabelText('Data')).toHaveAttribute('aria-invalid', 'true')
 })
 
 test('reverses after confirmation; neither side can be changed again', async () => {
@@ -323,10 +352,10 @@ test('the new transaction dialog also creates transfers', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Adicionar transação' }))
   const again = within(await screen.findByRole('dialog', { name: 'Nova transação' }))
   expect(again.getByRole('radio', { name: 'Despesa' })).toBeChecked()
-  await userEvent.click(again.getByRole('radio', { name: 'Rendimento' }))
+  await userEvent.click(again.getByRole('radio', { name: 'Receita' }))
   await userEvent.click(again.getByRole('radio', { name: 'Transferência' }))
-  await userEvent.click(again.getByRole('radio', { name: 'Rendimento' }))
-  expect(again.getByRole('radio', { name: 'Rendimento' })).toBeChecked()
+  await userEvent.click(again.getByRole('radio', { name: 'Receita' }))
+  expect(again.getByRole('radio', { name: 'Receita' })).toBeChecked()
   expect(again.getByRole('combobox', { name: 'Categoria' })).toBeInTheDocument()
 })
 
@@ -360,5 +389,8 @@ test('transfer legs link to the transfers page', async () => {
   ]
   renderPage()
   const leg = await row(/Poupança mensal/)
-  expect(leg.getByRole('link', { name: 'Ver transferência' })).toHaveAttribute('href', '/transfers')
+  // o texto (desktop) e o ícone (tablet): o CSS mostra só um
+  const links = leg.getAllByRole('link', { name: 'Ver transferência' })
+  expect(links).toHaveLength(2)
+  for (const link of links) expect(link).toHaveAttribute('href', '/transfers')
 })

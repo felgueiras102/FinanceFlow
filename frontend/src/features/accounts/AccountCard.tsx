@@ -31,6 +31,7 @@ import { cn } from '@/lib/utils'
 import { AccountFormDialog } from './AccountFormDialog'
 import { useArchiveAccount } from './api'
 import { CreditUsage } from './CreditUsage'
+import { accountActivity, accountSubtitle } from './describe'
 import { ACCOUNT_TYPE_LABEL, type Account, type AccountType } from './types'
 
 const ICONS: Record<AccountType, LucideIcon> = {
@@ -40,19 +41,32 @@ const ICONS: Record<AccountType, LucideIcon> = {
   CREDIT_CARD: CreditCard,
 }
 
-/** "86 transações", e nas arquivadas "214 transações · arquivada em janeiro de 2026". */
-function details({ transactionCount, archived, archivedAt }: Account, locale: string) {
-  const count = `${transactionCount} ${transactionCount === 1 ? 'transação' : 'transações'}`
-  if (!archived || !archivedAt) return count
+/**
+ * "Atualizado hoje · 86 movimentos", e nas arquivadas "214 movimentos · arquivada em janeiro de
+ * 2026".
+ */
+function details(account: Account, today: string, locale: string) {
+  const { transactionCount, archived, archivedAt } = account
+  if (!archived) return accountActivity(account, today, locale)
+  const count = `${transactionCount} ${transactionCount === 1 ? 'movimento' : 'movimentos'}`
+  if (!archivedAt) return count
   const month = monthName(archivedAt.slice(0, 10), locale, 'long')
   return `${count} · arquivada em ${month} de ${archivedAt.slice(0, 4)}`
 }
 
-export function AccountCard({ account, locale }: { account: Account; locale: string }) {
+type Props = {
+  account: Account
+  locale: string
+  /** YYYY-MM-DD no fuso do utilizador, para "Atualizado hoje". */
+  today: string
+}
+
+export function AccountCard({ account, locale, today }: Props) {
   const [openDialog, setOpenDialog] = useState<'edit' | 'archive' | null>(null)
   const menuButton = useRef<HTMLButtonElement>(null)
   const archive = useArchiveAccount()
   const Icon = ICONS[account.type]
+  const subtitle = accountSubtitle(account)
   const closeDialog = (open: boolean) => !open && setOpenDialog(null)
   // O diálogo abre a partir de um item do menu, que já não existe quando ele fecha.
   const focusMenuButton = (event: Event) => {
@@ -73,7 +87,13 @@ export function AccountCard({ account, locale }: { account: Account; locale: str
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="font-sans text-sm font-semibold wrap-anywhere">{account.name}</h2>
-          <p className="text-xs text-muted-foreground">{ACCOUNT_TYPE_LABEL[account.type]}</p>
+          <p className="text-xs text-muted-foreground">
+            {/* o tipo continua a ser dito, mesmo quando a linha mostra o banco */}
+            {subtitle !== ACCOUNT_TYPE_LABEL[account.type] && (
+              <span className="sr-only">{ACCOUNT_TYPE_LABEL[account.type]} · </span>
+            )}
+            {subtitle}
+          </p>
         </div>
         {account.archived && <Badge variant="secondary">Arquivada</Badge>}
         <DropdownMenu>
@@ -107,7 +127,7 @@ export function AccountCard({ account, locale }: { account: Account; locale: str
         <span className="sr-only">Saldo: </span>
         {money(account.balance, locale, account.currency)}
       </p>
-      <p className="mt-1 text-xs text-muted-foreground">{details(account, locale)}</p>
+      <p className="mt-1 text-xs text-muted-foreground">{details(account, today, locale)}</p>
       <CreditUsage account={account} locale={locale} />
 
       <AccountFormDialog

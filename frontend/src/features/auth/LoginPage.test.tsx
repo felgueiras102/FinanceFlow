@@ -39,6 +39,21 @@ test('validates fields before calling the API', async () => {
   expect(apiFetch).not.toHaveBeenCalled()
 })
 
+test('can ask to stay signed in', async () => {
+  vi.mocked(apiFetch).mockResolvedValue({})
+  renderWithProviders(<LoginPage />)
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Manter sessão iniciada' }))
+  await submitCredentials()
+
+  await vi.waitFor(() => expect(apiFetch).toHaveBeenCalledWith('/auth/login', expect.anything()))
+  const [, init] = vi.mocked(apiFetch).mock.calls.find(([path]) => path === '/auth/login')!
+  expect(JSON.parse(init?.body as string)).toEqual({
+    email: 'ana@example.test',
+    password: 'qualquer-coisa',
+    rememberMe: true,
+  })
+})
+
 test.each([
   [401, 'Email ou palavra-passe inválidos.'],
   [429, 'Houve demasiadas tentativasEspera alguns minutos e tenta outra vez.'],

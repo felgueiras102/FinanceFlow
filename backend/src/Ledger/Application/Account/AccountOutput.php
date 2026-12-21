@@ -22,8 +22,14 @@ final readonly class AccountOutput
         public string $allocated = '0.00',
         // balance - allocated; pode ser negativo
         public string $available = '0.00',
-        // available < 0: só um aviso, não bloqueia contribuições nem transações
+        // há dinheiro reservado e available < 0: só um aviso, não bloqueia contribuições nem transações.
+        // Sem nada reservado não há aviso, mesmo com saldo negativo (ex.: um cartão de crédito).
         public bool $warning = false,
+        public ?string $institution = null,
+        public ?string $iban = null,
+        public ?string $cardLastDigits = null,
+        /** Y-m-d do movimento mais recente; null sem movimentos */
+        public ?string $lastTransactionDate = null,
     ) {
     }
 
@@ -51,7 +57,11 @@ final readonly class AccountOutput
             null === $limit ? null : MoneyFactory::toApi($limit->minus($used)),
             MoneyFactory::toApi($allocated),
             MoneyFactory::toApi($available),
-            $available->isNegative(),
+            $allocated->isPositive() && $available->isNegative(),
+            $a->getInstitution(),
+            $a->getIban(),
+            $a->getCardLastDigits(),
+            $summary->lastTransactionDate,
         );
     }
 }

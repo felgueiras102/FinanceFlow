@@ -7,7 +7,7 @@ import { useAccounts } from '@/features/accounts/api'
 import { useFormat } from '@/lib/useFormat'
 import { useCategories } from '@/features/categories/api'
 import { useIsMobile } from '@/hooks/use-mobile'
-import { today as todayIn } from '@/lib/format'
+import { money, today as todayIn } from '@/lib/format'
 import { useReturnFocus } from '@/lib/use-return-focus'
 import { cn } from '@/lib/utils'
 import { useTransactions } from './api'
@@ -19,6 +19,13 @@ import { useTransactionFilters } from './useTransactionFilters'
 
 const ADD = 'Adicionar transação'
 
+const SORT_LABEL: Record<string, string> = {
+  'date-desc': 'ordenado por data (mais recentes)',
+  'date-asc': 'ordenado por data (mais antigas)',
+  'amount-desc': 'ordenado por montante (maiores)',
+  'amount-asc': 'ordenado por montante (menores)',
+}
+
 export function TransactionsPage() {
   const isMobile = useIsMobile()
   const { filters, update, clear } = useTransactionFilters()
@@ -29,7 +36,7 @@ export function TransactionsPage() {
   const accounts = useAccounts(true)
   const categories = useCategories(true)
 
-  const { locale, timeZone } = useFormat()
+  const { locale, timeZone, currency } = useFormat()
   const today = todayIn(timeZone)
   const shared = { accounts: accounts.data ?? [], categories: categories.data ?? [], locale, today }
   const month = fullMonthName(filters, locale, today)
@@ -40,7 +47,9 @@ export function TransactionsPage() {
     if (!data) return undefined
     if (data.total === 0) return isFiltered ? 'Nenhum resultado com estes filtros' : undefined
     const count = data.total === 1 ? '1 transação' : `${data.total} transações`
-    return month ? `${count} em ${month}` : count
+    const net = Number(data.net)
+    const balance = `saldo do período ${net > 0 ? '+ ' : ''}${money(data.net, locale, currency)}`
+    return `${month ? `${count} em ${month}` : count} · ${balance}`
   }
 
   function content() {
@@ -86,6 +95,8 @@ export function TransactionsPage() {
     }
 
     const pages = Math.ceil(data.total / data.limit)
+    const first = (data.page - 1) * data.limit + 1
+    const last = first + data.items.length - 1
     return (
       <div className={cn('space-y-4 transition-opacity', isPlaceholderData && 'opacity-60')}>
         {isMobile ? (
@@ -100,7 +111,8 @@ export function TransactionsPage() {
         )}
         <nav aria-label="Paginação" className="flex items-center justify-between gap-4">
           <p className="text-sm text-muted-foreground">
-            Página {data.page} de {pages}
+            A mostrar {first === last ? first : `${first}–${last}`} de {data.total} ·{' '}
+            {SORT_LABEL[`${filters.sort ?? 'date'}-${filters.direction ?? 'desc'}`]}
           </p>
           <div className="flex gap-2">
             <Button

@@ -73,14 +73,16 @@ final class AuditEventsTest extends WebTestCase
     {
         $client = static::createClient();
         $email = self::register($client);
+        // o registo já abre a sessão: também conta como entrada
+        self::assertCount(1, self::events($email, 'auth.login'));
 
         self::login($client, $email, 'errada-errada-1');
         self::assertResponseStatusCodeSame(401);
-        self::assertCount(0, self::events($email, 'auth.login'));
+        self::assertCount(1, self::events($email, 'auth.login'));
 
         self::login($client, $email);
         self::assertResponseIsSuccessful();
-        self::assertCount(1, self::events($email, 'auth.login'));
+        self::assertCount(2, self::events($email, 'auth.login'));
         self::assertCount(0, self::events($email, 'auth.logout'));
 
         self::send($client, 'POST', '/api/v1/auth/logout');

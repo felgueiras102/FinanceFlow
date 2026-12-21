@@ -55,6 +55,26 @@ final class MeControllerTest extends WebTestCase
         self::assertStringContainsString('"timezone":"America\/Sao_Paulo"', (string) $client->getResponse()->getContent());
     }
 
+    public function testNameIsOptionalAndCanBeCleared(): void
+    {
+        $client = self::loggedInClient();
+        $client->request('GET', '/api/v1/me');
+        self::assertStringContainsString('"name":null', (string) $client->getResponse()->getContent());
+
+        self::patch($client, ['name' => ' Ana  Silva ']);
+        self::assertResponseIsSuccessful();
+        self::assertStringContainsString('"name":"Ana Silva"', (string) $client->getResponse()->getContent());
+
+        // sem "name" o nome fica; "" apaga-o
+        self::patch($client, ['timezone' => 'Europe/Madrid']);
+        self::assertStringContainsString('"name":"Ana Silva"', (string) $client->getResponse()->getContent());
+        self::patch($client, ['name' => '']);
+        self::assertStringContainsString('"name":null', (string) $client->getResponse()->getContent());
+
+        self::patch($client, ['name' => str_repeat('a', 101)]);
+        self::assertResponseStatusCodeSame(422);
+    }
+
     public function testInvalidValuesReturn422(): void
     {
         $client = self::loggedInClient();

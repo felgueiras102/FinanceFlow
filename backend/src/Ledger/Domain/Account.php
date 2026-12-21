@@ -28,6 +28,12 @@ class Account implements UserOwned
     /** Só nos cartões, e informativo: nunca entra no saldo nem impede transações. */
     #[ORM\Column(type: 'decimal', precision: 19, scale: 4, nullable: true)] private ?string $creditLimit = null;
     #[ORM\Column(nullable: true)] private ?\DateTimeImmutable $archivedAt = null;
+    /** Opcionais e só para a identificar: o banco ou o emissor do cartão ("CGD", "Visa"). */
+    #[ORM\Column(length: 60, nullable: true)] private ?string $institution = null;
+    /** Só nas contas à ordem e de poupança; normalizado (maiúsculas, sem espaços). */
+    #[ORM\Column(length: 34, nullable: true)] private ?string $iban = null;
+    /** Só nos cartões: os 4 últimos dígitos. O número completo nunca é guardado. */
+    #[ORM\Column(length: 4, nullable: true)] private ?string $cardLastDigits = null;
     public function __construct(User $user, string $name, AccountType $type, Money $openingBalance, \DateTimeImmutable $openingDate)
     {
         $this->id = Uuid::v7();
@@ -51,7 +57,44 @@ class Account implements UserOwned
         $this->type = $type;
         if (AccountType::CREDIT_CARD !== $type) {
             $this->creditLimit = null; // só os cartões têm limite (chk_account_credit_limit)
+            $this->cardLastDigits = null;
         }
+        if (!$type->hasIban()) {
+            $this->iban = null;
+        }
+    }
+
+    /**
+     * Null ou "" apaga. Valida o tipo de conta, não o formato: o formato é validado à entrada.
+     */
+    public function changeBankDetails(?string $institution, ?string $iban, ?string $cardLastDigits): void
+    {
+        $iban = null === $iban ? null : strtoupper(str_replace(' ', '', $iban));
+        $institution = null === $institution ? null : trim($institution);
+        if (null !== $iban && '' !== $iban && !$this->type->hasIban()) {
+            throw new \DomainException('Only checking and savings accounts have an IBAN.');
+        }
+        if (null !== $cardLastDigits && '' !== $cardLastDigits && AccountType::CREDIT_CARD !== $this->type) {
+            throw new \DomainException('Only credit cards have card digits.');
+        }
+        $this->institution = '' === $institution ? null : $institution;
+        $this->iban = '' === $iban ? null : $iban;
+        $this->cardLastDigits = '' === $cardLastDigits ? null : $cardLastDigits;
+    }
+
+    public function getInstitution(): ?string
+    {
+        return $this->institution;
+    }
+
+    public function getIban(): ?string
+    {
+        return $this->iban;
+    }
+
+    public function getCardLastDigits(): ?string
+    {
+        return $this->cardLastDigits;
     }
 
     /** null apaga o limite. */
@@ -116,6 +159,18 @@ class Account implements UserOwned
     public function getOpeningBalance(): Money
     {
         return Money::of($this->openingBalance, $this->currency);
+    }
+
+    /**
+     * Nothing is recorded before the opening date: the opening balance is the balance on that day.
+     *
+     * @throws DateBeforeAccountOpening
+     */
+    public function assertOpenOn(\DateTimeImmutable $date): void
+    {
+        if ($date->format('Y-m-d') < $this->openingDate->format('Y-m-d')) {
+            throw DateBeforeAccountOpening::of($this);
+        }
     }
 
     public function getOpeningDate(): \DateTimeImmutable

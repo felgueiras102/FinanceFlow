@@ -246,6 +246,10 @@ test('clicking a row edits only the limit, and the focus returns to the row', as
 
   await userEvent.clear(limit)
   await userEvent.type(limit, '100')
+  // antes de guardar, mostra como fica e o limite que tinha
+  expect(form.getByText(/^Era 200,00\s€\.$/)).toBeInTheDocument()
+  const preview = within(form.getByRole('region', { name: 'Com este limite' }))
+  expect(preview.getByText(/^96 % · restam 4\s€/)).toBeInTheDocument()
   await userEvent.click(form.getByRole('button', { name: 'Guardar' }))
 
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())

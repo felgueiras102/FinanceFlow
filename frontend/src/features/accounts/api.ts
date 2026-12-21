@@ -1,18 +1,59 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { apiFetch } from '@/lib/api'
 import type { Account } from './types'
 
-type CreateAccountBody = Pick<Account, 'name' | 'type' | 'openingBalance' | 'openingDate'> & {
-  creditLimit?: string
-}
-/** creditLimit: sem o campo não muda; "" apaga o limite. */
-type UpdateAccountBody = Pick<Account, 'id' | 'name' | 'type'> & { creditLimit?: string }
+type BankDetails = { institution?: string; iban?: string; cardLastDigits?: string }
+type CreateAccountBody = Pick<Account, 'name' | 'type' | 'openingBalance' | 'openingDate'> &
+  BankDetails & { creditLimit?: string }
+/** creditLimit e os dados do banco: sem o campo não mudam; "" apaga. */
+type UpdateAccountBody = Pick<Account, 'id' | 'name' | 'type'> &
+  BankDetails & { creditLimit?: string }
 
 export function useAccounts(includeArchived: boolean) {
   return useQuery({
     queryKey: ['accounts', { includeArchived }],
     queryFn: () => apiFetch<Account[]>(`/accounts?includeArchived=${includeArchived}`),
+  })
+}
+
+/**
+ * O saldo de todas as contas (arquivadas incluídas, como o saldo total do painel) no fim do dia
+ * `asOf`. Com `asOf` null não pede nada.
+ */
+export function useTotalBalanceAsOf(asOf: string | null) {
+  return useQuery({
+    queryKey: ['accounts', { includeArchived: true, asOf }],
+    queryFn: () => apiFetch<Account[]>(`/accounts?includeArchived=true&asOf=${asOf}`),
+    enabled: asOf !== null,
+    // null e não NaN quando falta um saldo: NaN !== NaN e o resultado parecia sempre novo
+    select: totalOf,
+  })
+}
+
+const totalOf = (accounts: Account[]) => {
+  const total = accounts.reduce((sum, account) => sum + Number(account.balance), 0)
+  return Number.isFinite(total) ? total : null
+}
+
+/**
+ * O saldo total no fim de cada dia de `dates` (um pedido por data, com a mesma cache do
+ * `useTotalBalanceAsOf`). `data` só chega quando todos chegaram.
+ */
+export function useTotalBalancesAsOf(dates: string[]) {
+  return useQueries({
+    queries: dates.map((asOf) => ({
+      queryKey: ['accounts', { includeArchived: true, asOf }],
+      queryFn: () => apiFetch<Account[]>(`/accounts?includeArchived=true&asOf=${asOf}`),
+      select: totalOf,
+    })),
+    combine: (results) => ({
+      data: results.every((r) => r.data !== undefined)
+        ? results.map((r, i) => ({ date: dates[i], balance: r.data ?? null }))
+        : undefined,
+      isError: results.some((r) => r.isError),
+      refetch: () => results.forEach((r) => r.isError && void r.refetch()),
+    }),
   })
 }
 

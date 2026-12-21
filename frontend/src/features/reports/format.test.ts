@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { percentText, rangePhrase, topShares } from './format'
+import { monthEnds, percentText, rangePhrase, topShares } from './format'
 import type { CategoryReport } from './types'
 
 describe('rangePhrase', () => {
@@ -72,4 +72,17 @@ describe('topShares', () => {
     expect(rows).toHaveLength(6)
     expect(rows.some((row) => row.others)).toBe(false)
   })
+})
+
+test('the end of each month, up to today', () => {
+  expect(monthEnds({ from: '2026-01-01', to: '2026-03-31' }, '2026-12-20')).toEqual([
+    '2026-01-31',
+    '2026-02-28',
+    '2026-03-31',
+  ])
+  // o mês corrente acaba hoje; os que ainda não começaram ficam de fora
+  expect(monthEnds({ from: '2026-11-01', to: '2027-01-31' }, '2026-12-20')).toEqual([
+    '2026-11-30',
+    '2026-12-20',
+  ])
 })

@@ -12,10 +12,11 @@ use Brick\Math\BigDecimal;
 final class ImportRowParser
 {
     /**
-     * @param list<string> $cells
-     * @param int          $fractionDigits decimals allowed by the account currency
+     * @param list<string>        $cells
+     * @param int                 $fractionDigits decimals allowed by the account currency
+     * @param ?\DateTimeImmutable $openingDate    of the account: earlier rows cannot be imported
      */
-    public function parse(array $cells, MappingInput $m, int $fractionDigits = 2): ParsedRow
+    public function parse(array $cells, MappingInput $m, int $fractionDigits = 2, ?\DateTimeImmutable $openingDate = null): ParsedRow
     {
         $cell = static fn (?int $i): ?string => null === $i || !isset($cells[$i]) ? null : trim($cells[$i]);
         $description = preg_replace('/\s+/u', ' ', $cell($m->descriptionColumn) ?? '') ?? '';
@@ -29,6 +30,9 @@ final class ImportRowParser
         $date = self::date($rawDate, $m->dateFormat);
         if (null === $date) {
             return ParsedRow::invalid(RowError::INVALID_DATE, $description, $rawDate);
+        }
+        if (null !== $openingDate && $date->format('Y-m-d') < $openingDate->format('Y-m-d')) {
+            return ParsedRow::invalid(RowError::BEFORE_OPENING_DATE, $description, $rawDate);
         }
 
         $decimalSeparator = ',' === $m->decimalSeparator ? ',' : '.';

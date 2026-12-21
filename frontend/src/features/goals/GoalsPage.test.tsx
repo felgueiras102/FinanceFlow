@@ -35,6 +35,10 @@ const account = (id: string, name: string, balance: string, allocated: string): 
     allocated,
     available,
     warning: Number(available) < 0,
+    institution: null,
+    iban: null,
+    cardLastDigits: null,
+    lastTransactionDate: null,
   }
 }
 
@@ -167,7 +171,7 @@ test('shows the cards (active first), the over-allocation warning and the alloca
   expect(rows[0]).toHaveTextContent(
     'PoupançaSaldo 4 600,00 €Reservado 4 400,00 €Disponível 200,00 €',
   )
-  expect(rows[1]).toHaveTextContent('CarteiraSaldo 361,00 €Reservado 500,00 €Disponível -139,00 €')
+  expect(rows[1]).toHaveTextContent('CarteiraSaldo 361,00 €Reservado 500,00 €Disponível − 139,00 €')
   expect(within(rows[1]).getAllByRole('cell')[3]).toHaveClass('text-erro-texto')
   expect(within(rows[0]).getAllByRole('cell')[3]).toHaveClass('text-texto-destaque')
 })

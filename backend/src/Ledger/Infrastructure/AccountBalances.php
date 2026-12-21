@@ -82,13 +82,14 @@ final readonly class AccountBalances
             $params['asOf'] = $asOf->format('Y-m-d');
         }
 
-        /** @var list<array{id: string, currency: string, balance: numeric-string, transactions: int|numeric-string}> $rows */
+        /** @var list<array{id: string, currency: string, balance: numeric-string, transactions: int|numeric-string, last_transaction: ?string}> $rows */
         $rows = $this->conn->fetchAllAssociative(<<<SQL
             SELECT a.id, a.currency,
                    a.opening_balance
                    + COALESCE(SUM(CASE WHEN t.type IN ('INCOME', 'TRANSFER_IN') THEN t.amount
                                        WHEN t.type IN ('EXPENSE', 'TRANSFER_OUT') THEN -t.amount END), 0) AS balance,
-                   COUNT(t.id) AS transactions
+                   COUNT(t.id) AS transactions,
+                   MAX(t.transaction_date) AS last_transaction
             FROM account a
             LEFT JOIN transaction t ON t.account_id = a.id {$dateFilter}
             WHERE a.user_id = :userId {$accountFilter}
@@ -98,7 +99,7 @@ final readonly class AccountBalances
         $summaries = [];
         foreach ($rows as $row) {
             // "1234.5600" → 1234.56 na escala da moeda
-            $summaries[$row['id']] = new AccountSummary(Money::of($row['balance'], $row['currency']), (int) $row['transactions']);
+            $summaries[$row['id']] = new AccountSummary(Money::of($row['balance'], $row['currency']), (int) $row['transactions'], $row['last_transaction']);
         }
 
         return $summaries;

@@ -96,6 +96,9 @@ function fakeApi(path: string): unknown {
       return summary(period)
     case '/reports/cashflow':
       return cashflow(period, empty)
+    // o saldo no fim de cada mês: aqui, mil euros por cada mês do ano (abril, 4000 €)
+    case '/accounts':
+      return empty ? [] : [{ balance: `${Number(params.get('asOf')!.slice(5, 7)) * 1000}.00` }]
     case '/reports/categories': {
       const report = params.get('type') === 'INCOME' ? income(period) : expenses(period)
       return empty ? { ...report, total: '0.00', items: [] } : report
@@ -170,20 +173,21 @@ test('shows the top 5 categories, "Outras" and the 12-month chart', async () => 
     /^Despesas por categoria em janeiro a março de 2026/,
   )
 
-  // o gráfico: os 12 meses que acabam em março, também numa tabela para leitores de ecrã
-  const chart = await card('Saldo do mês')
-  expect(within(chart).getByRole('figure')).toHaveAccessibleName(
-    /^Saldo de cada um dos últimos 12 meses/,
-  )
+  // o gráfico: o saldo no fim dos 12 meses que acabam em março, também numa tabela
+  const chart = await card('Saldo no fim de cada mês')
   const table = await within(chart).findByRole('table', {
-    name: 'Saldo do mês nos últimos 12 meses',
+    name: 'Saldo no fim de cada um dos últimos 12 meses',
   })
+  expect(within(chart).getByRole('figure')).toHaveAccessibleName(
+    /^Saldo de todas as contas no fim de cada um dos últimos 12 meses/,
+  )
   const rows = within(table).getAllByRole('row').slice(1)
   expect(rows).toHaveLength(12)
-  expect(text(rows[0])).toBe(`Abril 2025${eur('900')}`)
-  expect(text(rows[11])).toBe(`Março 2026${eur('1137.54')}`)
+  expect(text(rows[0])).toBe(`Abril 2025${eur('4000')}`)
+  expect(text(rows[11])).toBe(`Março 2026${eur('3000')}`)
 
-  expect(requested()).toContain('/reports/cashflow?from=2025-04-01&to=2026-03-31&granularity=month')
+  expect(requested()).toContain('/accounts?includeArchived=true&asOf=2025-04-30')
+  expect(requested()).toContain('/accounts?includeArchived=true&asOf=2026-03-31')
   expect(requested()).toContain('/reports/categories?from=2026-01-01&to=2026-03-31&type=EXPENSE')
 })
 
@@ -253,7 +257,7 @@ test('without movements: empty categories, an empty chart and months at zero', a
   })
   renderPage()
 
-  expect(await screen.findByText('Sem movimentos nos últimos 12 meses')).toBeInTheDocument()
+  expect(await screen.findByText('Sem saldo nos últimos 12 meses')).toBeInTheDocument()
   expect(await screen.findAllByText('Sem despesas neste período.')).toHaveLength(2)
   // sem valor anterior não há variação; sem receitas não há percentagem
   expect(indicator('Receitas')).toHaveTextContent(new RegExp(`^Receitas${eur('0')}$`))

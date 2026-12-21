@@ -39,6 +39,8 @@ final class TransactionController extends AbstractController
             'page' => $filter->page,
             'limit' => $filter->limit,
             'total' => \count($page),
+            // entradas − saídas de todas as páginas: o "saldo do período" do cabeçalho
+            'net' => $transactions->netOf($user, $filter),
         ]);
     }
 

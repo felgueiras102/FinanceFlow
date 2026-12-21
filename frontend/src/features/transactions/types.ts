@@ -20,6 +20,12 @@ export type Transaction = {
 
 export type Page<T> = { items: T[]; page: number; limit: number; total: number }
 
+/** A lista de transações traz também o saldo de todas as páginas do filtro. */
+export type TransactionPage<T> = Page<T> & {
+  /** Entradas − saídas de todas as transações do filtro, com sinal ("-412.30"). */
+  net: string
+}
+
 export type TransactionFilters = {
   page: number
   sort?: 'date' | 'amount'
@@ -32,8 +38,18 @@ export type TransactionFilters = {
   q?: string
 }
 
+/**
+ * Nas transações e nas recorrências o dinheiro que entra é "Receita" (Figma "Nova transação" e
+ * "Receitas do mês"); nas categorias, "Rendimento" (Figma "Definições").
+ */
+export const ENTRY_KIND_LABEL = { EXPENSE: 'Despesa', INCOME: 'Receita' } as const
+export const ENTRY_KIND_OPTIONS = (['EXPENSE', 'INCOME'] as const).map((value) => ({
+  value,
+  label: ENTRY_KIND_LABEL[value],
+}))
+
 export const TRANSACTION_TYPE_LABEL: Record<TransactionType, string> = {
-  INCOME: 'Rendimento',
+  INCOME: 'Receita',
   EXPENSE: 'Despesa',
   TRANSFER_IN: 'Transferência recebida',
   TRANSFER_OUT: 'Transferência enviada',

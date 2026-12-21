@@ -65,7 +65,46 @@ final class AccountControllerTest extends IsolationTestCase
             'allocated' => '0.00',
             'available' => '1000.00',
             'warning' => false,
+            'institution' => null,
+            'iban' => null,
+            'cardLastDigits' => null,
+            'lastTransactionDate' => null,
         ], self::json($client));
+    }
+
+    public function testBankDetailsAreOptionalAndFollowTheAccountType(): void
+    {
+        $client = static::createClient();
+        $alice = $this->createUser();
+
+        // os espaços do IBAN são ignorados e fica em maiúsculas
+        $id = $this->createAccount($client, $alice, ['institution' => ' CGD ', 'iban' => 'pt50 0002 0123 1234 5678 9015 4']);
+        self::assertSame('CGD', self::json($client)['institution']);
+        self::assertSame('PT50000201231234567890154', self::json($client)['iban']);
+
+        $this->requestAs($client, $alice, 'PATCH', self::URI.'/'.$id, ['iban' => 'PT50000201231234567890155']);
+        self::assertResponseStatusCodeSame(422);
+        self::assertArrayHasKey('iban', (array) self::json($client)['errors']);
+
+        // "" apaga; o que não vem no pedido fica
+        $this->requestAs($client, $alice, 'PATCH', self::URI.'/'.$id, ['iban' => '']);
+        self::assertResponseIsSuccessful();
+        self::assertNull(self::json($client)['iban']);
+        self::assertSame('CGD', self::json($client)['institution']);
+
+        // um cartão não tem IBAN; tem os 4 últimos dígitos
+        $this->requestAs($client, $alice, 'POST', self::URI, [...self::VALID, 'type' => 'CREDIT_CARD', 'iban' => 'PT50000201231234567890154']);
+        self::assertResponseStatusCodeSame(422);
+        $card = $this->createAccount($client, $alice, ['type' => 'CREDIT_CARD', 'institution' => 'Visa', 'cardLastDigits' => '1190']);
+        self::assertSame('1190', self::json($client)['cardLastDigits']);
+        $this->requestAs($client, $alice, 'PATCH', self::URI.'/'.$card, ['cardLastDigits' => '4111111111111111']);
+        self::assertResponseStatusCodeSame(422);
+
+        // ao deixar de ser cartão, os dígitos saem
+        $this->requestAs($client, $alice, 'PATCH', self::URI.'/'.$card, ['type' => 'CASH']);
+        self::assertResponseIsSuccessful();
+        self::assertNull(self::json($client)['cardLastDigits']);
+        self::assertSame('Visa', self::json($client)['institution']);
     }
 
     public function testOpeningBalanceCanBeNegativeAndDefaultsToZero(): void

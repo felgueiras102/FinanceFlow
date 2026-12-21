@@ -49,6 +49,12 @@ type Props = {
   onDone: () => void
 }
 
+/** O número de linhas que a tabela mostra de facto: o cabeçalho, quando o há, não conta. */
+function previewText(rows: number) {
+  if (rows === 0) return 'O ficheiro não tem linhas para mostrar.'
+  return rows === 1 ? 'Mostramos a primeira linha.' : `Mostramos as primeiras ${rows} linhas.`
+}
+
 /**
  * Passo 2 (Figma "Mapear colunas"): a escolha de cada coluna fica no cabeçalho da tabela, por baixo
  * do nome que vem no ficheiro. Sugere o mapeamento a partir dos nomes, para o caso comum ficar a um
@@ -242,9 +248,7 @@ export function MappingStep({ batch, onBack, onDone }: Props) {
       <p role="status" className="sr-only">
         {busy ? 'A validar as linhas…' : ''}
       </p>
-      <WizardActions
-        start={fromFile ? 'Mostramos as primeiras 5 linhas.' : 'Mostramos algumas linhas.'}
-      >
+      <WizardActions start={fromFile ? previewText(body.length) : 'Mostramos algumas linhas.'}>
         <Button variant="outline" onClick={onBack} disabled={busy}>
           Voltar
         </Button>

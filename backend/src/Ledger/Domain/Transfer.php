@@ -54,6 +54,8 @@ class Transfer implements UserOwned
         if ($from->isArchived() || $to->isArchived()) {
             throw new \DomainException('Account is archived.');
         }
+        $from->assertOpenOn($date);
+        $to->assertOpenOn($date);
 
         return self::build($user, $from, $to, $amount, $date, $description);
     }
@@ -94,6 +96,10 @@ class Transfer implements UserOwned
         }
         if (null !== $this->reversalOf) {
             throw new \DomainException('Reversals cannot be edited.');
+        }
+        if (null !== $date) {
+            $this->fromAccount->assertOpenOn($date);
+            $this->toAccount->assertOpenOn($date);
         }
         if (null !== $amount) {
             self::assertAmount($amount, $this->fromAccount);

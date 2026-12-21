@@ -100,7 +100,8 @@ final readonly class MapImportBatch
                 continue;
             }
             ++$total;
-            $row = ImportRow::parsed($batch, $accountId, $number, $cells, $this->parser->parse($cells, $m, $fractionDigits));
+            $row = ImportRow::parsed($batch, $accountId, $number, $cells,
+                $this->parser->parse($cells, $m, $fractionDigits, $batch->getAccount()->getOpeningDate()));
             $this->em->persist($row);
             $pending[] = $row;
             if (\count($pending) >= self::CHUNK) {

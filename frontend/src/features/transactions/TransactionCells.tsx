@@ -1,4 +1,4 @@
-import { ArrowLeftRight } from 'lucide-react'
+import { ArrowLeftRight, Tag } from 'lucide-react'
 import { SignedAmount } from '@/components/SignedAmount'
 import { CategoryIcon } from '@/features/categories/CategoryIcon'
 import type { Category } from '@/features/categories/tree'
@@ -13,14 +13,24 @@ type CategoryProps = {
   uncategorized?: boolean
 }
 
-export function TransactionCategoryIcon({ category, isTransfer }: CategoryProps) {
+export function TransactionCategoryIcon({ category, isTransfer, uncategorized }: CategoryProps) {
   if (category) return <CategoryIcon category={category} />
-  if (!isTransfer) return null
-  return (
-    <span className="shrink-0 rounded-md bg-muted p-1.5">
-      <ArrowLeftRight aria-hidden="true" className="size-4" />
-    </span>
-  )
+  if (isTransfer) {
+    return (
+      <span className="shrink-0 rounded-md bg-muted p-1.5">
+        <ArrowLeftRight aria-hidden="true" className="size-4" />
+      </span>
+    )
+  }
+  // um ícone neutro, para as linhas sem categoria ficarem alinhadas com as outras
+  if (uncategorized) {
+    return (
+      <span className="shrink-0 rounded-md bg-muted p-1.5 text-muted-foreground">
+        <Tag aria-hidden="true" className="size-4" />
+      </span>
+    )
+  }
+  return null
 }
 
 /** O ícone e o nome da categoria, "Transferência" ou "Sem categoria". */

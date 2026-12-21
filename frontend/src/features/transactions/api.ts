@@ -2,7 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { toast } from 'sonner'
 import { apiFetch } from '@/lib/api'
 import { invalidateLedger } from '@/lib/invalidate-ledger'
-import type { Page, Transaction, TransactionFilters } from './types'
+import type { Transaction, TransactionFilters, TransactionPage } from './types'
 
 type CreateTransactionBody = Pick<
   Transaction,
@@ -25,7 +25,9 @@ export const useTransactions = (filters: TransactionFilters) =>
   useQuery({
     queryKey: ['transactions', filters],
     queryFn: () =>
-      apiFetch<Page<Transaction>>(`/transactions?${new URLSearchParams(clean(filters))}`),
+      apiFetch<TransactionPage<Transaction>>(
+        `/transactions?${new URLSearchParams(clean(filters))}`,
+      ),
     placeholderData: keepPreviousData, // não pisca ao paginar
   })
 

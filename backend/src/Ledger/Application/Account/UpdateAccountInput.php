@@ -15,6 +15,13 @@ final readonly class UpdateAccountInput
         /** null não mexe no limite; "" apaga-o. */
         #[Assert\Regex('/^$|^\d{1,15}(\.\d{1,2})?$/D', message: 'Use a decimal such as "1500.00", or "" to remove the limit.')]
         public ?string $creditLimit = null,
+        // null não mexe; "" apaga
+        /** O banco ou o emissor ("CGD", "Visa"). Opcional. */
+        #[Assert\Length(max: 60)] public ?string $institution = null,
+        /** Só nas contas à ordem e de poupança. Os espaços são ignorados. */
+        #[Assert\Iban(message: 'This IBAN is not valid.')] public ?string $iban = null,
+        /** Só nos cartões: os 4 últimos dígitos, nunca o número completo. */
+        #[Assert\Regex('/^(\d{4})?$/D', message: 'Use the last 4 digits of the card.')] public ?string $cardLastDigits = null,
     ) {
     }
 

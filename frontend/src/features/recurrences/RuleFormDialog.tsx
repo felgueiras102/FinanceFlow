@@ -19,7 +19,7 @@ import { Notice } from '@/features/auth/Notice'
 import { applyApiErrors } from '@/features/auth/apply-api-errors'
 import { useCategories } from '@/features/categories/api'
 import { CategoryOptions } from '@/features/categories/CategoryOptions'
-import { KIND_OPTIONS } from '@/features/categories/tree'
+import { ENTRY_KIND_OPTIONS } from '@/features/transactions/types'
 import {
   amountExample,
   amountInput,
@@ -135,7 +135,7 @@ function RuleForm({ rule, onDone }: { rule?: RecurrenceRule; onDone: () => void 
       }
       onDone()
     } catch (e) {
-      applyApiErrors(form, e)
+      applyApiErrors(form, e, undefined, { dateField: 'startDate' })
     }
   })
 
@@ -147,7 +147,7 @@ function RuleForm({ rule, onDone }: { rule?: RecurrenceRule; onDone: () => void 
       {errors.root && <Notice tone="error">{errors.root.message}</Notice>}
       <SegmentedRadio
         label="Tipo"
-        options={KIND_OPTIONS}
+        options={ENTRY_KIND_OPTIONS}
         value={type}
         disabled={editing}
         onValueChange={(next) => {

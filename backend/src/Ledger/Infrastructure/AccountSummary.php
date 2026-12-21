@@ -9,7 +9,8 @@ use Brick\Money\Money;
 /** O que o AccountBalances calcula para uma conta. */
 final readonly class AccountSummary
 {
-    public function __construct(public Money $balance, public int $transactions)
+    /** @param ?string $lastTransactionDate Y-m-d do movimento mais recente; null sem movimentos */
+    public function __construct(public Money $balance, public int $transactions, public ?string $lastTransactionDate = null)
     {
     }
 }

@@ -13,10 +13,11 @@ import type { Account } from '@/features/accounts/types'
 import { Notice } from '@/features/auth/Notice'
 import { applyApiErrors } from '@/features/auth/apply-api-errors'
 import { CategoryOptions } from '@/features/categories/CategoryOptions'
-import { KIND_LABEL, KIND_OPTIONS, type Category } from '@/features/categories/tree'
+import type { Category } from '@/features/categories/tree'
 import { monthlyFrom } from '@/features/recurrences/nextMonth'
 import { amountExample, numericDate, today as todayIn } from '@/lib/format'
 import { ENTRY_OPTIONS, type EntryType } from './entry'
+import { ENTRY_KIND_LABEL, ENTRY_KIND_OPTIONS } from './types'
 import { transactionSchema, type TransactionValues } from './schema'
 
 const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v))
@@ -92,7 +93,7 @@ export function TransactionForm({
       {errors.root && <Notice tone="error">{errors.root.message}</Notice>}
       <SegmentedRadio<EntryType>
         label="Tipo"
-        options={onPickTransfer ? ENTRY_OPTIONS : KIND_OPTIONS}
+        options={onPickTransfer ? ENTRY_OPTIONS : ENTRY_KIND_OPTIONS}
         value={type}
         disabled={editing}
         onValueChange={(next) => {
@@ -134,7 +135,7 @@ export function TransactionForm({
         name="categoryId"
         label="Categoria"
         placeholder="Escolhe uma categoria"
-        help={`Só categorias de ${KIND_LABEL[type].toLowerCase()}.`}
+        help={`Só categorias de ${ENTRY_KIND_LABEL[type].toLowerCase()}.`}
       >
         <CategoryOptions categories={categories} />
       </SelectField>

@@ -29,8 +29,10 @@ final class SessionLifetimeListener
         if (!$event->isMainRequest() || !$request->hasPreviousSession()) {
             return;
         }
-        $authAt = $request->getSession()->get(self::AUTH_AT);
-        if (\is_int($authAt) && time() - $authAt > self::ABSOLUTE_TTL) {
+        $session = $request->getSession();
+        $authAt = $session->get(self::AUTH_AT);
+        $ttl = RememberedSession::isRemembered($session->get(RememberedSession::KEY)) ? RememberedSession::TTL : self::ABSOLUTE_TTL;
+        if (\is_int($authAt) && time() - $authAt > $ttl) {
             $request->getSession()->invalidate();
         }
     }

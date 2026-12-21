@@ -30,6 +30,10 @@ const account = (id: string, name: string, balance: string, archived = false): A
   allocated: '0.00',
   available: '0.00',
   warning: false,
+  institution: null,
+  iban: null,
+  cardLastDigits: null,
+  lastTransactionDate: null,
 })
 
 const transfer = (id: string, rest: Partial<Transfer> = {}): Transfer => ({

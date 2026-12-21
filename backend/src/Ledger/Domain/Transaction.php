@@ -79,6 +79,7 @@ class Transaction implements UserOwned
             throw new \DomainException('Account is archived.');
         }
         self::assertCategoryUsable($category, $type);
+        $account->assertOpenOn($date);
 
         return new self($user, $account, $category, $type, $amount, $date, $description);
     }
@@ -99,6 +100,7 @@ class Transaction implements UserOwned
         if (null !== $category) {
             self::assertCategoryUsable($category, $type);
         }
+        $account->assertOpenOn($date);
         $transaction = new self($user, $account, $category, $type, $amount, $date, $description);
         $transaction->importFingerprint = $fingerprint;
 
@@ -155,6 +157,9 @@ class Transaction implements UserOwned
         if (null !== $category && $category !== $this->category) {
             self::assertCategoryOwner($category, $this->user);
             self::assertCategoryUsable($category, $this->type);
+        }
+        if (null !== $date) {
+            $this->account->assertOpenOn($date);
         }
         if (null !== $amount) {
             self::assertAmount($amount, $this->account);

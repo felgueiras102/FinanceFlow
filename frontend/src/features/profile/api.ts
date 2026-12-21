@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import type { Me } from '@/features/auth/useSession'
 import { apiFetch } from '@/lib/api'
 
 export type Session = {
@@ -45,3 +46,16 @@ export const useRequestPasswordLink = () =>
         body: JSON.stringify({ email }),
       }),
   })
+
+/** "" apaga o nome. A resposta substitui a sessão em cache (o nome aparece no menu e no painel). */
+export function useUpdateName() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (name: string) =>
+      apiFetch<Me>('/me', { method: 'PATCH', body: JSON.stringify({ name }) }),
+    onSuccess: (me) => {
+      qc.setQueryData(['me'], me)
+      toast.success(me.name ? 'Nome guardado' : 'Nome apagado')
+    },
+  })
+}

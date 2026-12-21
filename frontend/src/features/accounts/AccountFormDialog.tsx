@@ -17,6 +17,7 @@ import { SelectItem } from '@/components/ui/select'
 import { Notice } from '@/features/auth/Notice'
 import { applyApiErrors } from '@/features/auth/apply-api-errors'
 import { apiAmount } from '@/lib/amount-field'
+import { ApiError } from '@/lib/api'
 import { currencyLabel, today } from '@/lib/format'
 import { useFormat } from '@/lib/useFormat'
 import { useCreateAccount, useUpdateAccount } from './api'
@@ -53,6 +54,11 @@ export function AccountFormDialog({ account, open, onOpenChange, onCloseAutoFocu
   )
 }
 
+const normalizeIban = (iban: string) => iban.replace(/\s+/g, '').toUpperCase()
+
+/** "PT50000201231234567890154" → "PT50 0002 0123 1234 5678 9015 4", para ler e corrigir. */
+const groupIban = (iban: string) => iban.replace(/(.{4})(?=.)/g, '$1 ')
+
 function AccountForm({ account, onSaved }: { account?: Account; onSaved: () => void }) {
   const { locale, currency, timeZone, amountExample, amountInput } = useFormat()
   const create = useCreateAccount()
@@ -65,11 +71,20 @@ function AccountForm({ account, onSaved }: { account?: Account; onSaved: () => v
       // Ao editar, o saldo inicial não aparece nem é enviado.
       openingBalance: amountExample(0),
       creditLimit: account?.creditLimit ? amountInput(account.creditLimit) : '',
+      institution: account?.institution ?? '',
+      iban: account?.iban ? groupIban(account.iban) : '',
+      cardLastDigits: account?.cardLastDigits ?? '',
     },
   })
-  const isCard = useWatch({ control: form.control, name: 'type' }) === 'CREDIT_CARD'
+  const type = useWatch({ control: form.control, name: 'type' })
+  const isCard = type === 'CREDIT_CARD'
+  const hasIban = type === 'CHECKING' || type === 'SAVINGS'
 
   const onSubmit = form.handleSubmit(async ({ name, type, openingBalance, ...rest }) => {
+    // o que o tipo não mostra vai vazio: a API apaga-o
+    const iban = type === 'CHECKING' || type === 'SAVINGS' ? normalizeIban(rest.iban) : ''
+    const cardLastDigits = type === 'CREDIT_CARD' ? rest.cardLastDigits.trim() : ''
+    const institution = type === 'CASH' ? '' : rest.institution.trim()
     // Fora dos cartões o campo não se vê: a API apaga o limite quando o tipo deixa de ser cartão.
     const creditLimit =
       type === 'CREDIT_CARD' && rest.creditLimit ? apiAmount(rest.creditLimit, locale) : ''
@@ -83,6 +98,10 @@ function AccountForm({ account, onSaved }: { account?: Account; onSaved: () => v
           type,
           // "" apaga o limite; sem o campo, fica como está
           ...(changed && { creditLimit }),
+          // como o limite: só o que mudou ("" apaga)
+          ...(institution !== (account.institution ?? '') && { institution }),
+          ...(iban !== (account.iban ?? '') && { iban }),
+          ...(cardLastDigits !== (account.cardLastDigits ?? '') && { cardLastDigits }),
         })
       } else {
         await create.mutateAsync({
@@ -92,11 +111,18 @@ function AccountForm({ account, onSaved }: { account?: Account; onSaved: () => v
           // o saldo inicial é o de hoje: "quanto tem a conta neste momento"
           openingDate: today(timeZone),
           ...(creditLimit && { creditLimit }),
+          ...(institution && { institution }),
+          ...(iban && { iban }),
+          ...(cardLastDigits && { cardLastDigits }),
         })
       }
       onSaved()
     } catch (e) {
       applyApiErrors(form, e)
+      // só o backend confirma os dígitos de controlo: a mensagem dele vem em inglês
+      if (e instanceof ApiError && e.problem.errors?.iban) {
+        form.setError('iban', { message: 'Este IBAN não é válido. Confirma os dígitos.' })
+      }
     }
   })
 
@@ -127,6 +153,36 @@ function AccountForm({ account, onSaved }: { account?: Account; onSaved: () => v
           label="Limite de crédito (opcional)"
           help="Só para ver quanto já usaste. Podes registar despesas acima dele."
           inputMode="decimal"
+          autoComplete="off"
+        />
+      )}
+      {type !== 'CASH' && (
+        <TextField
+          form={form}
+          name="institution"
+          label={isCard ? 'Emissor (opcional)' : 'Banco (opcional)'}
+          help={isCard ? 'Por exemplo, Visa ou Mastercard.' : 'Por exemplo, CGD.'}
+          autoComplete="off"
+        />
+      )}
+      {hasIban && (
+        <TextField
+          form={form}
+          name="iban"
+          label="IBAN (opcional)"
+          help="Na lista só aparecem os 4 últimos caracteres."
+          autoComplete="off"
+          spellCheck={false}
+        />
+      )}
+      {isCard && (
+        <TextField
+          form={form}
+          name="cardLastDigits"
+          label="Últimos 4 dígitos (opcional)"
+          help="Nunca o número completo do cartão."
+          inputMode="numeric"
+          maxLength={4}
           autoComplete="off"
         />
       )}

@@ -28,7 +28,7 @@ function loginProblem(error: unknown): Problem {
 export function LoginPage() {
   const form = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
-    defaultValues: { email: '', password: '' },
+    defaultValues: { email: '', password: '', rememberMe: false },
   })
   const qc = useQueryClient()
   const navigate = useNavigate()
@@ -91,7 +91,16 @@ export function LoginPage() {
             autoComplete="current-password"
           />
         </fieldset>
-        <div className="text-right">
+        <div className="flex items-center justify-between gap-3">
+          <label className="flex items-center gap-2 text-[0.8125rem]">
+            <input
+              type="checkbox"
+              className="size-4 rounded accent-primary"
+              disabled={locked}
+              {...form.register('rememberMe')}
+            />
+            Manter sessão iniciada
+          </label>
           <AuthLink to="/forgot-password">Esqueceste-te?</AuthLink>
         </div>
         <Button type="submit" className="w-full" disabled={locked || form.formState.isSubmitting}>

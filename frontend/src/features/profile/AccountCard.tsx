@@ -6,6 +6,7 @@ import type { Me } from '@/features/auth/useSession'
 import { waitText } from '@/lib/api'
 import { monthName } from '@/lib/format'
 import { useResendVerification } from './api'
+import { NameForm } from './NameForm'
 import { CardTitle } from './CardTitle'
 
 /** "Conta" (Figma "Perfil"): o email, desde quando existe, e se está verificado. */
@@ -22,11 +23,12 @@ export function AccountCard({ me, locale }: { me: Me; locale: string }) {
           aria-hidden="true"
           className="grid size-14 shrink-0 place-items-center rounded-full bg-accent font-heading text-lg font-semibold text-accent-foreground"
         >
-          {initials(me.email)}
+          {initials(me.name, me.email)}
         </span>
         {/* o email parte-se em vez de cortar; sem espaço, o distintivo passa para baixo */}
         <div className="min-w-48 flex-1">
-          <p className="font-semibold break-all">{me.email}</p>
+          <p className="font-semibold break-all">{me.name ?? me.email}</p>
+          {me.name && <p className="text-sm break-all text-muted-foreground">{me.email}</p>}
           <p className="text-xs text-muted-foreground">
             Conta criada em {monthName(created, locale, 'long')} de {created.slice(0, 4)}
           </p>
@@ -37,6 +39,7 @@ export function AccountCard({ me, locale }: { me: Me; locale: string }) {
           <DotBadge tone="warning">Email por verificar</DotBadge>
         )}
       </div>
+      <NameForm key={me.name ?? ''} name={me.name} />
       {!me.emailVerified && (
         <div className="space-y-2 border-t pt-4">
           <p className="text-sm text-muted-foreground">

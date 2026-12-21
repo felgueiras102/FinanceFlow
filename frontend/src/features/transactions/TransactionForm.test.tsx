@@ -27,6 +27,10 @@ const account = (id: string, archived = false): Account => ({
   allocated: '0.00',
   available: '0.00',
   warning: false,
+  institution: null,
+  iban: null,
+  cardLastDigits: null,
+  lastTransactionDate: null,
 })
 
 const save = () => userEvent.click(screen.getByRole('button', { name: 'Guardar transação' }))
@@ -45,7 +49,7 @@ test('changing the type clears the category and filters the options', async () =
   expect(screen.getByRole('radio', { name: 'Despesa' })).toBeChecked()
   expect(screen.getByRole('combobox', { name: 'Categoria' })).toHaveTextContent('Supermercado')
 
-  await userEvent.click(screen.getByRole('radio', { name: 'Rendimento' }))
+  await userEvent.click(screen.getByRole('radio', { name: 'Receita' }))
   await save()
   expect(
     await screen.findByText('Escolhe uma categoria', { selector: '[role=alert]' }),

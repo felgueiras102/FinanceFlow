@@ -1,3 +1,4 @@
+import { money } from '@/lib/format'
 import type { RecurrenceRule } from './types'
 
 type RuleShape = Pick<RecurrenceRule, 'frequency' | 'intervalCount' | 'dayOfMonth' | 'startDate'>
@@ -20,4 +21,10 @@ export function describeRule(r: RuleShape): string {
     case 'YEARLY':
       return `${n > 1 ? `A cada ${n} anos` : 'Anual'} · ${String(day).padStart(2, '0')}/${r.startDate.slice(5, 7)}`
   }
+}
+
+/** "+ 1 450,00 €" ou "− 34,90 €": o sinal vem do tipo, o montante é sempre positivo. */
+export function signedRuleAmount(rule: RecurrenceRule, locale: string) {
+  const value = rule.type === 'EXPENSE' ? `-${rule.amount}` : rule.amount
+  return `${rule.type === 'INCOME' ? '+ ' : ''}${money(value, locale, rule.currency)}`
 }

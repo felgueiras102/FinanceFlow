@@ -141,9 +141,19 @@ test('shows a message when a filter has nothing', async () => {
   expect(screen.getByText('Não há recorrências pausadas')).toBeInTheDocument()
 })
 
+/** Pausar e Retomar pedem confirmação: carrega no botão do diálogo. */
+async function confirm(title: string, button: string) {
+  const dialog = await screen.findByRole('alertdialog', { name: title })
+  await userEvent.click(within(dialog).getByRole('button', { name: button }))
+}
+
 test('pauses and resumes', async () => {
   renderPage()
   await userEvent.click((await row(/Renda/)).getByRole('button', { name: 'Pausar: Renda' }))
+  const dialog = await screen.findByRole('alertdialog', { name: 'Pausar "Renda"?' })
+  expect(dialog).toHaveAccessibleDescription(/^Mensal, dia 1 · −\s650,00\s€$/)
+  expect(dialog).toHaveTextContent('Deixamos de criar transações a partir de agora.')
+  await confirm('Pausar "Renda"?', 'Pausar')
   const resume = await (await row(/Renda/)).findByRole('button', { name: 'Retomar: Renda' })
   expect((await row(/Renda/)).getByText('Pausada')).toBeInTheDocument()
 
@@ -151,6 +161,10 @@ test('pauses and resumes', async () => {
   expect(await screen.findByRole('tooltip')).toHaveTextContent(RESUME_HINT)
 
   await userEvent.click(resume)
+  expect(await screen.findByRole('alertdialog', { name: 'Retomar "Renda"?' })).toHaveTextContent(
+    'Não criamos as transações do tempo em que esteve em pausa.',
+  )
+  await confirm('Retomar "Renda"?', 'Retomar')
   expect(await (await row(/Renda/)).findByRole('button', { name: 'Pausar: Renda' })).toBeVisible()
   expect(calls('POST')).toEqual([
     ['/recurrence-rules/Renda/pause', undefined],
@@ -164,6 +178,7 @@ test('a rule that already changed in another tab reloads the list', async () => 
   rules = rules.map((r) => (r.id === 'Renda' ? { ...r, status: 'PAUSED' as const } : r))
   vi.mocked(apiFetch).mockRejectedValueOnce(new ApiError({ title: 'Conflict', status: 409 }))
   await userEvent.click(pause)
+  await confirm('Pausar "Renda"?', 'Pausar')
   expect(await (await row(/Renda/)).findByText('Pausada')).toBeInTheDocument()
 })
 
@@ -174,7 +189,7 @@ test('edits only what can change and sends only what changed', async () => {
   const dialog = within(await screen.findByRole('dialog', { name: 'Editar recorrência' }))
   expect(dialog.getByLabelText('Conta')).toBeDisabled()
   expect(dialog.getByLabelText('Frequência')).toHaveValue('Mensal · dia 1')
-  expect(dialog.getByRole('radio', { name: 'Rendimento' })).toBeDisabled()
+  expect(dialog.getByRole('radio', { name: 'Receita' })).toBeDisabled()
   expect(dialog.getByLabelText('Montante')).toHaveValue('650,00')
 
   await userEvent.clear(dialog.getByLabelText('Montante'))
@@ -212,5 +227,6 @@ test('on mobile each rule is a list item with a menu', async () => {
   expect(screen.queryByRole('table')).toBeNull()
   await userEvent.click(item.getByRole('button', { name: 'Ações de Renda' }))
   await userEvent.click(await screen.findByRole('menuitem', { name: 'Pausar' }))
+  await confirm('Pausar "Renda"?', 'Pausar')
   await waitFor(() => expect(calls('POST')).toEqual([['/recurrence-rules/Renda/pause', undefined]]))
 })

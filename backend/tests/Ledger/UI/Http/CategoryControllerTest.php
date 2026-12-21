@@ -110,6 +110,67 @@ final class CategoryControllerTest extends IsolationTestCase
         self::assertCount(1, self::json($client));
     }
 
+    public function testDuplicateNameInTheSamePlaceIsRejected(): void
+    {
+        $client = static::createClient();
+        $alice = $this->createUser();
+        $home = $this->createCategory($client, $alice, 'Casa');
+        $this->createCategory($client, $alice, 'Lazer');
+        $this->createCategory($client, $alice, 'Renda', $home);
+
+        // case, accents and spacing do not make another name
+        foreach ([['name' => ' LAZER ', 'kind' => 'EXPENSE', 'parentId' => null], ['name' => 'renda', 'kind' => 'EXPENSE', 'parentId' => $home]] as $payload) {
+            $this->requestAs($client, $alice, 'POST', self::URI, $payload);
+            self::assertResponseStatusCodeSame(409);
+            self::assertSame('CATEGORY_NAME_TAKEN', self::json($client)['code']);
+        }
+    }
+
+    public function testSameNameElsewhereIsAllowed(): void
+    {
+        $client = static::createClient();
+        $alice = $this->createUser();
+        $home = $this->createCategory($client, $alice, 'Casa');
+        $this->createCategory($client, $alice, 'Outros', $home);
+
+        $this->createCategory($client, $alice, 'Outros');                                // top level
+        $this->createCategory($client, $alice, 'Outros', $this->createCategory($client, $alice, 'Lazer')); // another parent
+        $this->createCategory($client, $alice, 'Outros', null, 'INCOME');                // another kind
+        $this->createCategory($client, $this->createUser(), 'Casa');                     // another user
+        self::assertSame(201, $client->getResponse()->getStatusCode());
+    }
+
+    public function testArchivedCategoryFreesItsName(): void
+    {
+        $client = static::createClient();
+        $alice = $this->createUser();
+        $leisure = $this->createCategory($client, $alice, 'Lazer');
+        $this->requestAs($client, $alice, 'POST', self::URI.'/'.$leisure.'/archive');
+        self::assertResponseIsSuccessful();
+
+        $this->createCategory($client, $alice, 'Lazer');
+        self::assertSame(201, $client->getResponse()->getStatusCode());
+    }
+
+    public function testRenameOrMoveOntoATakenNameIsRejected(): void
+    {
+        $client = static::createClient();
+        $alice = $this->createUser();
+        $home = $this->createCategory($client, $alice, 'Casa');
+        $this->createCategory($client, $alice, 'Renda', $home);
+        $leisure = $this->createCategory($client, $alice, 'Lazer');
+        $rent = $this->createCategory($client, $alice, 'Renda');
+
+        $this->requestAs($client, $alice, 'PATCH', self::URI.'/'.$leisure, ['name' => 'casa']);
+        self::assertResponseStatusCodeSame(409);
+        $this->requestAs($client, $alice, 'PATCH', self::URI.'/'.$rent, ['parentId' => $home]);
+        self::assertResponseStatusCodeSame(409);
+
+        // keeping its own name is not a conflict
+        $this->requestAs($client, $alice, 'PATCH', self::URI.'/'.$leisure, ['name' => 'Lazer']);
+        self::assertResponseIsSuccessful();
+    }
+
     public function testThirdLevelIsRejected(): void
     {
         $client = static::createClient();

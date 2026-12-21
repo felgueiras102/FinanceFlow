@@ -4,6 +4,8 @@ import { apiFetch, ApiError, refreshCsrfToken } from '@/lib/api'
 export type Me = {
   id: string
   email: string
+  /** Opcional: para cumprimentar e para as iniciais do avatar. */
+  name: string | null
   emailVerified: boolean
   timezone: string
   locale: string

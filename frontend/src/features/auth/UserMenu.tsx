@@ -45,7 +45,7 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
           variant="ghost"
           size={compact ? 'icon' : 'default'}
           // em telemóvel só há o avatar; com o email à vista, o nome é o texto do botão (WCAG 2.5.3)
-          aria-label={compact ? me?.email : undefined}
+          aria-label={compact ? (me?.name ?? me?.email) : undefined}
           className={cn(
             'hover:bg-sidebar-accent hover:text-white focus-visible:ring-sidebar-ring focus-visible:ring-offset-0 aria-expanded:bg-sidebar-accent aria-expanded:text-white dark:hover:bg-sidebar-accent',
             !compact &&
@@ -56,11 +56,11 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
             aria-hidden="true"
             className="grid size-8 shrink-0 place-items-center rounded-full bg-[#ddefe5] text-xs font-semibold text-[#0f5a43]"
           >
-            {initials(me?.email ?? '')}
+            {initials(me?.name, me?.email ?? '')}
           </span>
           {!compact && (
             <span className="min-w-0 text-left leading-tight group-data-[collapsible=icon]:hidden">
-              <span className="block truncate text-[0.8125rem]">{me?.email}</span>
+              <span className="block truncate text-[0.8125rem]">{me?.name ?? me?.email}</span>
               <span className="block text-xs font-normal text-sidebar-foreground">
                 Conta pessoal
               </span>

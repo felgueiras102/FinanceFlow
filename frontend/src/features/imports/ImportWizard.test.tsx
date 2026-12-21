@@ -67,6 +67,8 @@ test('UPLOADED: maps the columns guessed from the header and goes on to the revi
   renderImports('/imports/0193f0a0-1c2d-7e3f-8a4b-5c6d7e8f9a01')
 
   expect(await screen.findByText('Passo 2 de 4 · diz-nos o que é cada coluna')).toBeInTheDocument()
+  // 3 linhas no ficheiro, a primeira é o cabeçalho
+  expect(screen.getByText('Mostramos as primeiras 2 linhas.')).toBeInTheDocument()
   const steps = within(screen.getByRole('list', { name: 'Passos' }))
   expect(steps.getByText('Carregar ficheiro')).toHaveTextContent('(concluído)')
   expect(steps.getByRole('listitem', { current: 'step' })).toHaveTextContent('Mapear colunas')

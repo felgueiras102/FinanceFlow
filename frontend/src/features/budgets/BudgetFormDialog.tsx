@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { LockedField } from '@/components/LockedField'
 import { SelectField } from '@/components/SelectField'
 import { TextField } from '@/components/TextField'
@@ -30,8 +30,9 @@ import { CategoryOptions } from '@/features/categories/CategoryOptions'
 import type { Category } from '@/features/categories/tree'
 import { apiAmount } from '@/lib/amount-field'
 import { ApiError } from '@/lib/api'
-import { amountExample, amountInput, currencySymbol } from '@/lib/format'
+import { amountExample, amountInput, currencySymbol, money, parseAmount } from '@/lib/format'
 import { useCreateBudget, useDeleteBudget, useUpdateBudget } from './api'
+import { BudgetRow } from './BudgetRow'
 import { monthLabel } from './month'
 import { budgetSchema, type BudgetValues } from './schema'
 import type { Budget } from './types'
@@ -68,6 +69,19 @@ export function BudgetFormDialog({ open, onOpenChange, onCloseAutoFocus, ...prop
       </DialogContent>
     </Dialog>
   )
+}
+
+/** O orçamento como fica com `limit` (decimal da API). Sem um limite válido e positivo, null. */
+function previewWith(budget: Budget, limit: string | null): Budget | null {
+  if (limit === null || !(Number(limit) > 0)) return null
+  const remaining = Number(limit) - Number(budget.spent)
+  return {
+    ...budget,
+    limit,
+    remaining: remaining.toFixed(2),
+    // como a API: arredondado ao inteiro
+    percent: Math.round((Number(budget.spent) * 100) / Number(limit)),
+  }
 }
 
 type FormProps = Omit<Props, 'open' | 'onOpenChange' | 'onCloseAutoFocus'> & {
@@ -108,6 +122,8 @@ function BudgetForm({ budget, month, budgets, categories, locale, currency, onDo
   })
 
   const { errors, isSubmitting } = form.formState
+  const typed = useWatch({ control: form.control, name: 'limit' })
+  const preview = budget && previewWith(budget, parseAmount(typed, locale))
 
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-4">
@@ -140,8 +156,17 @@ function BudgetForm({ budget, month, budgets, categories, locale, currency, onDo
         autoComplete="off"
         placeholder={amountExample(0, locale)}
         suffix={currencySymbol(currency, locale)}
+        help={budget ? `Era ${money(budget.limit, locale, budget.currency)}.` : undefined}
       />
-      <Notice tone="info">O gasto inclui as subcategorias.</Notice>
+      {preview ? (
+        // o mesmo cálculo que a lista vai mostrar depois de guardar
+        <section aria-label="Com este limite" className="rounded-lg bg-muted/60 p-3">
+          <h3 className="mb-2 text-xs font-medium text-muted-foreground">Com este limite</h3>
+          <BudgetRow budget={preview} locale={locale} />
+        </section>
+      ) : (
+        <Notice tone="info">O gasto inclui as subcategorias.</Notice>
+      )}
       <DialogFooter className="m-0 border-0 bg-transparent p-0 pt-2">
         {budget && (
           <AlertDialog>

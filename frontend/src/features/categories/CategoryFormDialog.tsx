@@ -17,6 +17,7 @@ import {
 import { SelectItem } from '@/components/ui/select'
 import { Notice } from '@/features/auth/Notice'
 import { applyApiErrors } from '@/features/auth/apply-api-errors'
+import { problemCode } from '@/lib/api'
 import { useCreateCategory, useUpdateCategory } from './api'
 import { KIND_LABEL, KIND_OPTIONS, parentOptions, type Category, type CategoryKind } from './tree'
 
@@ -98,6 +99,14 @@ function CategoryForm({
       }
       onSaved()
     } catch (e) {
+      if (problemCode(e) === 'CATEGORY_NAME_TAKEN') {
+        form.setError('name', {
+          message: values.parentId
+            ? 'Já existe uma subcategoria com este nome aqui.'
+            : 'Já existe uma categoria com este nome.',
+        })
+        return
+      }
       applyApiErrors(form, e)
     }
   })

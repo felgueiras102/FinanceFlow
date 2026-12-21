@@ -14,25 +14,36 @@ function numberFormat(locale: string, options: Intl.NumberFormatOptions) {
   return format
 }
 
+/**
+ * O sinal dos negativos como no Figma e no SignedAmount: "− 412,80 €" (U+2212 e um espaço que não
+ * parte a linha), e não o "-412,80 €" do Intl. Um valor que arredonda para zero fica sem sinal.
+ */
+function withSign(n: number, format: (abs: number) => string) {
+  const text = format(Math.abs(n))
+  return n < 0 && /[1-9]/.test(text) ? `\u2212\u00a0${text}` : text
+}
+
 /** Só para mostrar: os valores que vão para a API continuam strings. */
 export function money(value: string | number, locale: string, currency: string) {
-  return numberFormat(locale, {
+  const format = numberFormat(locale, {
     style: 'currency',
     currency,
     // o pt-PT só separa os milhares a partir de 10 000
     useGrouping: 'always',
-  }).format(Number(value))
+  })
+  return withSign(Number(value), (abs) => format.format(abs))
 }
 
 /** Como money(), mas sem cêntimos quando o valor é inteiro ("168 €", "16,50 €"). Para listas compactas. */
 export function moneyCompact(value: string | number, locale: string, currency: string) {
   const n = Number(value)
-  return numberFormat(locale, {
+  const format = numberFormat(locale, {
     style: 'currency',
     currency,
     useGrouping: 'always',
     ...(Number.isInteger(n) && { minimumFractionDigits: 0, maximumFractionDigits: 0 }),
-  }).format(n)
+  })
+  return withSign(n, (abs) => format.format(abs))
 }
 
 /** "38,6": sempre `digits` casas decimais. */
@@ -130,4 +141,10 @@ export const numericDate = (date: string, locale: string) =>
 export function currencyLabel(code: string, locale: string) {
   const name = new Intl.DisplayNames(bcp47(locale), { type: 'currency' }).of(code) ?? code
   return `${code} · ${name[0].toUpperCase()}${name.slice(1)} (${currencySymbol(code, locale)})`
+}
+
+/** "2026-03-01" + (−1) → "2026-02-28". Em UTC, para não depender do fuso do browser. */
+export function addDays(date: string, days: number) {
+  const [y, m, d] = date.split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10)
 }

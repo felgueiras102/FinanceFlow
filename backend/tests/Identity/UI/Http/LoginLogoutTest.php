@@ -44,6 +44,44 @@ final class LoginLogoutTest extends WebTestCase
         self::assertResponseStatusCodeSame(401);
     }
 
+    public function testKeepSignedInMakesTheSessionCookiePersistent(): void
+    {
+        $client = static::createClient();
+        $email = self::registerUser($client);
+
+        $client->jsonRequest('POST', '/api/v1/auth/login', ['email' => $email, 'password' => self::PASSWORD, 'rememberMe' => true]);
+        self::assertResponseIsSuccessful();
+        self::assertGreaterThan(time() + 29 * 86400, self::sessionCookieExpiry($client));
+
+        // cada pedido renova o prazo
+        $client->request('GET', '/api/v1/me');
+        self::assertResponseIsSuccessful();
+        self::assertGreaterThan(time() + 29 * 86400, self::sessionCookieExpiry($client));
+    }
+
+    public function testWithoutKeepSignedInTheCookieEndsWithTheBrowser(): void
+    {
+        $client = static::createClient();
+        $email = self::registerUser($client);
+
+        $client->jsonRequest('POST', '/api/v1/auth/login', ['email' => $email, 'password' => self::PASSWORD, 'rememberMe' => false]);
+        self::assertResponseIsSuccessful();
+        self::assertSame(0, self::sessionCookieExpiry($client));
+    }
+
+    /** O prazo do cookie de sessão da última resposta; 0 é "até fechar o browser". */
+    private static function sessionCookieExpiry(KernelBrowser $client): int
+    {
+        $name = $client->getRequest()->getSession()->getName();
+        foreach ($client->getResponse()->headers->getCookies() as $cookie) {
+            if ($cookie->getName() === $name) {
+                return $cookie->getExpiresTime();
+            }
+        }
+
+        return 0;
+    }
+
     public function testWrongPasswordReturnsGeneric401(): void
     {
         $client = static::createClient();

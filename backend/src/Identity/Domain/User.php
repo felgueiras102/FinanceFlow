@@ -18,6 +18,8 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
 {
     #[ORM\Id, ORM\Column(type: UuidType::NAME)] private Uuid $id;
     #[ORM\Column(length: 180)] private string $email;
+    // opcional: só para cumprimentar ("Olá, Ana") e para as iniciais do avatar
+    #[ORM\Column(length: 100, nullable: true)] private ?string $name = null;
     #[ORM\Column] private string $passwordHash;
     #[ORM\Column(length: 20)] private string $status = 'ACTIVE';
     #[ORM\Column(nullable: true)] private ?\DateTimeImmutable $emailVerifiedAt = null;
@@ -48,6 +50,18 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function getEmail(): string
     {
         return $this->email;
+    }
+
+    public function getName(): ?string
+    {
+        return $this->name;
+    }
+
+    /** Um nome vazio apaga o nome. */
+    public function rename(?string $name): void
+    {
+        $name = null === $name ? null : trim(preg_replace('/\s+/u', ' ', $name) ?? '');
+        $this->name = '' === $name ? null : $name;
     }
 
     public function getStatus(): string

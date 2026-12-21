@@ -55,6 +55,19 @@ final class RegisterControllerTest extends WebTestCase
         self::assertArrayNotHasKey('passwordHash', $body);
     }
 
+    public function testRegisteringLogsInAndKeepsTheName(): void
+    {
+        $client = static::createClient();
+        $client->jsonRequest('POST', '/api/v1/auth/register', self::payload(['name' => '  Ana   Silva ']));
+        self::assertResponseStatusCodeSame(201);
+
+        // a sessão já está aberta: segue para o painel sem novo login
+        $client->request('GET', '/api/v1/me');
+        self::assertResponseIsSuccessful();
+        self::assertSame('Ana Silva', self::json($client)['name']);
+        self::assertFalse(self::json($client)['emailVerified']);
+    }
+
     public function testDuplicateEmailIgnoringCaseReturns409(): void
     {
         $client = static::createClient();

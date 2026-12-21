@@ -13,6 +13,7 @@ use App\Ledger\Application\Category\UpdateCategoryInput;
 use App\Ledger\Domain\Category;
 use App\Ledger\Domain\CategoryKind;
 use App\Ledger\Infrastructure\CategoryRepository;
+use App\Shared\UI\Http\CodedConflict;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -42,6 +43,7 @@ final class CategoryController extends AbstractController
     public function create(#[CurrentUser] User $user, #[MapRequestPayload] CreateCategoryInput $in): JsonResponse
     {
         $category = new Category($user, $in->name, CategoryKind::from($in->kind), $this->parent($in->parentId, $user));
+        $this->assertNameFree($category, $user);
         $this->em->persist($category);
         $this->em->flush();
 
@@ -65,6 +67,7 @@ final class CategoryController extends AbstractController
         if ($request->getPayload()->has('parentId')) {
             $category->moveTo($this->parent($in->parentId, $user));
         }
+        $this->assertNameFree($category, $user);
         $this->em->flush();
 
         return $this->json(CategoryOutput::from($category));
@@ -78,6 +81,14 @@ final class CategoryController extends AbstractController
         $target = null === $in->reassignToCategoryId ? null : $this->get(Uuid::fromString($in->reassignToCategoryId), $user);
 
         return $this->json(['archived' => true, 'movedTransactions' => $archive($category, $target, $user)]);
+    }
+
+    /** Two active categories with the same name side by side cannot be told apart in the lists. */
+    private function assertNameFree(Category $category, User $user): void
+    {
+        if ($this->categories->nameTaken($user, $category->getKind(), $category->getParent(), $category->getName(), $category)) {
+            throw new CodedConflict('CATEGORY_NAME_TAKEN', 'A category with this name already exists here.');
+        }
     }
 
     private function parent(?string $id, User $user): ?Category

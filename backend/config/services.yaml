@@ -30,4 +30,5 @@ services:
     Symfony\Component\HttpFoundation\Session\Storage\Handler\PdoSessionHandler:
         arguments:
             - '%env(DATABASE_URL)%'
-            - { db_table: sessions, lock_mode: 1 }
+            # as sessões "Manter sessão iniciada" duram mais (App\Identity\UI\Http\RememberedSession)
+            - { db_table: sessions, lock_mode: 1, ttl: !closure '@App\Identity\UI\Http\RememberedSession' }

@@ -5,9 +5,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Notice } from '@/features/auth/Notice'
 import { useFormat } from '@/lib/useFormat'
 import { useIsMobile } from '@/hooks/use-mobile'
-import { today as todayIn } from '@/lib/format'
+import { money, today as todayIn } from '@/lib/format'
 import { useReturnFocus } from '@/lib/use-return-focus'
 import { useRecurrenceRules } from './api'
+import { next30Days } from './forecast'
 import { RecurrencesList, RecurrencesTable } from './RecurrencesTable'
 import { RuleFormDialog } from './RuleFormDialog'
 import type { RecurrenceRule, RecurrenceStatus } from './types'
@@ -36,6 +37,11 @@ export function RecurrencesPage() {
 
   const { locale, timeZone } = useFormat()
   const today = todayIn(timeZone)
+
+  const forecast = (list: RecurrenceRule[]) => {
+    const total = next30Days(list, today)
+    return `${total > 0 ? '+ ' : ''}${money(total, locale, list[0].currency)}`
+  }
 
   const openCreate = (event: { currentTarget: HTMLButtonElement }) => {
     openerRef.current = event.currentTarget
@@ -90,7 +96,9 @@ export function RecurrencesPage() {
         <div>
           <h1 className="text-3xl font-semibold">Recorrências</h1>
           <p className="text-sm text-muted-foreground">
-            Transações que se repetem e são criadas por nós
+            {rules?.length
+              ? `${rules.length === 1 ? '1 regra' : `${rules.length} regras`} · próximos 30 dias: ${forecast(rules)}`
+              : 'Transações que se repetem e são criadas por nós'}
           </p>
         </div>
         {newButton()}

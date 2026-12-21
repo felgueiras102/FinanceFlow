@@ -20,6 +20,7 @@ import {
 import type { Account } from '@/features/accounts/types'
 import type { Category } from '@/features/categories/tree'
 import { useReturnFocus } from '@/lib/use-return-focus'
+import { useFormat } from '@/lib/useFormat'
 import { useReverseTransaction } from './api'
 import { TransactionFormDialog } from './TransactionFormDialog'
 import type { Transaction } from './types'
@@ -38,6 +39,13 @@ export function TransactionActions({ transaction, accounts, categories, variant 
   const reverse = useReverseTransaction()
   const name = transaction.description || 'transação sem descrição'
   const onOpenChange = (open: boolean) => !open && setDialog(null)
+  const { money } = useFormat()
+  const account = accounts.find((a) => a.id === transaction.accountId)
+  // o estorno é o movimento contrário: devolve uma despesa, tira uma receita
+  const entering = transaction.type === 'EXPENSE' || transaction.type === 'TRANSFER_OUT'
+  const after = account
+    ? Number(account.balance) + (entering ? 1 : -1) * Number(transaction.amount)
+    : null
 
   return (
     <>
@@ -95,10 +103,27 @@ export function TransactionActions({ transaction, accounts, categories, variant 
           <AlertDialogHeader>
             <AlertDialogTitle>Estornar esta transação?</AlertDialogTitle>
             <AlertDialogDescription>
-              É criada uma transação de sentido contrário com o mesmo valor; a original fica marcada
-              como estornada.
+              Criamos uma transação contrária, com a data de hoje. As duas ficam na lista, para o
+              histórico estar sempre completo.
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {account && after !== null && (
+            <dl className="divide-y rounded-lg bg-muted/60 px-4 text-sm">
+              <div className="flex justify-between gap-4 py-2.5">
+                <dt className="text-muted-foreground">Saldo da {account.name} agora</dt>
+                <dd className="font-medium tabular-nums">
+                  {money(account.balance, account.currency)}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-4 py-2.5">
+                <dt className="text-muted-foreground">Depois do estorno</dt>
+                <dd className="font-semibold tabular-nums">{money(after, account.currency)}</dd>
+              </div>
+            </dl>
+          )}
+          <p className="text-sm text-muted-foreground">
+            Só podes estornar uma vez. Nenhuma das duas conta para orçamentos e relatórios.
+          </p>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
             <AlertDialogAction variant="destructive" onClick={() => reverse.mutate(transaction.id)}>

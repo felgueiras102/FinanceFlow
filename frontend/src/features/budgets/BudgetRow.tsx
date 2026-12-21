@@ -34,7 +34,7 @@ export function BudgetRow({ budget, locale, onEdit }: Props) {
   return (
     <div
       className={cn(
-        'relative',
+        'group relative',
         onEdit &&
           '-mx-2 rounded-md px-2 py-1.5 hover:bg-muted/50 has-focus-visible:ring-3 has-focus-visible:ring-ring/50',
       )}
@@ -50,7 +50,8 @@ export function BudgetRow({ budget, locale, onEdit }: Props) {
               type="button"
               onClick={onEdit}
               aria-label={`Editar orçamento de ${name}`}
-              className="truncate text-left text-sm font-medium outline-none after:absolute after:inset-0 after:rounded-md"
+              // a linha toda abre a edição: o cursor e o sublinhado dizem-no
+              className="cursor-pointer truncate text-left text-sm font-medium underline-offset-2 outline-none group-hover:underline after:absolute after:inset-0 after:rounded-md"
             >
               {name}
             </button>

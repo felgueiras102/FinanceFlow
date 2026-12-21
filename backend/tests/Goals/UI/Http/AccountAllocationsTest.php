@@ -65,6 +65,16 @@ final class AccountAllocationsTest extends LedgerTestCase
         self::assertSame(['balance' => '100.00', 'allocated' => '0.00', 'available' => '100.00', 'warning' => false], $this->allocationOf($client, $alice, $account));
     }
 
+    public function testNegativeBalanceWithNothingReservedIsNotAWarning(): void
+    {
+        $client = static::createClient();
+        $alice = $this->createUser();
+        // um cartão de crédito em dívida, sem contribuições para objetivos
+        $card = $this->createAccount($client, $alice, ['name' => 'Cartão', 'openingBalance' => '-200.00']);
+
+        self::assertSame(['balance' => '-200.00', 'allocated' => '0.00', 'available' => '-200.00', 'warning' => false], $this->allocationOf($client, $alice, $card));
+    }
+
     public function testAchievedGoalsStillCount(): void
     {
         $client = static::createClient();
