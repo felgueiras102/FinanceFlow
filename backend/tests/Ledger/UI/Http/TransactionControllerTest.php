@@ -43,6 +43,7 @@ final class TransactionControllerTest extends LedgerTestCase
             'reversalOfId' => null,
             'transferId' => null,
             'origin' => 'MANUAL',
+            'counterpartAccountId' => null,
         ], $created);
 
         $this->requestAs($client, $alice, 'GET', self::URI.'/'.$created['id']);

@@ -164,6 +164,25 @@ final class AccountControllerTest extends IsolationTestCase
         self::assertTrue($accounts[0]['archived']);
     }
 
+    public function testTheListKeepsTheOrderInWhichTheAccountsWereCreated(): void
+    {
+        $client = static::createClient();
+        $alice = $this->createUser();
+        // de propósito fora da ordem alfabética
+        $names = ['Conta à ordem', 'Poupança', 'Cartão de crédito', 'Carteira'];
+        $ids = [];
+        foreach ($names as $name) {
+            $ids[] = $this->createAccount($client, $alice, ['name' => $name]);
+        }
+        // as arquivadas não mudam de lugar
+        $this->requestAs($client, $alice, 'POST', self::URI.'/'.$ids[1].'/archive');
+
+        $this->requestAs($client, $alice, 'GET', self::URI.'?includeArchived=true');
+        self::assertSame($names, array_column(self::json($client), 'name'));
+        $this->requestAs($client, $alice, 'GET', self::URI);
+        self::assertSame(['Conta à ordem', 'Cartão de crédito', 'Carteira'], array_column(self::json($client), 'name'));
+    }
+
     public function testAccountsCannotBeDeleted(): void
     {
         $client = static::createClient();

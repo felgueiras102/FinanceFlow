@@ -44,8 +44,14 @@ final class TransactionRepository extends ServiceEntityRepository implements Has
     /** @return Paginator<Transaction> */
     public function search(User $user, TransactionFilter $filter): Paginator
     {
-        $qb = $this->filtered($user, $filter)
-            ->orderBy(self::SORT[$filter->sort], $filter->direction)
+        $qb = $this->filtered($user, $filter);
+        // Sem conta nem tipo escolhidos, uma transferência é uma linha só ("Conta à ordem → Poupança"):
+        // fica a perna de saída. O saldo do período (netOf) continua a contar as duas.
+        if (!$filter->accountId && !$filter->type) {
+            $qb->andWhere('t.transfer IS NULL OR t.type <> :transferIn')
+                ->setParameter('transferIn', TransactionType::TRANSFER_IN);
+        }
+        $qb->orderBy(self::SORT[$filter->sort], $filter->direction)
             ->addOrderBy('t.id', 'DESC')   // desempate: ordem estável entre páginas
             ->setFirstResult(($filter->page - 1) * $filter->limit)
             ->setMaxResults($filter->limit);

@@ -3,6 +3,7 @@ import { ApiError, SESSION_EXPIRED, type Problem } from '@/lib/api'
 import { dateRangePhrase, fileSize, uploadedAt } from './format'
 import {
   confirmError,
+  discardError,
   fileProblem,
   importConflict,
   mappingError,
@@ -162,6 +163,12 @@ describe('uploadProblem', () => {
     expect(fileError('FILE_BINARY').description).toBe(
       'extrato.csv não é um ficheiro de texto CSV. Descarrega o extrato em CSV no site do banco.',
     )
+    // HTML numa descrição: recusado, mas sem dizer que o ficheiro é binário
+    expect(fileError('FILE_NOT_CSV')).toEqual({
+      title: 'Este ficheiro tem conteúdo que não aceitamos',
+      description:
+        'extrato.csv tem HTML ou código (por exemplo, "<script>"), que não aparece num extrato do banco. Descarrega o extrato outra vez em CSV, ou retira essas linhas.',
+    })
     expect(fileError('FILE_EMPTY').title).toBe('O ficheiro está vazio')
     expect(fileError('FILE_TOO_LARGE').title).toBe('O ficheiro é demasiado grande')
     expect(fileError('FILE_MISSING').title).toBe('Falta o ficheiro')
@@ -293,6 +300,22 @@ describe('import conflict codes', () => {
     expect(rowActionError(coded('CSRF_INVALID', 403))).toBe(SESSION_EXPIRED)
     expect(rowActionError(new Error('x'))).toBe(
       'Não foi possível guardar a alteração. Tenta de novo.',
+    )
+  })
+})
+
+describe('discardError', () => {
+  test('says why the import could not be discarded', () => {
+    expect(discardError(api({ status: 409, code: 'IMPORT_ALREADY_CONFIRMED' }))).toBe(
+      'Esta importação já foi confirmada e as transações estão na conta. Já não pode ser descartada.',
+    )
+    expect(discardError(api({ status: 404 }))).toBe('Esta importação já não existe.')
+    expect(discardError(api({ status: 403, code: 'CSRF_INVALID' }))).toBe(SESSION_EXPIRED)
+    expect(discardError(api({ status: 500 }))).toBe(
+      'Não foi possível descartar a importação. Tenta de novo.',
+    )
+    expect(discardError(new Error('x'))).toBe(
+      'Não foi possível descartar a importação. Tenta de novo.',
     )
   })
 })

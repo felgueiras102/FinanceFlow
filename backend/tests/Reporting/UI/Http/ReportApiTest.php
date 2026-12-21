@@ -6,6 +6,7 @@ namespace App\Tests\Reporting\UI\Http;
 
 use App\Identity\Domain\User;
 use App\Tests\Ledger\UI\Http\LedgerTestCase;
+use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\Clock\Test\ClockSensitiveTrait;
@@ -247,6 +248,27 @@ final class ReportApiTest extends LedgerTestCase
                 ['categoryId' => $ids['renda'], 'name' => 'Renda', 'total' => '100.00', 'percent' => '22.2'],
             ]],
             ['categoryId' => $ids['lazer'], 'name' => 'Lazer', 'total' => '150.00', 'percent' => '33.3', 'children' => []],
+        ], $report['items']);
+    }
+
+    public function testCategoriesIncludeUncategorizedTransactionsSoTheTotalMatchesTheSummary(): void
+    {
+        $ids = $this->scenario();
+        // uma despesa sem categoria, como as que vêm da importação de CSV
+        $uncategorized = $this->createExpense($this->client, $this->alice, $ids['main'], $ids['lazer'], ['amount' => '120.00', 'date' => '2026-11-25']);
+        self::getContainer()->get(Connection::class)->executeStatement('UPDATE transaction SET category_id = NULL WHERE id = ?', [$uncategorized]);
+
+        // novembro: Casa 300 (200 + Renda 100), sem categoria 120; total 420. 300/420 = 71.43 → 71.4; 100/420 = 23.81 → 23.8; 120/420 = 28.57 → 28.6
+        $report = $this->get('/api/v1/reports/categories?from=2026-11-01&to=2026-11-30');
+
+        self::assertSame('420.00', $report['total']);
+        // o total das categorias bate certo com o KPI "Despesas" do resumo
+        self::assertSame(['income' => '1000.00', 'expense' => '420.00', 'net' => '580.00'], $this->get('/api/v1/reports/summary?from=2026-11-01&to=2026-11-30')['current']);
+        self::assertSame([
+            ['categoryId' => $ids['casa'], 'name' => 'Casa', 'total' => '300.00', 'percent' => '71.4', 'children' => [
+                ['categoryId' => $ids['renda'], 'name' => 'Renda', 'total' => '100.00', 'percent' => '23.8'],
+            ]],
+            ['categoryId' => null, 'name' => null, 'total' => '120.00', 'percent' => '28.6', 'children' => []],
         ], $report['items']);
     }
 

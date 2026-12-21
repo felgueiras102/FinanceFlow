@@ -174,7 +174,7 @@ export function TransactionForm({
           </Button>
         )}
         <Button type="submit" disabled={isSubmitting}>
-          {editing ? 'Guardar' : 'Guardar transação'}
+          {editing ? 'Guardar alterações' : 'Guardar transação'}
         </Button>
       </DialogFooter>
     </form>

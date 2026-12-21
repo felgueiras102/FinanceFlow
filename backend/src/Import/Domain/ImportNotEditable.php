@@ -6,7 +6,7 @@ namespace App\Import\Domain;
 
 /**
  * The import is in a state that does not allow the change. The API answers 409, with the
- * problem code: IMPORT_EXPIRED, IMPORT_NOT_MAPPED or IMPORT_NOT_EDITABLE.
+ * problem code: IMPORT_EXPIRED, IMPORT_NOT_MAPPED, IMPORT_ALREADY_CONFIRMED or IMPORT_NOT_EDITABLE.
  */
 final class ImportNotEditable extends \DomainException
 {

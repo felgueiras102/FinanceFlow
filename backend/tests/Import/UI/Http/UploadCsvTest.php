@@ -112,6 +112,37 @@ final class UploadCsvTest extends ImportTestCase
         self::assertSame('FILE_BINARY', self::json($client)['code']);
     }
 
+    /** PDF and xlsx (a zip) are not text/*: refused before the content is read. */
+    public function testPdfAndSpreadsheetAreRejected(): void
+    {
+        [$client, $user, $accountId] = $this->verifiedUserWithAccount();
+
+        foreach (["%PDF-1.4\n%\xE2\xE3\xCF\xD3\n1 0 obj\n<< /Type /Catalog >>\nendobj\n", "PK\x03\x04\x14\x00\x06\x00".random_bytes(512)] as $content) {
+            $this->upload($client, $user, $accountId, $content, 'extrato.csv');
+
+            self::assertResponseStatusCodeSame(422);
+            self::assertSame('FILE_BINARY', self::json($client)['code']);
+        }
+    }
+
+    /**
+     * libmagic reports text/html for this file. It is still a valid CSV: the description is text,
+     * escaped by React when shown, and by CsvSafe when exported.
+     */
+    /** HTML in a description is refused (MaliciousUploadTest), but as "not CSV", not as "binary". */
+    public function testHtmlInADescriptionIsRefusedAsNotCsvRatherThanBinary(): void
+    {
+        [$client, $user, $accountId] = $this->verifiedUserWithAccount();
+        $csv = "Data;Descrição;Valor\r\n"
+            ."01/12/2026;<script>alert(1)</script>;-45,20\r\n";
+        self::assertStringStartsWith('text/html', (string) (new \finfo(\FILEINFO_MIME_TYPE))->buffer($csv), 'the case this test is about');
+
+        $this->upload($client, $user, $accountId, $csv);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertSame('FILE_NOT_CSV', self::json($client)['code']);
+    }
+
     public function testFileOver5MbIsRejected(): void
     {
         [$client, $user, $accountId] = $this->verifiedUserWithAccount();

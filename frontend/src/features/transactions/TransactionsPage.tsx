@@ -28,7 +28,9 @@ const SORT_LABEL: Record<string, string> = {
 
 export function TransactionsPage() {
   const isMobile = useIsMobile()
-  const { filters, update, clear } = useTransactionFilters()
+  const { locale, timeZone, currency } = useFormat()
+  const today = todayIn(timeZone)
+  const { filters, defaultPeriod, update, clear } = useTransactionFilters(today)
   const [creating, setCreating] = useState(false)
   const { opener, onCloseAutoFocus } = useReturnFocus<HTMLButtonElement>()
   const { data, isError, isFetching, isPlaceholderData, refetch } = useTransactions(filters)
@@ -36,12 +38,11 @@ export function TransactionsPage() {
   const accounts = useAccounts(true)
   const categories = useCategories(true)
 
-  const { locale, timeZone, currency } = useFormat()
-  const today = todayIn(timeZone)
   const shared = { accounts: accounts.data ?? [], categories: categories.data ?? [], locale, today }
   const month = fullMonthName(filters, locale, today)
-  const { page: _page, sort: _sort, direction: _direction, ...active } = filters
-  const isFiltered = Object.values(active).some(Boolean)
+  // o mês atual, quando é só o período por omissão, não conta como filtro escolhido
+  const { page: _page, sort: _sort, direction: _direction, from, to, ...others } = filters
+  const isFiltered = Object.values(others).some(Boolean) || (!defaultPeriod && !!(from || to))
 
   function summary() {
     if (!data) return undefined
@@ -81,6 +82,19 @@ export function TransactionsPage() {
               action={
                 <Button variant="outline" onClick={clear}>
                   Limpar filtros
+                </Button>
+              }
+            />
+          ) : defaultPeriod ? (
+            <EmptyState
+              title={`Sem transações em ${month}`}
+              description="Os movimentos de outros meses estão em «Todo o período»."
+              action={
+                <Button
+                  variant="outline"
+                  onClick={() => update({ from: undefined, to: undefined })}
+                >
+                  Ver todo o período
                 </Button>
               }
             />

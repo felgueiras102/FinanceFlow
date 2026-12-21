@@ -254,7 +254,7 @@ Todas as rotas privadas exigem autenticação. Paginação consistente (`page`, 
 | GET/POST | `/api/v1/accounts` | Listar/criar contas |
 | GET/PATCH/DELETE | `/api/v1/accounts/{id}` | Consultar/editar/arquivar conta |
 | GET/POST | `/api/v1/categories` | Listar/criar categorias |
-| GET/POST | `/api/v1/transactions` | Listar/criar transações |
+| GET/POST | `/api/v1/transactions` | Listar/criar transações (sem `accountId` nem `type`, uma transferência é uma linha só: a perna de saída; as pernas trazem `counterpartAccountId`, a outra conta) |
 | GET/PATCH/DELETE | `/api/v1/transactions/{id}` | Consultar/editar/estornar |
 | POST | `/api/v1/transfers` | Criar transferência atómica |
 | GET/POST | `/api/v1/budgets` | Consultar/criar orçamentos |
@@ -267,13 +267,14 @@ Todas as rotas privadas exigem autenticação. Paginação consistente (`page`, 
 | PATCH | `/api/v1/imports/{id}/rows/{rowId}` | Forçar, ignorar ou desfazer o forçar de uma linha (`force`, `skip`, `unforce`) |
 | PUT | `/api/v1/imports/{id}/rows/{rowId}/category` | Mudar ou limpar a categoria de uma linha |
 | POST | `/api/v1/imports/{id}/confirm` | Confirmar importação (idempotente) |
+| DELETE | `/api/v1/imports/{id}` | Descartar uma importação por confirmar (apaga o lote e as linhas; `409` se já foi confirmada) |
 | POST | `/api/v1/me/export?format=json\|csv` | Exportar os dados do utilizador (email verificado; limite `data_export`, 5 por hora; no CSV, as células de texto começadas, depois de eventuais espaços, por `=`, `+`, `-`, `@`, tab, CR ou LF levam o prefixo `'`) |
 | GET | `/api/v1/reports/summary` | Resumo financeiro |
 | GET | `/api/v1/reports/cashflow` | Evolução de fluxo de caixa |
 | GET | `/api/v1/dashboard` | Dados do dashboard |
 
 **Formato de erro:** adotar uma estrutura única com `type`, `title`, `status`, `detail`, `instance` e erros de validação por campo, inspirada em Problem Details.
-Alguns erros levam também um membro `code`, estável e sem tradução, para o frontend escolher a mensagem: `CSRF_INVALID`, `EMAIL_NOT_VERIFIED`, `ACCOUNT_ARCHIVED` e, no upload de CSV, `FILE_MISSING`, `FILE_EMPTY`, `FILE_BINARY`, `FILE_TOO_LARGE`, `SEPARATOR_NOT_DETECTED`, `TOO_MANY_LINES` e `TOO_MANY_COLUMNS`; e, nos `409` da importação, `IMPORT_EXPIRED` ("This import has expired."), `IMPORT_NOT_MAPPED` ("Map the columns before confirming."), `IMPORT_FILE_MISSING` ("The uploaded file is no longer available.") e `IMPORT_NOT_EDITABLE` (o lote já não pode ser mapeado ou revisto). A confirmação numa conta arquivada devolve também `ACCOUNT_ARCHIVED`.
+Alguns erros levam também um membro `code`, estável e sem tradução, para o frontend escolher a mensagem: `CSRF_INVALID`, `EMAIL_NOT_VERIFIED`, `ACCOUNT_ARCHIVED` e, no upload de CSV, `FILE_MISSING`, `FILE_EMPTY`, `FILE_BINARY`, `FILE_NOT_CSV` (texto que não é um extrato, como HTML ou código numa descrição), `FILE_TOO_LARGE`, `SEPARATOR_NOT_DETECTED`, `TOO_MANY_LINES` e `TOO_MANY_COLUMNS`; e, nos `409` da importação, `IMPORT_EXPIRED` ("This import has expired."), `IMPORT_NOT_MAPPED` ("Map the columns before confirming."), `IMPORT_FILE_MISSING` ("The uploaded file is no longer available.") , `IMPORT_NOT_EDITABLE` (o lote já não pode ser mapeado ou revisto) e `IMPORT_ALREADY_CONFIRMED` (descartar uma importação já confirmada). A confirmação numa conta arquivada devolve também `ACCOUNT_ARCHIVED`.
 
 ## 7. Interface e experiência
 

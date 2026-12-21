@@ -119,6 +119,11 @@ const BY_CODE: Record<string, (filename: string) => Problem> = {
     description: `${name} não tem linhas. Volta a descarregar o extrato no site do banco.`,
   }),
   FILE_BINARY: notCsv,
+  // texto, mas não um extrato: HTML ou código numa descrição (recusado por segurança)
+  FILE_NOT_CSV: (name) => ({
+    title: 'Este ficheiro tem conteúdo que não aceitamos',
+    description: `${name} tem HTML ou código (por exemplo, "<script>"), que não aparece num extrato do banco. Descarrega o extrato outra vez em CSV, ou retira essas linhas.`,
+  }),
   FILE_TOO_LARGE: tooBig,
   SEPARATOR_NOT_DETECTED: () => ({
     title: 'Não encontrámos as colunas',
@@ -279,6 +284,19 @@ export function rowActionError(error: unknown): string {
     return 'Não é possível fazer isso a esta linha.'
   }
   return 'Não foi possível guardar a alteração. Tenta de novo.'
+}
+
+/** Descartar recusado: já confirmada (noutro separador), já não existe, ou a sessão mudou. */
+export function discardError(error: unknown): string {
+  if (problemCodeOf(error) === 'CSRF_INVALID') return SESSION_EXPIRED
+  if (error instanceof ApiError) {
+    const { status, code } = error.problem
+    if (code === 'IMPORT_ALREADY_CONFIRMED' || (!code && status === 409)) {
+      return 'Esta importação já foi confirmada e as transações estão na conta. Já não pode ser descartada.'
+    }
+    if (status === 404) return 'Esta importação já não existe.'
+  }
+  return 'Não foi possível descartar a importação. Tenta de novo.'
 }
 
 const problemCodeOf = (error: unknown) =>

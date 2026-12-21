@@ -95,6 +95,11 @@ function ContributeForm({ goal, accounts: allAccounts, locale, today, onDone }: 
   // available − valor < 0: a conta fica com mais reservado do que saldo. Avisa, mas não bloqueia.
   const overAllocated =
     account !== undefined && cents !== null && toCents(account.available) - cents < 0
+  // reservado + valor > alvo: o objetivo fica acima dos 100 %. Também só avisa.
+  const saved = toCents(goal.contributed)
+  const target = toCents(goal.targetAmount)
+  const overTarget = cents !== null && saved + cents > target
+  const warns = overAllocated || overTarget
 
   const onSubmit = form.handleSubmit(async ({ accountId, amount, date, note }) => {
     try {
@@ -168,6 +173,13 @@ function ContributeForm({ goal, accounts: allAccounts, locale, today, onDone }: 
         ) : (
           cents !== null && <Preview goal={goal} cents={cents} fmt={fmt} />
         )}
+        {overTarget && (
+          <Notice tone="warning" title="Passas o valor do objetivo">
+            {saved < target
+              ? `Com esta reserva passas o objetivo em ${fmt(fromCents(saved + cents - target))}. Podes continuar, mas só precisas de ${fmt(fromCents(target - saved))}.`
+              : 'O objetivo já está atingido. Podes continuar, mas esta reserva fica acima do alvo.'}
+          </Notice>
+        )}
       </div>
       {!overAllocated && (
         <p className="text-xs text-muted-foreground">
@@ -181,7 +193,7 @@ function ContributeForm({ goal, accounts: allAccounts, locale, today, onDone }: 
           </Button>
         </DialogClose>
         <Button type="submit" disabled={isSubmitting || accounts.length === 0}>
-          {overAllocated ? 'Reservar na mesma' : 'Reservar'}
+          {warns ? 'Reservar na mesma' : 'Reservar'}
         </Button>
       </DialogFooter>
     </form>

@@ -116,6 +116,7 @@ const eur = (value: string) => money(value, 'pt-PT', 'EUR').replace(/\s/g, ' ')
 const text = (element: Element) => element.textContent?.replace(/\s/g, ' ')
 
 const Q1 = '?from=2026-01-01&to=2026-03-31'
+const Q1_PERIOD = { from: '2026-01-01', to: '2026-03-31' }
 const renderPage = (search = Q1) => renderWithProviders(<ReportsPage />, `/reports${search}`)
 
 /** O cartão de um indicador, procurado só dentro do `<dl>` (há outros "Receitas" na página). */
@@ -239,6 +240,32 @@ test('the detail by category shows the subcategories and switches to income', as
   ])
   // o cartão "Despesas por categoria" continua com as despesas
   expect(within(await card('Despesas por categoria')).getByText('Casa')).toBeInTheDocument()
+})
+
+test('expenses without a category show as "Sem categoria", so the totals add up', async () => {
+  // a API junta-as num item com categoryId e name a null (ex.: linhas importadas sem categoria)
+  vi.mocked(apiFetch).mockImplementation(async (path) => {
+    if (!path.startsWith('/reports/categories?')) return fakeApi(path) as never
+    return {
+      ...expenses(Q1_PERIOD),
+      total: '1338.20',
+      items: [
+        { ...share('Casa', '1290.00', '96.4'), children: [] },
+        { categoryId: null, name: null, total: '48.20', percent: '3.6', children: [] },
+      ],
+    } as never
+  })
+  renderPage()
+
+  const table = await screen.findByRole('table', { name: /^Despesas por categoria/ })
+  expect(within(table).getAllByRole('row').slice(1).map(text)).toEqual([
+    `Casa${eur('1290')}96,4 %`,
+    `Sem categoria${eur('48.2')}3,6 %`,
+    `Total${eur('1338.2')}100,0 %`,
+  ])
+  expect(
+    within(await card('Despesas por categoria')).getByText('Sem categoria'),
+  ).toBeInTheDocument()
 })
 
 test('without movements: empty categories, an empty chart and months at zero', async () => {

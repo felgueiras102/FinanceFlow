@@ -5,6 +5,7 @@ const valid = {
   name: 'Conta',
   type: 'CHECKING',
   openingBalance: '1250,50',
+  openingDate: '2026-01-15',
   creditLimit: '',
   institution: '',
   iban: '',
@@ -29,6 +30,8 @@ test.each([
   // mil ou um vírgula dois? é rejeitado
   ['openingBalance', '1.250'],
   ['openingBalance', '1'.repeat(16)],
+  ['openingDate', ''],
+  ['openingDate', '2026-02-30'],
   ['creditLimit', '0'],
   ['creditLimit', '0,00'],
   ['creditLimit', '-100'],
@@ -50,6 +53,18 @@ test('the error message shows the example the en-GB way', () => {
   expect(result.error?.issues.map((issue) => issue.message)).toEqual([
     'Valor inválido. Usa, por exemplo, 1250.00.',
   ])
+})
+
+test('the opening date can be today or earlier, but not in the future', () => {
+  const schema = accountSchema('pt-PT', '2026-01-15')
+  const parse = (openingDate: string) => schema.safeParse({ ...valid, openingDate })
+  expect(parse('2026-01-15').success).toBe(true)
+  expect(parse('2025-12-31').success).toBe(true)
+  expect(parse('2026-01-16').error?.issues.map((issue) => issue.message)).toEqual([
+    'A data de abertura não pode ser no futuro.',
+  ])
+  // sem o dia de hoje, não há limite
+  expect(ptPT.safeParse({ ...valid, openingDate: '2999-01-01' }).success).toBe(true)
 })
 
 test('the IBAN is optional, ignores spaces and must look like one', () => {

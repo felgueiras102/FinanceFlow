@@ -3,6 +3,7 @@ import { SignedAmount } from '@/components/SignedAmount'
 import { CategoryIcon } from '@/features/categories/CategoryIcon'
 import type { Category } from '@/features/categories/tree'
 import { cn } from '@/lib/utils'
+import { splitNote } from './note'
 import { isInflow, type TransactionType } from './types'
 
 type CategoryProps = {
@@ -49,19 +50,31 @@ export function TransactionCategory(props: CategoryProps) {
   )
 }
 
-/** A descrição, riscada quando a transação foi estornada. */
+/**
+ * A descrição, riscada quando a transação foi estornada. Com `withNote`, a nota (depois do " · ")
+ * fica numa segunda linha, mais pequena, como na lista do Figma "Transações".
+ */
 export function TransactionDescription({
   description,
   reversed,
+  withNote = false,
 }: {
   description: string
   reversed: boolean
+  withNote?: boolean
 }) {
   if (!description) return <span className="text-muted-foreground">Sem descrição</span>
+  const [title, note] = withNote ? splitNote(description) : [description, undefined]
   return (
-    <span className={cn('font-medium wrap-anywhere', reversed && 'line-through')}>
-      {description}
-    </span>
+    <>
+      <span className={cn('font-medium wrap-anywhere', reversed && 'line-through')}>{title}</span>
+      {note && (
+        <span className="block text-xs font-normal text-muted-foreground wrap-anywhere">
+          <span className="sr-only"> · </span>
+          {note}
+        </span>
+      )}
+    </>
   )
 }
 

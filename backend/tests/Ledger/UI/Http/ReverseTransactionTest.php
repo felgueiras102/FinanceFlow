@@ -57,6 +57,7 @@ final class ReverseTransactionTest extends LedgerTestCase
             'reversalOfId' => $id,
             'transferId' => null,
             'origin' => 'MANUAL',
+            'counterpartAccountId' => null,
         ], $reversal);
         self::assertSame($before, self::balanceOf($account));
 

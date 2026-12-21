@@ -35,7 +35,11 @@ let total: number | undefined
 function fakeApi(path: string, init: RequestInit = {}): unknown {
   if (path === '/me') return { timezone: 'Europe/Lisbon', locale: 'pt-PT', baseCurrency: 'EUR' }
   if (path === '/accounts?includeArchived=true') {
-    return [{ id: 'a1', name: 'Conta à ordem', type: 'CHECKING', currency: 'EUR', archived: false }]
+    return [
+      { id: 'a1', name: 'Conta à ordem', type: 'CHECKING', currency: 'EUR', archived: false },
+      // arquivada: a lista mostra o nome dela, e os formulários continuam com uma só conta
+      { id: 'a2', name: 'Poupança', type: 'SAVINGS', currency: 'EUR', archived: true },
+    ]
   }
   if (path === '/categories?includeArchived=true') {
     return [
@@ -87,6 +91,8 @@ function Location() {
 }
 
 const url = () => screen.getByLabelText('endereço').textContent
+// o Testing Library troca os espaços especiais do Intl por espaços normais
+const text = (element: Element) => element.textContent?.replace(/\s/g, ' ')
 
 const renderPage = (search = '') =>
   renderWithProviders(
@@ -126,7 +132,19 @@ test('the filters come from the URL, so reloading keeps them', async () => {
 test('ignores values in the URL that the API would reject', async () => {
   renderPage('?page=abc&sort=foo&direction=up&type=X&from=2026-13-45')
   await screen.findByRole('table')
-  expect(lastListUrl()).toBe('/transactions?page=1')
+  // sem período no endereço, o mês atual
+  expect(lastListUrl()).toMatch(/^\/transactions\?page=1&from=\d{4}-\d{2}-01&to=\d{4}-\d{2}-\d{2}$/)
+})
+
+test('opens on the current month; "Todo o período" is kept in the URL', async () => {
+  renderPage()
+  await screen.findByRole('table')
+  expect(lastListUrl()).toMatch(/from=\d{4}-\d{2}-01&to=/)
+  await userEvent.click(screen.getByRole('button', { name: /^Período: / }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Todo o período' }))
+  expect(url()).toBe('?period=all')
+  await waitFor(() => expect(lastListUrl()).toBe('/transactions?page=1'))
+  expect(screen.getByRole('button', { name: 'Período: Todo o período' })).toBeInTheDocument()
 })
 
 test('filters, searches after a pause and goes back to the first page', async () => {
@@ -136,7 +154,9 @@ test('filters, searches after a pause and goes back to the first page', async ()
     await screen.findByText(/^A mostrar 51(–\d+)? de 60 · ordenado por data \(mais recentes\)$/),
   ).toBeInTheDocument()
   // o saldo é de todas as páginas, como vem da API
-  expect(screen.getByText('60 transações · saldo do período − 412,30 €')).toBeInTheDocument()
+  expect(
+    screen.getByText(/^60 transações em \S+ · saldo do período − 412,30 €$/),
+  ).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Seguinte' })).toBeDisabled()
 
   await userEvent.click(screen.getByRole('combobox', { name: 'Tipo: todos' }))
@@ -177,12 +197,16 @@ test('clears the filters when nothing matches, including the search box', async 
   await userEvent.click(screen.getByRole('button', { name: 'Limpar filtros' }))
   expect(url()).toBe('')
   expect(screen.getByRole('searchbox')).toHaveValue('')
+  // de volta ao mês atual, que também está vazio: o resto está em «Todo o período»
+  expect(await screen.findByText(/^Sem transações em /)).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Ver todo o período' }))
+  expect(url()).toBe('?period=all')
   expect(await screen.findByText('Ainda não tens transações')).toBeInTheDocument()
 })
 
 test('creates an expense', async () => {
   transactions = []
-  renderPage()
+  renderPage('?period=all')
   await screen.findByText('Ainda não tens transações')
   await userEvent.click(screen.getByRole('button', { name: 'Adicionar transação' }))
   const dialog = within(await screen.findByRole('dialog', { name: 'Nova transação' }))
@@ -218,7 +242,7 @@ test('edits only what changed and keeps the account and the type locked', async 
   expect(dialog.getByLabelText('Montante')).toHaveValue('12,50')
 
   await userEvent.type(dialog.getByLabelText('Descrição'), ' Porto')
-  await userEvent.click(dialog.getByRole('button', { name: 'Guardar' }))
+  await userEvent.click(dialog.getByRole('button', { name: 'Guardar alterações' }))
   expect(await screen.findByText('Pingo Doce Porto')).toBeInTheDocument()
   expect(calls('PATCH')).toEqual([
     ['/transactions/Pingo Doce', { description: 'Pingo Doce Porto' }],
@@ -236,7 +260,7 @@ test('a date before the opening of the account is shown on the date field', asyn
     new ApiError({ title: 'Unprocessable', status: 422, code: 'DATE_BEFORE_ACCOUNT_OPENING' }),
   )
   await userEvent.type(dialog.getByLabelText('Descrição'), ' Porto')
-  await userEvent.click(dialog.getByRole('button', { name: 'Guardar' }))
+  await userEvent.click(dialog.getByRole('button', { name: 'Guardar alterações' }))
   expect(
     await dialog.findByText(
       'A data é anterior à abertura da conta. Escolhe uma data a partir desse dia.',
@@ -282,7 +306,7 @@ test('shows the API error next to the field', async () => {
   vi.mocked(apiFetch).mockRejectedValueOnce(
     new ApiError({ title: 'Unprocessable', status: 422, errors: { amount: ['Too small.'] } }),
   )
-  await userEvent.click(dialog.getByRole('button', { name: 'Guardar' }))
+  await userEvent.click(dialog.getByRole('button', { name: 'Guardar alterações' }))
   expect(await dialog.findByText('Too small.')).toBeInTheDocument()
   expect(dialog.getByLabelText('Montante')).toHaveAttribute('aria-invalid', 'true')
 })
@@ -393,4 +417,48 @@ test('transfer legs link to the transfers page', async () => {
   const links = leg.getAllByRole('link', { name: 'Ver transferência' })
   expect(links).toHaveLength(2)
   for (const link of links) expect(link).toHaveAttribute('href', '/transfers')
+})
+
+test('a transfer is one row with both accounts, in the order the money moves', async () => {
+  transactions = [
+    transaction('Poupança mensal', {
+      type: 'TRANSFER_OUT',
+      categoryId: null,
+      transferId: 't1',
+      counterpartAccountId: 'a2',
+    }),
+    // filtrada por conta, a lista traz a perna de entrada: o sentido mantém-se
+    transaction('Devolução', {
+      type: 'TRANSFER_IN',
+      accountId: 'a1',
+      categoryId: null,
+      transferId: 't2',
+      counterpartAccountId: 'a2',
+    }),
+  ]
+  renderPage()
+  expect((await row(/Poupança mensal/)).getByText('Conta à ordem → Poupança')).toBeInTheDocument()
+  expect((await row(/Devolução/)).getByText('Poupança → Conta à ordem')).toBeInTheDocument()
+})
+
+test('the "Estado" column, and the note after " · " on a second line', async () => {
+  transactions = [transaction('Pingo Doce · compras da semana')]
+  renderPage()
+  expect(await screen.findByRole('columnheader', { name: 'Estado' })).toBeInTheDocument()
+  const line = await row(/Pingo Doce/)
+  expect(line.getByText('Pingo Doce')).toBeInTheDocument()
+  expect(line.getByText('compras da semana')).toHaveClass('text-xs')
+  expect(line.getByText('Confirmada')).toBeInTheDocument()
+})
+
+test('the reversal dialog says which transaction it is', async () => {
+  transactions = [transaction('Café Avenida', { amount: '4.60', date: '2026-03-07' })]
+  renderPage()
+  await userEvent.click(
+    (await row(/Café Avenida/)).getByRole('button', { name: 'Estornar: Café Avenida' }),
+  )
+  const dialog = within(await screen.findByRole('alertdialog'))
+  expect(text(dialog.getByText(/^Café Avenida · 7 de março/))).toBe(
+    'Café Avenida · 7 de março · − 4,60 €',
+  )
 })

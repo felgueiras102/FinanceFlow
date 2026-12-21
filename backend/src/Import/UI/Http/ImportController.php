@@ -7,6 +7,7 @@ namespace App\Import\UI\Http;
 use App\Identity\Domain\User;
 use App\Import\Application\ConfirmImport;
 use App\Import\Application\CsvFileInspector;
+use App\Import\Application\DiscardImport;
 use App\Import\Application\ImportDetailOutput;
 use App\Import\Application\ImportListItemOutput;
 use App\Import\Application\ImportListQuery;
@@ -30,6 +31,7 @@ use App\Ledger\Infrastructure\CategoryRepository;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Attribute\MapQueryString;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -127,6 +129,15 @@ final class ImportController extends AbstractController
     public function confirm(Uuid $id, #[CurrentUser] User $user, ConfirmImport $confirm): JsonResponse
     {
         return $this->json($confirm($this->batch($id, $user)));
+    }
+
+    /** 204; 409 IMPORT_ALREADY_CONFIRMED once confirmed (the transactions stay, and so does the batch). */
+    #[Route('/{id}', methods: ['DELETE'], requirements: ['id' => Requirement::UUID], name: 'import_discard')]
+    public function discard(Uuid $id, #[CurrentUser] User $user, DiscardImport $discard): Response
+    {
+        $discard($this->batch($id, $user));
+
+        return new Response(null, Response::HTTP_NO_CONTENT);
     }
 
     private function batch(Uuid $id, User $user): ImportBatch

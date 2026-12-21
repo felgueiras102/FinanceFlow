@@ -10,12 +10,17 @@ function endOfMonth(date: string) {
   return new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10)
 }
 
+/** O mês inteiro de uma data YYYY-MM-DD: de 1 de dezembro a 31 de dezembro. */
+export function monthPeriod(date: string) {
+  const first = `${date.slice(0, 7)}-01`
+  return { from: first, to: endOfMonth(first) }
+}
+
 export function periodPresets(today: string): PeriodPreset[] {
   const [year, month] = today.split('-').map(Number)
-  const thisMonth = `${today.slice(0, 7)}-01`
   const lastMonth = new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 10)
   return [
-    { label: 'Este mês', from: thisMonth, to: endOfMonth(thisMonth) },
+    { label: 'Este mês', ...monthPeriod(today) },
     { label: 'Mês passado', from: lastMonth, to: endOfMonth(lastMonth) },
     { label: 'Este ano', from: `${year}-01-01`, to: `${year}-12-31` },
     { label: 'Todo o período', from: undefined, to: undefined },

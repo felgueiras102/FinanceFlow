@@ -63,7 +63,7 @@ final class MaliciousUploadTest extends SecurityTestCase
         $this->upload($this->client, $user, $this->account($user)['id'], $content, 'extrato.csv');
 
         self::assertResponseStatusCodeSame(422);
-        self::assertContains(self::json($this->client)['code'], ['FILE_BINARY', 'SEPARATOR_NOT_DETECTED']);
+        self::assertContains(self::json($this->client)['code'], ['FILE_NOT_CSV', 'FILE_BINARY', 'SEPARATOR_NOT_DETECTED']);
         $this->send($user, 'GET', '/api/v1/imports');
         self::assertSame([], self::json($this->client)['items']);
     }

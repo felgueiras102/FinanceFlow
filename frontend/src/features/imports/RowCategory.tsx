@@ -31,9 +31,13 @@ export function RowCategory({ row, categories, onChange, disabled }: Props) {
   // um reembolso é um rendimento: não leva uma categoria de despesa
   const kind = row.amount.startsWith('-') ? 'EXPENSE' : 'INCOME'
   const options = categories.filter((c) => c.kind === kind && !c.archived)
+  // uma categoria arquivada (ou de outro tipo) não é importada: aparece como "Sem categoria";
+  // enquanto as categorias carregam, fica vazio
+  const selected = options.find((c) => c.id === row.categoryId)
+  const label = selected?.name ?? (row.categoryId && categories.length === 0 ? '' : 'Sem categoria')
   return (
     // o "Sugerida" fica por baixo, para a coluna não alargar
-    <div className="flex flex-col items-start gap-1">
+    <div className="flex min-w-0 flex-col items-start gap-1">
       <Select
         value={row.categoryId ?? NONE}
         onValueChange={(value) => onChange(value === NONE ? null : value)}
@@ -42,9 +46,14 @@ export function RowCategory({ row, categories, onChange, disabled }: Props) {
         <SelectTrigger
           size="sm"
           aria-label={`Categoria da linha ${row.rowNumber}`}
-          className="w-36 bg-card"
+          title={label || undefined}
+          className="w-40 max-w-full bg-card"
         >
-          <SelectValue />
+          {/* O valor do Select é flex: um texto solto cortava-se a meio da letra ("Supermercadc").
+              Dentro de um span com truncate, um nome longo acaba em reticências. */}
+          <SelectValue>
+            <span className="min-w-0 truncate">{label}</span>
+          </SelectValue>
         </SelectTrigger>
         <SelectContent position="popper">
           <SelectItem value={NONE}>Sem categoria</SelectItem>

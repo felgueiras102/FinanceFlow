@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/states'
 import { Button } from '@/components/ui/button'
@@ -8,6 +9,7 @@ import { useSession } from '@/features/auth/useSession'
 import { useFormat } from '@/lib/useFormat'
 import { useImport, type RowsParams } from './api'
 import { ConfirmStep } from './ConfirmStep'
+import { DiscardImportDialog } from './DiscardImportDialog'
 import { DoneStep } from './DoneStep'
 import { EmailRequired } from './EmailRequired'
 import { MappingStep } from './MappingStep'
@@ -71,6 +73,14 @@ function ImportBatchWizard({ id }: { id: string }) {
   const params = rowsParamsOf(search)
   const { data: batch, error, isFetching, isPlaceholderData, refetch } = useImport(id, params)
   const accounts = useAccounts(true)
+  const qc = useQueryClient()
+  const [discarding, setDiscarding] = useState(false)
+
+  /** Descartada: volta ao histórico, e o lote sai da cache para "Recuar" não o mostrar. */
+  const leave = () => {
+    void navigate('/imports', { replace: true })
+    qc.removeQueries({ queryKey: ['imports', id] })
+  }
 
   if (!batch) {
     if (error?.problem.status === 404) return <ImportNotFound />
@@ -124,6 +134,7 @@ function ImportBatchWizard({ id }: { id: string }) {
             loading={isPlaceholderData}
             onBack={() => go('mapping')}
             onContinue={() => go('confirm')}
+            onDiscard={() => setDiscarding(true)}
           />
         )
       case 'confirm':
@@ -164,6 +175,11 @@ function ImportBatchWizard({ id }: { id: string }) {
       title={view === 'done' ? 'Importação concluída' : undefined}
     >
       {content()}
+      <DiscardImportDialog
+        id={discarding ? id : null}
+        onOpenChange={setDiscarding}
+        onDiscarded={leave}
+      />
     </WizardShell>
   )
 }

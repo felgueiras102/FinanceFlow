@@ -22,12 +22,18 @@ final class AccountRepository extends ServiceEntityRepository
         parent::__construct($registry, Account::class);
     }
 
-    /** @return list<Account> */
+    /**
+     * Pela ordem em que foram criadas. O id (UUID v7, ordenado no tempo) desempata as criadas no
+     * mesmo instante.
+     *
+     * @return list<Account>
+     */
     public function listFor(User $user, bool $includeArchived): array
     {
         $qb = $this->createQueryBuilder('a')
             ->andWhere('a.user = :user')->setParameter('user', $user->getId(), UuidType::NAME)
-            ->orderBy('a.name', 'ASC');
+            ->orderBy('a.createdAt', 'ASC')
+            ->addOrderBy('a.id', 'ASC');
         if (!$includeArchived) {
             $qb->andWhere('a.archived = false');
         }

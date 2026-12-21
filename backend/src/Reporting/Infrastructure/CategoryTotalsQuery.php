@@ -20,19 +20,21 @@ final readonly class CategoryTotalsQuery
 
     /**
      * Uma linha por categoria com movimentos no período; uma mãe só aparece se tiver lançamentos diretos.
+     * As transações sem categoria (ex.: importadas) vêm numa linha com `id` e `name` a null, para o
+     * total bater certo com o do PeriodTotalsQuery.
      *
      * @param 'INCOME'|'EXPENSE' $type
      *
-     * @return list<array{id: string, name: string, parent_id: ?string, parent_name: ?string, total: numeric-string}>
+     * @return list<array{id: ?string, name: ?string, parent_id: ?string, parent_name: ?string, total: numeric-string}>
      */
     public function totals(User $user, ReportPeriod $period, string $type): array
     {
-        /** @var list<array{id: string, name: string, parent_id: ?string, parent_name: ?string, total: numeric-string}> $rows */
+        /** @var list<array{id: ?string, name: ?string, parent_id: ?string, parent_name: ?string, total: numeric-string}> $rows */
         $rows = $this->conn->fetchAllAssociative(
             <<<'SQL'
                 SELECT c.id, c.name, c.parent_id, p.name AS parent_name, SUM(t.amount) AS total
                   FROM transaction t
-                  JOIN category c      ON c.id = t.category_id
+                  LEFT JOIN category c ON c.id = t.category_id
                   LEFT JOIN category p ON p.id = c.parent_id
                  WHERE t.user_id = :user
                    AND t.currency = :currency

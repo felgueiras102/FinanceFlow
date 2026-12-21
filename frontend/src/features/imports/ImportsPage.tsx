@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { DotBadge } from '@/components/DotBadge'
 import { EmptyState, ErrorState, RefreshError, TableSkeleton } from '@/components/states'
@@ -19,6 +20,7 @@ import { useIsMobile } from '@/hooks/use-mobile'
 import { today as todayIn } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useImports } from './api'
+import { DiscardImportDialog } from './DiscardImportDialog'
 import { uploadedAt } from './format'
 import type { ImportListItem, ImportStatus } from './types'
 
@@ -31,18 +33,33 @@ const STATUS: Record<ImportStatus, { label: string; tone: 'success' | 'warning' 
   EXPIRED: { label: 'Expirada', tone: 'muted' },
 }
 
-/** "Ver" uma confirmada, "Continuar" uma por confirmar; uma expirada já não tem nada para ver. */
-function RowLink({ item }: { item: ImportListItem }) {
+/**
+ * "Ver" uma confirmada; "Continuar" ou "Descartar" uma por confirmar; uma expirada já não tem nada
+ * para ver.
+ */
+function RowActions({ item, onDiscard }: { item: ImportListItem; onDiscard: () => void }) {
   if (item.status === 'EXPIRED') return <span className="text-muted-foreground">—</span>
   const label = item.status === 'CONFIRMED' ? 'Ver' : 'Continuar'
   return (
-    <Link
-      to={`/imports/${item.id}`}
-      aria-label={`${label}: ${item.filename}`}
-      className="font-medium whitespace-nowrap text-texto-destaque hover:underline"
-    >
-      {label}
-    </Link>
+    <div className="flex items-center gap-3 whitespace-nowrap">
+      <Link
+        to={`/imports/${item.id}`}
+        aria-label={`${label}: ${item.filename}`}
+        className="font-medium text-texto-destaque hover:underline"
+      >
+        {label}
+      </Link>
+      {item.status !== 'CONFIRMED' && (
+        <button
+          type="button"
+          aria-label={`Descartar: ${item.filename}`}
+          onClick={onDiscard}
+          className="rounded-sm font-medium text-destructive outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          Descartar
+        </button>
+      )}
+    </div>
   )
 }
 
@@ -54,6 +71,7 @@ export function ImportsPage() {
   const page = Number.isInteger(pageParam) && pageParam > 0 ? pageParam : 1
   const { data, isError, isFetching, isPlaceholderData, refetch } = useImports(page)
   const accounts = useAccounts(true)
+  const [discarding, setDiscarding] = useState<string | null>(null)
 
   const { locale, timeZone } = useFormat()
   const today = todayIn(timeZone)
@@ -101,7 +119,7 @@ export function ImportsPage() {
                   </p>
                   <DotBadge tone={STATUS[item.status].tone}>{STATUS[item.status].label}</DotBadge>
                 </div>
-                <RowLink item={item} />
+                <RowActions item={item} onDiscard={() => setDiscarding(item.id)} />
               </li>
             ))}
           </ul>
@@ -145,7 +163,7 @@ export function ImportsPage() {
                       </DotBadge>
                     </TableCell>
                     <TableCell className="w-px">
-                      <RowLink item={item} />
+                      <RowActions item={item} onDiscard={() => setDiscarding(item.id)} />
                     </TableCell>
                   </TableRow>
                 ))}
@@ -194,6 +212,7 @@ export function ImportsPage() {
       <Notice tone="info">
         O que não confirmares em 24 horas expira e o ficheiro é apagado. Nada fica a meio.
       </Notice>
+      <DiscardImportDialog id={discarding} onOpenChange={(open) => !open && setDiscarding(null)} />
     </section>
   )
 }

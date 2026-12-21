@@ -12,7 +12,7 @@ import type {
   RowStatus,
   UploadResult,
 } from './types'
-import { importConflict, rowActionError } from './messages'
+import { discardError, importConflict, rowActionError } from './messages'
 import { isUuid } from './steps'
 
 /** O caminho de um lote, com o id codificado. */
@@ -110,6 +110,36 @@ export function useRowCategory(id: string) {
       }),
     onError,
     onSettled: () => qc.invalidateQueries({ queryKey: ['imports', id] }),
+  })
+}
+
+/**
+ * Descarta uma importação por confirmar: a API apaga o lote, as linhas e o ficheiro. Uma já
+ * confirmada é recusada (409 IMPORT_ALREADY_CONFIRMED); nos dois casos de erro o lote volta a ser
+ * pedido, para se ver como está.
+ */
+export function useDiscardImport() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => apiFetch<void>(batchPath(id), { method: 'DELETE' }),
+    onSuccess: (_, id) => {
+      // sai já do histórico, sem esperar pelo pedido seguinte
+      qc.setQueriesData<Page<ImportListItem>>({ queryKey: ['imports', 'list'] }, (page) =>
+        page
+          ? { ...page, items: page.items.filter((i) => i.id !== id), total: page.total - 1 }
+          : page,
+      )
+      void qc.invalidateQueries({ queryKey: ['imports', 'list'] })
+      // o lote aberto no assistente é tirado da cache por quem navega para fora dele
+      qc.removeQueries({ queryKey: ['imports', id], type: 'inactive' })
+      toast.success('Importação descartada')
+    },
+    onError: (e: ApiError) => {
+      toast.error(discardError(e))
+      if (e.problem.status === 404 || e.problem.status === 409) {
+        void qc.invalidateQueries({ queryKey: ['imports'] })
+      }
+    },
   })
 }
 

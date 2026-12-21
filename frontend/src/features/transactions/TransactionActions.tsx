@@ -20,10 +20,12 @@ import {
 import type { Account } from '@/features/accounts/types'
 import type { Category } from '@/features/categories/tree'
 import { useReturnFocus } from '@/lib/use-return-focus'
+import { dayMonth } from '@/lib/format'
 import { useFormat } from '@/lib/useFormat'
 import { useReverseTransaction } from './api'
 import { TransactionFormDialog } from './TransactionFormDialog'
-import type { Transaction } from './types'
+import { splitNote } from './note'
+import { isInflow, type Transaction } from './types'
 
 type Props = {
   transaction: Transaction
@@ -39,7 +41,7 @@ export function TransactionActions({ transaction, accounts, categories, variant 
   const reverse = useReverseTransaction()
   const name = transaction.description || 'transação sem descrição'
   const onOpenChange = (open: boolean) => !open && setDialog(null)
-  const { money } = useFormat()
+  const { money, locale } = useFormat()
   const account = accounts.find((a) => a.id === transaction.accountId)
   // o estorno é o movimento contrário: devolve uma despesa, tira uma receita
   const entering = transaction.type === 'EXPENSE' || transaction.type === 'TRANSFER_OUT'
@@ -102,6 +104,12 @@ export function TransactionActions({ transaction, accounts, categories, variant 
         <AlertDialogContent onCloseAutoFocus={onCloseAutoFocus}>
           <AlertDialogHeader>
             <AlertDialogTitle>Estornar esta transação?</AlertDialogTitle>
+            {/* "Café Avenida · 7 de março · − 4,60 €": qual é a transação (Figma "Estornar transação") */}
+            <p className="text-sm font-medium wrap-anywhere">
+              {splitNote(transaction.description)[0] || 'Sem descrição'} ·{' '}
+              {dayMonth(transaction.date, locale)} · {isInflow(transaction.type) ? '+' : '−'}{' '}
+              {money(transaction.amount, transaction.currency)}
+            </p>
             <AlertDialogDescription>
               Criamos uma transação contrária, com a data de hoje. As duas ficam na lista, para o
               histórico estar sempre completo.

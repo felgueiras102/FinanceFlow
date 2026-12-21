@@ -30,7 +30,9 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
 final readonly class UploadCsv
 {
     public const string MAX_SIZE = '5M';
-    // what the fileinfo extension reports for CSV files, detected from the content
+    // what the fileinfo extension reports for CSV files, detected from the content. Other text types
+    // (text/html for "<script>" in a description, text/x-php, text/xml) are refused on purpose
+    // (tests/Security/MaliciousUploadTest), with their own code: FILE_NOT_CSV, not FILE_BINARY.
     private const array MIME_TYPES = ['text/csv', 'text/plain', 'application/csv', 'text/x-csv', 'application/vnd.ms-excel'];
 
     public function __construct(
@@ -71,7 +73,7 @@ final readonly class UploadCsv
             new Assert\File(maxSize: self::MAX_SIZE, mimeTypes: self::MIME_TYPES, mimeTypesMessage: 'Only CSV files are accepted.'),
         )->getViolations();
         if (\count($violations) > 0) {
-            throw self::invalid($violations, $file, self::fileProblemCode($violations));
+            throw self::invalid($violations, $file, self::fileProblemCode($violations, (string) $file->getMimeType()));
         }
 
         $info = $this->inspector->inspect($file->getPathname());
@@ -106,13 +108,16 @@ final readonly class UploadCsv
             : new CodedUnprocessable($code, 'The request contains invalid fields.', $previous);
     }
 
-    /** A MIME type that is not text means a binary file, such as an image or a spreadsheet. */
-    private static function fileProblemCode(ConstraintViolationListInterface $violations): string
+    /**
+     * A MIME type that is not text means a binary file, such as an image, a PDF or a spreadsheet.
+     * Text that is not CSV (HTML, PHP, XML) is FILE_NOT_CSV: "binary" would be a misleading message.
+     */
+    private static function fileProblemCode(ConstraintViolationListInterface $violations, string $mimeType): string
     {
         return match ($violations->get(0)->getCode()) {
             Assert\File::EMPTY_ERROR => 'FILE_EMPTY',
             Assert\File::TOO_LARGE_ERROR, (string) \UPLOAD_ERR_INI_SIZE, (string) \UPLOAD_ERR_FORM_SIZE => 'FILE_TOO_LARGE',
-            Assert\File::INVALID_MIME_TYPE_ERROR => 'FILE_BINARY',
+            Assert\File::INVALID_MIME_TYPE_ERROR => str_starts_with($mimeType, 'text/') ? 'FILE_NOT_CSV' : 'FILE_BINARY',
             default => 'FILE_INVALID',
         };
     }

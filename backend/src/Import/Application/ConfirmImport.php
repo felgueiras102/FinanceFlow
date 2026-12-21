@@ -21,6 +21,7 @@ use Brick\Money\Money;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Step 4 of the import: creates one transaction per VALID row, all in one database transaction.
@@ -51,6 +52,10 @@ final readonly class ConfirmImport
         try {
             $output = $this->em->wrapInTransaction(function () use ($batch): ConfirmOutput {
                 $this->em->refresh($batch, LockMode::PESSIMISTIC_WRITE);
+                // a discard committed while this request waited deleted the batch; refresh() leaves it as it was
+                if (false === $this->em->getConnection()->fetchOne('SELECT 1 FROM import_batch WHERE id = ?', [$batch->getId()->toRfc4122()])) {
+                    throw new NotFoundHttpException('Import not found.');
+                }
                 if (ImportStatus::CONFIRMED === $batch->getStatus()) {
                     return ConfirmOutput::from($batch);
                 }

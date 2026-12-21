@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -18,11 +19,12 @@ import { monthlyFrom } from '@/features/recurrences/nextMonth'
 import type { RulePayload } from '@/features/recurrences/schema'
 import { TransferDialogBody } from '@/features/transfers/TransferDialog'
 import { apiAmount } from '@/lib/amount-field'
-import { today as todayIn } from '@/lib/format'
+import { dayMonth, today as todayIn } from '@/lib/format'
 import { useFormat } from '@/lib/useFormat'
 import { useCreateTransaction, useUpdateTransaction, type TransactionChanges } from './api'
 import type { TransactionValues } from './schema'
 import { ENTRY_OPTIONS, type EntryType } from './entry'
+import { splitNote } from './note'
 import { TransactionForm } from './TransactionForm'
 import type { Transaction } from './types'
 
@@ -132,8 +134,8 @@ export function TransactionFormDialog({
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogContent
-        // Sem descrição: cada campo tem a sua ajuda.
-        aria-describedby={undefined}
+        // Na criação não há descrição: cada campo tem a sua ajuda.
+        {...(!transaction && { 'aria-describedby': undefined })}
         onCloseAutoFocus={onCloseAutoFocus}
         className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 sm:max-w-135"
       >
@@ -141,6 +143,13 @@ export function TransactionFormDialog({
           <DialogTitle className="text-xl">
             {transaction ? 'Editar transação' : 'Nova transação'}
           </DialogTitle>
+          {transaction && (
+            // "Pingo Doce · 12 de março": qual é a transação (Figma "Editar transação")
+            <DialogDescription className="wrap-anywhere">
+              {splitNote(transaction.description)[0] || 'Sem descrição'} ·{' '}
+              {dayMonth(transaction.date, locale)}
+            </DialogDescription>
+          )}
         </DialogHeader>
         {pendingRule ? (
           <div className="space-y-4">

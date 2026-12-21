@@ -18,3 +18,15 @@ export type CategoryReport = {
   total: string
   items: (CategoryShare & { children: CategoryShare[] })[]
 }
+
+/**
+ * O que a API manda: um item de topo com `categoryId` e `name` a null junta as transações sem
+ * categoria (não tem filhas). O `useCategoryReport` dá-lhe nome e devolve um CategoryReport.
+ */
+export type CategoryReportResponse = Omit<CategoryReport, 'items'> & {
+  items: (Omit<CategoryShare, 'categoryId' | 'name'> & {
+    categoryId: string | null
+    name: string | null
+    children: CategoryShare[]
+  })[]
+}

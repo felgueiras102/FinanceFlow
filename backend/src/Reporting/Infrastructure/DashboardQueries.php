@@ -53,7 +53,8 @@ final readonly class DashboardQueries
 
     /**
      * As últimas transações, de qualquer tipo e estado (como na lista de transações), com os nomes
-     * da conta e da categoria. As pernas de transferência não têm categoria.
+     * da conta e da categoria. As pernas de transferência não têm categoria. Uma transferência é
+     * uma linha só, como no Figma: fica a perna de saída, e a conta é "Conta à ordem → Poupança".
      *
      * @return list<array{id: string, date: string, description: string, type: string, amount: numeric-string, currency: string,
      *                    status: string, account_id: string, account_name: string, category_id: ?string, category_name: ?string}>
@@ -64,11 +65,17 @@ final readonly class DashboardQueries
         $rows = $this->conn->fetchAllAssociative(
             <<<'SQL'
                 SELECT t.id, t.transaction_date AS date, t.description, t.type, t.amount, t.currency, t.status,
-                       a.id AS account_id, a.name AS account_name, c.id AS category_id, c.name AS category_name
+                       a.id AS account_id,
+                       CASE WHEN o.id IS NULL THEN a.name ELSE a.name || ' → ' || o.name END AS account_name,
+                       c.id AS category_id, c.name AS category_name
                   FROM transaction t
                   JOIN account a       ON a.id = t.account_id
                   LEFT JOIN category c ON c.id = t.category_id
+                  LEFT JOIN transfer tr ON tr.id = t.transfer_id
+                  -- a outra conta da transferência
+                  LEFT JOIN account o  ON o.id = CASE WHEN tr.from_account_id = t.account_id THEN tr.to_account_id ELSE tr.from_account_id END
                  WHERE t.user_id = :user
+                   AND (t.transfer_id IS NULL OR t.type <> 'TRANSFER_IN')
                  ORDER BY t.transaction_date DESC, t.id DESC
                  LIMIT :limit
                 SQL,

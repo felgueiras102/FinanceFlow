@@ -24,6 +24,8 @@ final readonly class TransactionOutput
         public ?string $transferId,
         // RECURRING: gerada por uma regra de recorrência; IMPORTED: criada por uma importação CSV; MANUAL: as restantes
         public string $origin,
+        // nas pernas de transferências: a outra conta (a de destino na saída, a de origem na entrada)
+        public ?string $counterpartAccountId = null,
     ) {
     }
 
@@ -48,6 +50,20 @@ final readonly class TransactionOutput
                 null !== $t->getImportFingerprint() => 'IMPORTED',
                 default => 'MANUAL',
             },
+            counterpartAccountId: self::counterpart($t),
         );
+    }
+
+    /** A outra conta de uma perna de transferência; null nas restantes transações. */
+    private static function counterpart(Transaction $t): ?string
+    {
+        $transfer = $t->getTransfer();
+        if (null === $transfer) {
+            return null;
+        }
+        $from = $transfer->getFromAccount();
+        $other = $from->getId()->equals($t->getAccount()->getId()) ? $transfer->getToAccount() : $from;
+
+        return $other->getId()->toRfc4122();
     }
 }

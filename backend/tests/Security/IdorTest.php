@@ -50,6 +50,7 @@ final class IdorTest extends SecurityTestCase
         'import_row_action' => ['PATCH', 'importRow', ['action' => 'skip']],
         'import_row_category' => ['PUT', 'importRow', ['categoryId' => null]],
         'import_confirm' => ['POST', 'importBatch', null],
+        'import_discard' => ['DELETE', 'importBatch', null],
     ];
 
     /** @return iterable<string, array{string}> */

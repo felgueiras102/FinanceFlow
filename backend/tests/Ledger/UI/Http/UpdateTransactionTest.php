@@ -54,6 +54,7 @@ final class UpdateTransactionTest extends LedgerTestCase
             'reversalOfId' => null,
             'transferId' => null,
             'origin' => 'MANUAL',
+            'counterpartAccountId' => null,
         ], $updated);
         self::assertSame([[
             'description' => ['from' => 'Café', 'to' => 'Cinema'],

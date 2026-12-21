@@ -33,6 +33,10 @@ function fakeApi(path: string, init: RequestInit = {}): unknown {
     rows = rows.map((r) => (r.id === patch[1] ? { ...r, ...change } : r))
     return rows.find((r) => r.id === patch[1])
   }
+  if (init.method === 'DELETE' && path === '/imports/0193f0a0-1c2d-7e3f-8a4b-5c6d7e8f9a01') {
+    return undefined
+  }
+  if (path === '/imports?page=1') return { items: [], page: 1, limit: 20, total: 0 }
   if (path.startsWith('/imports/0193f0a0-1c2d-7e3f-8a4b-5c6d7e8f9a01?')) {
     const status = new URLSearchParams(path.split('?')[1]).get('status')
     const items = status ? rows.filter((r) => r.status === status) : rows
@@ -210,6 +214,34 @@ test('the category column shows the suggestion and only categories of the same k
     'Sem categoria',
     'Salário',
   ])
+})
+
+test('a long category name ends in an ellipsis instead of being cut mid-letter', async () => {
+  renderImports('/imports/0193f0a0-1c2d-7e3f-8a4b-5c6d7e8f9a01')
+  const select = (await row(/LIDL/)).getByRole('combobox', { name: 'Categoria da linha 2' })
+  await waitFor(() => expect(select).toHaveTextContent('Supermercado'))
+  // o nome fica num span com truncate, e inteiro na dica
+  expect(within(select).getByText('Supermercado')).toHaveClass('truncate')
+  expect(select).toHaveAttribute('title', 'Supermercado')
+  expect(
+    (await row(/TRF ANA SILVA/)).getByRole('combobox', { name: 'Categoria da linha 5' }),
+  ).toHaveTextContent('Sem categoria')
+})
+
+test('discards the import from the review, after confirming, and goes back to the list', async () => {
+  renderImports('/imports/0193f0a0-1c2d-7e3f-8a4b-5c6d7e8f9a01')
+  await userEvent.click(await screen.findByRole('button', { name: 'Descartar importação' }))
+  const dialog = await screen.findByRole('alertdialog', { name: 'Descartar esta importação?' })
+  expect(calls('DELETE')).toEqual([])
+
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Descartar' }))
+
+  await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/imports$/))
+  expect(vi.mocked(apiFetch)).toHaveBeenCalledWith(
+    '/imports/0193f0a0-1c2d-7e3f-8a4b-5c6d7e8f9a01',
+    { method: 'DELETE' },
+  )
+  expect(await screen.findByText('Ainda não importaste nenhum extrato')).toBeInTheDocument()
 })
 
 test('the tabs filter through the API and live in the address', async () => {

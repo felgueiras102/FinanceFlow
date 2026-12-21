@@ -63,13 +63,16 @@ function AccountForm({ account, onSaved }: { account?: Account; onSaved: () => v
   const { locale, currency, timeZone, amountExample, amountInput } = useFormat()
   const create = useCreateAccount()
   const update = useUpdateAccount()
+  const todayDate = today(timeZone)
   const form = useForm<AccountValues>({
-    resolver: zodResolver(accountSchema(locale)),
+    resolver: zodResolver(accountSchema(locale, todayDate)),
     defaultValues: {
       name: account?.name ?? '',
       type: account?.type ?? 'CHECKING',
       // Ao editar, o saldo inicial não aparece nem é enviado.
       openingBalance: amountExample(0),
+      // por omissão, hoje: para registar movimentos antigos, escolhe-se uma data anterior
+      openingDate: todayDate,
       creditLimit: account?.creditLimit ? amountInput(account.creditLimit) : '',
       institution: account?.institution ?? '',
       iban: account?.iban ? groupIban(account.iban) : '',
@@ -80,51 +83,53 @@ function AccountForm({ account, onSaved }: { account?: Account; onSaved: () => v
   const isCard = type === 'CREDIT_CARD'
   const hasIban = type === 'CHECKING' || type === 'SAVINGS'
 
-  const onSubmit = form.handleSubmit(async ({ name, type, openingBalance, ...rest }) => {
-    // o que o tipo não mostra vai vazio: a API apaga-o
-    const iban = type === 'CHECKING' || type === 'SAVINGS' ? normalizeIban(rest.iban) : ''
-    const cardLastDigits = type === 'CREDIT_CARD' ? rest.cardLastDigits.trim() : ''
-    const institution = type === 'CASH' ? '' : rest.institution.trim()
-    // Fora dos cartões o campo não se vê: a API apaga o limite quando o tipo deixa de ser cartão.
-    const creditLimit =
-      type === 'CREDIT_CARD' && rest.creditLimit ? apiAmount(rest.creditLimit, locale) : ''
-    try {
-      if (account) {
-        const changed =
-          type === 'CREDIT_CARD' && Number(creditLimit || 0) !== Number(account.creditLimit ?? 0)
-        await update.mutateAsync({
-          id: account.id,
-          name,
-          type,
-          // "" apaga o limite; sem o campo, fica como está
-          ...(changed && { creditLimit }),
-          // como o limite: só o que mudou ("" apaga)
-          ...(institution !== (account.institution ?? '') && { institution }),
-          ...(iban !== (account.iban ?? '') && { iban }),
-          ...(cardLastDigits !== (account.cardLastDigits ?? '') && { cardLastDigits }),
-        })
-      } else {
-        await create.mutateAsync({
-          name,
-          type,
-          openingBalance: apiAmount(openingBalance, locale),
-          // o saldo inicial é o de hoje: "quanto tem a conta neste momento"
-          openingDate: today(timeZone),
-          ...(creditLimit && { creditLimit }),
-          ...(institution && { institution }),
-          ...(iban && { iban }),
-          ...(cardLastDigits && { cardLastDigits }),
-        })
+  const onSubmit = form.handleSubmit(
+    async ({ name, type, openingBalance, openingDate, ...rest }) => {
+      // o que o tipo não mostra vai vazio: a API apaga-o
+      const iban = type === 'CHECKING' || type === 'SAVINGS' ? normalizeIban(rest.iban) : ''
+      const cardLastDigits = type === 'CREDIT_CARD' ? rest.cardLastDigits.trim() : ''
+      const institution = type === 'CASH' ? '' : rest.institution.trim()
+      // Fora dos cartões o campo não se vê: a API apaga o limite quando o tipo deixa de ser cartão.
+      const creditLimit =
+        type === 'CREDIT_CARD' && rest.creditLimit ? apiAmount(rest.creditLimit, locale) : ''
+      try {
+        if (account) {
+          const changed =
+            type === 'CREDIT_CARD' && Number(creditLimit || 0) !== Number(account.creditLimit ?? 0)
+          await update.mutateAsync({
+            id: account.id,
+            name,
+            type,
+            // "" apaga o limite; sem o campo, fica como está
+            ...(changed && { creditLimit }),
+            // como o limite: só o que mudou ("" apaga)
+            ...(institution !== (account.institution ?? '') && { institution }),
+            ...(iban !== (account.iban ?? '') && { iban }),
+            ...(cardLastDigits !== (account.cardLastDigits ?? '') && { cardLastDigits }),
+          })
+        } else {
+          await create.mutateAsync({
+            name,
+            type,
+            openingBalance: apiAmount(openingBalance, locale),
+            // o saldo inicial é o desse dia; a API recusa movimentos anteriores a ele
+            openingDate,
+            ...(creditLimit && { creditLimit }),
+            ...(institution && { institution }),
+            ...(iban && { iban }),
+            ...(cardLastDigits && { cardLastDigits }),
+          })
+        }
+        onSaved()
+      } catch (e) {
+        applyApiErrors(form, e)
+        // só o backend confirma os dígitos de controlo: a mensagem dele vem em inglês
+        if (e instanceof ApiError && e.problem.errors?.iban) {
+          form.setError('iban', { message: 'Este IBAN não é válido. Confirma os dígitos.' })
+        }
       }
-      onSaved()
-    } catch (e) {
-      applyApiErrors(form, e)
-      // só o backend confirma os dígitos de controlo: a mensagem dele vem em inglês
-      if (e instanceof ApiError && e.problem.errors?.iban) {
-        form.setError('iban', { message: 'Este IBAN não é válido. Confirma os dígitos.' })
-      }
-    }
-  })
+    },
+  )
 
   const { errors, isSubmitting } = form.formState
 
@@ -191,12 +196,13 @@ function AccountForm({ account, onSaved }: { account?: Account; onSaved: () => v
           O saldo é calculado a partir das transações. Para o corrigires, regista uma transação.
         </Notice>
       ) : (
+        // o saldo e a moeda ficam lado a lado; a data de abertura vai na linha seguinte
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField
             form={form}
             name="openingBalance"
             label="Saldo inicial"
-            help="Quanto tem a conta neste momento."
+            help="Quanto tinha a conta na data de abertura."
             inputMode="decimal"
             autoComplete="off"
           />
@@ -205,6 +211,15 @@ function AccountForm({ account, onSaved }: { account?: Account; onSaved: () => v
             label="Moeda"
             value={currencyLabel(currency, locale)}
             help="É a tua moeda base."
+          />
+          <TextField
+            form={form}
+            name="openingDate"
+            label="Data de abertura"
+            help="Podes registar movimentos a partir deste dia."
+            type="date"
+            // não há contas abertas no futuro (o schema também o recusa)
+            max={todayDate}
           />
         </div>
       )}

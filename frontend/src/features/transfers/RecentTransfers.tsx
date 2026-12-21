@@ -25,7 +25,8 @@ export function RecentTransfers({ accounts, locale, timezone }: Props) {
       return <p className="text-sm text-muted-foreground">Ainda não fizeste transferências.</p>
     }
     const props = { transfers: data.items, accounts, locale, today: today(timezone) }
-    return isMobile ? <TransfersList {...props} /> : <TransfersTable {...props} />
+    // ao lado do "Saldo por conta" a coluna é estreita: a tabela compacta cabe sem barra horizontal
+    return isMobile ? <TransfersList {...props} /> : <TransfersTable {...props} compact />
   }
 
   return (

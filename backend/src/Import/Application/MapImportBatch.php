@@ -17,6 +17,7 @@ use Brick\Money\Currency;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
@@ -57,6 +58,10 @@ final readonly class MapImportBatch
             return $this->em->wrapInTransaction(function () use ($batch, $m): ImportBatch {
                 // waits for a confirmation or another mapping of the same batch, and reads its result
                 $this->em->refresh($batch, LockMode::PESSIMISTIC_WRITE);
+                // a discard committed while this request waited deleted the batch; refresh() leaves it as it was
+                if (false === $this->em->getConnection()->fetchOne('SELECT 1 FROM import_batch WHERE id = ?', [$batch->getId()->toRfc4122()])) {
+                    throw new NotFoundHttpException('Import not found.');
+                }
                 $batch->assertNotExpired($this->clock->now());
                 $batch->applyMapping($m->toArray());
 

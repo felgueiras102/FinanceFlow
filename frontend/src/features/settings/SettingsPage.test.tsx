@@ -131,7 +131,9 @@ test('sends only what changed, and the new formats apply to the whole app', asyn
 test('the base currency is locked, with the reason, when there are transactions', async () => {
   me.canChangeBaseCurrency = false
   renderSettings()
-  const currency = await screen.findByRole('combobox', { name: 'Moeda base' })
+  // bloqueada: um campo de texto desativado, com cadeado, e não uma lista
+  const currency = await screen.findByRole('textbox', { name: 'Moeda base' })
+  expect(currency).toHaveValue('EUR · Euro (€)')
   expect(currency).toBeDisabled()
   expect(currency).toHaveAccessibleDescription('Já não pode mudar: tens transações registadas.')
 })

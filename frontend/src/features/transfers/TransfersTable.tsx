@@ -71,8 +71,18 @@ function Status({ status }: Row) {
   )
 }
 
-export function TransfersTable(props: ListProps) {
+type TableProps = ListProps & {
+  /**
+   * Para uma coluna estreita (o resumo na página de Contas): a descrição só aparece em ecrãs muito
+   * largos, o estado vai junto da conta de destino e as ações ficam sempre num menu.
+   */
+  compact?: boolean
+}
+
+export function TransfersTable({ compact = false, ...props }: TableProps) {
   const rows = toRows(props)
+  // os nomes das contas podem partir linha numa coluna estreita
+  const accountCell = cn('font-medium', compact && 'whitespace-normal wrap-anywhere')
   return (
     <div className="overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
       <Table>
@@ -81,12 +91,12 @@ export function TransfersTable(props: ListProps) {
             <TableHead>Data</TableHead>
             <TableHead>De</TableHead>
             <TableHead>Para</TableHead>
-            <TableHead>Descrição</TableHead>
-            <TableHead>Estado</TableHead>
+            <TableHead className={cn(compact && 'hidden 2xl:table-cell')}>Descrição</TableHead>
+            {!compact && <TableHead>Estado</TableHead>}
             <TableHead className="text-right">Montante</TableHead>
             {!props.readOnly && (
               <TableHead>
-                <span className="sr-only xl:not-sr-only">Ações</span>
+                <span className={cn('sr-only', !compact && 'xl:not-sr-only')}>Ações</span>
               </TableHead>
             )}
           </TableRow>
@@ -98,14 +108,28 @@ export function TransfersTable(props: ListProps) {
               className={cn('*:px-3 *:py-2.5', row.reversed && 'text-muted-foreground')}
             >
               <TableCell>{row.date}</TableCell>
-              <TableCell className="font-medium">{row.from}</TableCell>
-              <TableCell className="font-medium">{row.to}</TableCell>
-              <TableCell className="min-w-40 whitespace-normal">
+              <TableCell className={accountCell}>{row.from}</TableCell>
+              <TableCell className={accountCell}>
+                {row.to}
+                {compact && row.status && (
+                  <span className="ml-1.5 inline-block align-middle">
+                    <StatusBadge status={row.status} />
+                  </span>
+                )}
+              </TableCell>
+              <TableCell
+                className={cn(
+                  'whitespace-normal',
+                  compact ? 'hidden min-w-32 2xl:table-cell' : 'min-w-40',
+                )}
+              >
                 <Description {...row} />
               </TableCell>
-              <TableCell>
-                <Status {...row} />
-              </TableCell>
+              {!compact && (
+                <TableCell>
+                  <Status {...row} />
+                </TableCell>
+              )}
               <TableCell
                 className={cn(
                   'text-right font-semibold whitespace-nowrap tabular-nums',
@@ -118,10 +142,16 @@ export function TransfersTable(props: ListProps) {
                 <TableCell className="w-px">
                   {row.editable ? (
                     <>
-                      <div className="hidden xl:block">
-                        <TransferActions transfer={row.transfer} label={row.label} variant="text" />
-                      </div>
-                      <div className="xl:hidden">
+                      {!compact && (
+                        <div className="hidden xl:block">
+                          <TransferActions
+                            transfer={row.transfer}
+                            label={row.label}
+                            variant="text"
+                          />
+                        </div>
+                      )}
+                      <div className={cn(!compact && 'xl:hidden')}>
                         <TransferActions transfer={row.transfer} label={row.label} variant="menu" />
                       </div>
                     </>

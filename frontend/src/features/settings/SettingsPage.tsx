@@ -1,6 +1,7 @@
 import { useEffect, useMemo, type ReactNode } from 'react'
 import { Controller, useWatch, type Path } from 'react-hook-form'
 import { useBlocker, useLocation } from 'react-router'
+import { Lock } from 'lucide-react'
 import { SegmentedRadio } from '@/components/SegmentedRadio'
 import {
   AlertDialog,
@@ -21,6 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Notice } from '@/features/auth/Notice'
 import { useSession, type Me } from '@/features/auth/useSession'
@@ -178,25 +180,41 @@ function SelectRow({ form, name, label, help, options, disabled }: SelectRowProp
               </p>
             )}
           </div>
-          <Select value={field.value} onValueChange={field.onChange} disabled={disabled}>
-            <SelectTrigger
-              id={id}
-              ref={field.ref}
-              onBlur={field.onBlur}
-              className="w-full sm:w-60"
-              aria-invalid={!!error}
-              aria-describedby={error ? `${id}-help ${id}-error` : `${id}-help`}
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent position="popper" className="max-h-72">
-              {options.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          {disabled ? (
+            // bloqueado: o valor com um cadeado, como no Figma "Definições", e não uma lista
+            <div className="relative w-full sm:w-60">
+              <Input
+                id={id}
+                value={options.find((option) => option.value === field.value)?.label ?? ''}
+                disabled
+                aria-describedby={`${id}-help`}
+              />
+              <Lock
+                aria-hidden="true"
+                className="absolute top-1/2 right-3 size-4 -translate-y-1/2 text-texto-suave"
+              />
+            </div>
+          ) : (
+            <Select value={field.value} onValueChange={field.onChange}>
+              <SelectTrigger
+                id={id}
+                ref={field.ref}
+                onBlur={field.onBlur}
+                className="w-full sm:w-60"
+                aria-invalid={!!error}
+                aria-describedby={error ? `${id}-help ${id}-error` : `${id}-help`}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent position="popper" className="max-h-72">
+                {options.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
         </div>
       )}
     />

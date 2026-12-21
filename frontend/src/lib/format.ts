@@ -128,6 +128,12 @@ export function shortDate(date: string, locale: string, withYear = false) {
   return `${day} ${monthName(date, locale)}${withYear ? ` ${year}` : ''}`
 }
 
+/** "7 de março" em pt-PT, "7 March" em en-GB. Sem passar pelo fuso do browser. */
+export const dayMonth = (date: string, locale: string) =>
+  new Intl.DateTimeFormat(bcp47(locale), { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(
+    new Date(`${date.slice(0, 10)}T00:00:00Z`),
+  )
+
 /** "12/04/2026" em pt-PT e en-GB, "04/12/2026" em en-US. Sem passar pelo fuso do browser. */
 export const numericDate = (date: string, locale: string) =>
   new Intl.DateTimeFormat(bcp47(locale), {

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { renderWithProviders } from '@/features/auth/test-utils'
@@ -89,7 +89,10 @@ test('creates the first account and updates the list', async () => {
   await userEvent.type(dialog.getByLabelText('Nome'), 'Conta à ordem')
   await userEvent.clear(dialog.getByLabelText('Saldo inicial'))
   await userEvent.type(dialog.getByLabelText('Saldo inicial'), '1250,50')
-  expect(dialog.queryByLabelText('Data de abertura')).toBeNull()
+  // por omissão, hoje; uma data anterior deixa registar os movimentos antigos da conta
+  const openingDate = dialog.getByLabelText<HTMLInputElement>('Data de abertura')
+  expect(openingDate.value).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  fireEvent.change(openingDate, { target: { value: '2026-01-01' } })
   await userEvent.click(dialog.getByRole('button', { name: 'Criar conta' }))
 
   expect(await screen.findByRole('listitem')).toHaveTextContent('Conta à ordemÀ ordem')
@@ -102,8 +105,7 @@ test('creates the first account and updates the list', async () => {
         name: 'Conta à ordem',
         type: 'CHECKING',
         openingBalance: '1250.50',
-        // o saldo inicial é o de hoje
-        openingDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+        openingDate: '2026-01-01',
       },
     ],
   ])
@@ -162,8 +164,15 @@ test('archives after confirmation and shows archived accounts on demand', async 
   await waitFor(() => expect(screen.getByRole('button', { name: 'Ações de Velha' })).toHaveFocus())
 
   await openMenu('Velha', 'Arquivar')
-  const dialog = within(await screen.findByRole('alertdialog', { name: 'Arquivar a conta Velha?' }))
-  await userEvent.click(dialog.getByRole('button', { name: 'Arquivar' }))
+  const alert = await screen.findByRole('alertdialog', { name: 'Arquivar "Velha"?' })
+  const dialog = within(alert)
+  expect(alert).toHaveAccessibleDescription(
+    'A conta deixa de aparecer nos formulários e não recebe novas transações. As que já tem ficam guardadas.',
+  )
+  expect(dialog.getByText(/^Saldo .* · 0 transações$/)).toBeInTheDocument()
+  // sem saldo, não há nada a avisar
+  expect(dialog.queryByText(/A conta ainda tem/)).toBeNull()
+  await userEvent.click(dialog.getByRole('button', { name: 'Arquivar conta' }))
 
   expect(await screen.findByText(/^1 conta ativa e 1 arquivada ·/)).toBeInTheDocument()
   expect(screen.getAllByRole('listitem')).toHaveLength(1)
@@ -173,6 +182,27 @@ test('archives after confirmation and shows archived accounts on demand', async 
   await userEvent.click(screen.getByRole('button', { name: 'Ações de Velha' }))
   expect(await screen.findByRole('menuitem', { name: 'Editar' })).toBeInTheDocument()
   expect(screen.queryByRole('menuitem', { name: 'Arquivar' })).not.toBeInTheDocument()
+})
+
+test('archiving an account with money warns about it, but does not block', async () => {
+  // o Testing Library troca os espaços especiais do Intl por espaços normais
+  const eur = (value: string) => money(value, 'pt-PT', 'EUR').replace(/\s/g, ' ')
+  accounts = [
+    { ...account('a', 'Poupança'), balance: '320.00', transactionCount: 1 },
+    account('b', 'Carteira'),
+  ]
+  renderWithProviders(<AccountsPage />)
+
+  await openMenu('Poupança', 'Arquivar')
+  const dialog = within(await screen.findByRole('alertdialog', { name: 'Arquivar "Poupança"?' }))
+  expect(dialog.getByText(`Saldo ${eur('320')} · 1 transação`)).toBeInTheDocument()
+  expect(dialog.getByRole('status')).toHaveTextContent(
+    `A conta ainda tem ${eur('320')}. Se o dinheiro já está noutro sítio, transfere-o antes de arquivares.`,
+  )
+  await userEvent.click(dialog.getByRole('button', { name: 'Arquivar conta' }))
+
+  expect(await screen.findByText(/^1 conta ativa e 1 arquivada ·/)).toBeInTheDocument()
+  expect(calls('POST')).toEqual([['/accounts/a/archive', undefined]])
 })
 
 test('keeps the dialog open and shows the errors of the API', async () => {
@@ -274,6 +304,46 @@ test('shows each balance and the net worth, and both balances update after a tra
   expect(card('Cartão')).toHaveTextContent(`Saldo: ${eur('0')}`)
   // o total não muda; o cartão da conta e o "Saldo por conta" mostram o novo saldo
   expect(screen.getAllByText(eur('749.5'))).toHaveLength(3)
+})
+
+test('the recent transfers fit the narrow column: actions in a menu, the status next to the account', async () => {
+  accounts = [account('a', 'Conta à ordem'), account('b', 'Poupança')]
+  const transfer = (id: string, status: 'CONFIRMED' | 'REVERSED') => ({
+    id,
+    fromAccountId: 'a',
+    toAccountId: 'b',
+    amount: '100.00',
+    currency: 'EUR',
+    date: '2026-03-01',
+    description: 'Mensal',
+    status,
+    reversalOfId: null,
+    legs: [],
+  })
+  vi.mocked(apiFetch).mockImplementation(async (path, init) =>
+    path.startsWith('/transfers?')
+      ? ({
+          items: [transfer('t1', 'CONFIRMED'), transfer('t2', 'REVERSED')],
+          page: 1,
+          limit: 3,
+          total: 2,
+        } as never)
+      : (fakeApi(path, init) as never),
+  )
+  renderWithProviders(<AccountsPage />)
+
+  const table = within(await screen.findByRole('table'))
+  // sem coluna de estado; a estornada diz-o ao lado da conta de destino
+  expect(table.queryByRole('columnheader', { name: 'Estado' })).toBeNull()
+  expect(table.getByRole('columnheader', { name: 'Ações' })).toBeInTheDocument()
+  expect(table.getByText('Estornada')).toBeInTheDocument()
+  // as ações ficam num menu, só na que ainda se pode mudar
+  expect(table.getAllByRole('button', { name: 'Ações de Conta à ordem → Poupança' })).toHaveLength(
+    1,
+  )
+  expect(table.queryByRole('button', { name: /^Estornar/ })).toBeNull()
+  await userEvent.click(table.getByRole('button', { name: 'Ações de Conta à ordem → Poupança' }))
+  expect(await screen.findByRole('menuitem', { name: 'Estornar' })).toBeInTheDocument()
 })
 
 const pickType = async (dialog: ReturnType<typeof within>, label: string) => {

@@ -67,11 +67,11 @@ const posts = () =>
     .mock.calls.filter(([, init]) => init?.method === 'POST')
     .map(([path, init]) => [path, JSON.parse(init!.body as string)])
 
-function renderDialog() {
+function renderDialog(g: SavingsGoal = goal) {
   const onOpenChange = vi.fn()
   renderWithProviders(
     <ContributeDialog
-      goal={goal}
+      goal={g}
       accounts={accounts}
       locale="pt-PT"
       today="2026-03-12"
@@ -178,11 +178,67 @@ test('warns before submitting when the account becomes over-allocated, without b
 })
 
 test('an amount above what is available also warns on an account with money left', async () => {
-  const { dialog } = renderDialog()
+  // um alvo grande, para só haver o aviso da conta
+  const { dialog } = renderDialog({ ...goal, targetAmount: '20000.00', remaining: '19500.00' })
   await userEvent.type(dialog.getByLabelText('Quanto'), '7932,15')
   expect(dialog.queryByRole('status')).toBeNull()
   await userEvent.type(dialog.getByLabelText('Quanto'), '{Backspace}6')
   expect(dialog.getByRole('status')).toHaveTextContent('faltam 0,01 € para cobrir as reservas')
+})
+
+test('warns when the contribution takes the goal above its target, without blocking', async () => {
+  const { dialog, onOpenChange } = renderDialog()
+  // 500 + 150 = 650: chega ao alvo, sem passar
+  await userEvent.type(dialog.getByLabelText('Quanto'), '150')
+  expect(dialog.queryByRole('status')).toBeNull()
+  expect(dialog.getByText('100 %')).toBeInTheDocument()
+  expect(dialog.getByRole('button', { name: 'Reservar' })).toBeEnabled()
+
+  // 500 + 200 = 700: passa 50 € do alvo
+  await userEvent.clear(dialog.getByLabelText('Quanto'))
+  await userEvent.type(dialog.getByLabelText('Quanto'), '200')
+  const warning = dialog.getByRole('status')
+  expect(warning).toHaveTextContent('Passas o valor do objetivo')
+  expect(warning).toHaveTextContent(
+    'Com esta reserva passas o objetivo em 50,00 €. Podes continuar, mas só precisas de 150,00 €.',
+  )
+  // a previsão continua, com a percentagem real
+  expect(dialog.getByText(/Ficas com/)).toHaveTextContent('Ficas com 700,00 €')
+  expect(dialog.getByText('107 %')).toBeInTheDocument()
+  expect(posts()).toEqual([])
+
+  await userEvent.click(dialog.getByRole('button', { name: 'Reservar na mesma' }))
+  await vi.waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+  expect(posts()).toEqual([
+    [
+      '/savings-goals/g-carro/contributions',
+      { accountId: 'a-ordem', amount: '200', date: '2026-03-12' },
+    ],
+  ])
+})
+
+test('a goal already at its target warns that the reservation stays above it', async () => {
+  const { dialog } = renderDialog({
+    ...goal,
+    contributed: '650.00',
+    remaining: '0.00',
+    progressPercent: 100,
+  })
+  await userEvent.type(dialog.getByLabelText('Quanto'), '10')
+  expect(dialog.getByRole('status')).toHaveTextContent(
+    'O objetivo já está atingido. Podes continuar, mas esta reserva fica acima do alvo.',
+  )
+  expect(dialog.getByRole('button', { name: 'Reservar na mesma' })).toBeEnabled()
+})
+
+test('both warnings show when the account and the goal are over', async () => {
+  const { dialog } = renderDialog()
+  await chooseAccount('Carteira')
+  await userEvent.type(dialog.getByLabelText('Quanto'), '200')
+  const warnings = dialog.getAllByRole('status')
+  expect(warnings).toHaveLength(2)
+  expect(warnings[0]).toHaveTextContent('Estás a reservar mais do que tens')
+  expect(warnings[1]).toHaveTextContent('Passas o valor do objetivo')
 })
 
 test('validates the amount before sending', async () => {

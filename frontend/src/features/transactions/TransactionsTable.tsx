@@ -48,12 +48,24 @@ function toRows({ transactions, accounts, categories, locale, today }: ListProps
     category: transaction.categoryId ? categoryById.get(transaction.categoryId) : undefined,
     isTransfer: isTransferLeg(transaction),
     uncategorized: transaction.categoryId === null && !isTransferLeg(transaction),
-    accountName: accountById.get(transaction.accountId)?.name ?? '—',
+    accountName: accountLabel(transaction, accountById),
     date: shortDate(transaction.date, locale, transaction.date.slice(0, 4) !== today.slice(0, 4)),
     origin: originLabel(transaction),
     reversed: transaction.status === 'REVERSED',
     actions: isEditable(transaction) ? { transaction, accounts, categories } : undefined,
   }))
+}
+
+/**
+ * O nome da conta; numa transferência, as duas contas pela ordem do dinheiro ("Conta à ordem →
+ * Poupança"), como no Figma "Transações".
+ */
+function accountLabel(transaction: Transaction, accountById: Map<string, Account>) {
+  const name = (id: string) => accountById.get(id)?.name ?? '—'
+  const own = name(transaction.accountId)
+  if (!transaction.counterpartAccountId) return own
+  const other = name(transaction.counterpartAccountId)
+  return transaction.type === 'TRANSFER_IN' ? `${other} → ${own}` : `${own} → ${other}`
 }
 
 type Row = ReturnType<typeof toRows>[number]
@@ -72,16 +84,16 @@ function TransferLink({ compact = false }: { compact?: boolean }) {
 }
 
 const Description = ({ transaction, reversed }: Row) => (
-  <TransactionDescription description={transaction.description} reversed={reversed} />
+  <TransactionDescription description={transaction.description} reversed={reversed} withNote />
 )
 
 const Amount = ({ row: { transaction, reversed }, locale }: { row: Row; locale: string }) => (
   <TransactionAmount {...transaction} reversed={reversed} locale={locale} />
 )
 
-/** Manual em texto simples; o resto (recorrente, importada, estorno) numa etiqueta. */
+/** "Confirmada" em texto simples; o resto (recorrente, importada, estorno) numa etiqueta. */
 function Origin({ origin }: Row) {
-  if (origin === 'Manual') return <span className="text-muted-foreground">{origin}</span>
+  if (origin === 'Confirmada') return <span className="text-muted-foreground">{origin}</span>
   if (origin === 'Recorrente') return <DotBadge tone="info">{origin}</DotBadge>
   if (origin === 'Importada') return <DotBadge tone="outline">{origin}</DotBadge>
   return <Badge variant="secondary">{origin}</Badge>
@@ -104,7 +116,7 @@ export function TransactionsTable({ filters, update, ...list }: TableProps) {
             <TableHead>Descrição</TableHead>
             <TableHead>Categoria</TableHead>
             <TableHead className="hidden xl:table-cell">Conta</TableHead>
-            <TableHead className="hidden xl:table-cell">Origem</TableHead>
+            <TableHead className="hidden xl:table-cell">Estado</TableHead>
             <SortableHead {...sorting} sort="amount" label="Montante" className="text-right" />
             <TableHead>
               <span className="sr-only xl:not-sr-only">Ações</span>
@@ -120,8 +132,8 @@ export function TransactionsTable({ filters, update, ...list }: TableProps) {
               <TableCell>{row.date}</TableCell>
               <TableCell className="min-w-40 whitespace-normal">
                 <Description {...row} />
-                {/* sem a coluna da origem, é aqui que se vê que é um estorno */}
-                {row.origin !== 'Manual' && (
+                {/* sem a coluna do estado, é aqui que se vê que é um estorno */}
+                {row.origin !== 'Confirmada' && (
                   <span className="block text-xs text-muted-foreground xl:hidden">
                     {row.origin}
                   </span>
@@ -209,7 +221,7 @@ export function TransactionsList(props: ListProps) {
           <div className="min-w-0 flex-1 text-sm">
             <Description {...row} />
             <p className="text-xs text-muted-foreground">
-              {row.date} · {row.origin === 'Manual' ? row.accountName : row.origin}
+              {row.date} · {row.origin === 'Confirmada' ? row.accountName : row.origin}
             </p>
           </div>
           <div className="text-sm">

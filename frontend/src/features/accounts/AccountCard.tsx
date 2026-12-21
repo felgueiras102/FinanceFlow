@@ -26,6 +26,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { Notice } from '@/features/auth/Notice'
 import { money, monthName } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { AccountFormDialog } from './AccountFormDialog'
@@ -140,16 +141,28 @@ export function AccountCard({ account, locale, today }: Props) {
         <AlertDialogContent onCloseAutoFocus={focusMenuButton}>
           <AlertDialogHeader>
             <AlertDialogTitle className="wrap-anywhere">
-              Arquivar a conta {account.name}?
+              Arquivar &quot;{account.name}&quot;?
             </AlertDialogTitle>
+            <p className="text-sm font-medium tabular-nums">
+              Saldo {money(account.balance, locale, account.currency)} · {account.transactionCount}{' '}
+              {account.transactionCount === 1 ? 'transação' : 'transações'}
+            </p>
             <AlertDialogDescription>
-              Deixa de aparecer nas listas, mas o histórico mantém-se.
+              A conta deixa de aparecer nos formulários e não recebe novas transações. As que já tem
+              ficam guardadas.
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {/* só avisa: arquivar com saldo é permitido */}
+          {Number(account.balance) !== 0 && (
+            <Notice tone="warning">
+              A conta ainda tem {money(account.balance, locale, account.currency)}. Se o dinheiro já
+              está noutro sítio, transfere-o antes de arquivares.
+            </Notice>
+          )}
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
             <AlertDialogAction onClick={() => archive.mutate(account.id)}>
-              Arquivar
+              Arquivar conta
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

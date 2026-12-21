@@ -51,6 +51,8 @@ type Props = {
   loading: boolean
   onBack: () => void
   onContinue: () => void
+  /** Abre a confirmação de "Descartar importação". */
+  onDiscard: () => void
 }
 
 const transactions = (n: number) => (n === 1 ? '1 transação' : `${n} transações`)
@@ -68,6 +70,7 @@ export function ReviewStep({
   loading,
   onBack,
   onContinue,
+  onDiscard,
 }: Props) {
   const isMobile = useIsMobile()
   const { summary, rows } = batch
@@ -164,6 +167,7 @@ export function ReviewStep({
         isMobile={isMobile}
         onBack={onBack}
         onContinue={onContinue}
+        onDiscard={onDiscard}
       />
     </div>
   )
@@ -177,36 +181,28 @@ type FooterProps = {
   isMobile: boolean
   onBack: () => void
   onContinue: () => void
+  onDiscard: () => void
 }
 
-function WizardFooter({ page, pages, onPage, valid, isMobile, onBack, onContinue }: FooterProps) {
+function WizardFooter({
+  page,
+  pages,
+  onPage,
+  valid,
+  isMobile,
+  onBack,
+  onContinue,
+  onDiscard,
+}: FooterProps) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <nav aria-label="Paginação" className="flex items-center gap-3">
-        <p className="text-sm text-muted-foreground">
-          Página {page} de {pages}
-        </p>
-        {pages > 1 && (
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page <= 1}
-              onClick={() => onPage(page - 1)}
-            >
-              Anterior
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page >= pages}
-              onClick={() => onPage(page + 1)}
-            >
-              Seguinte
-            </Button>
-          </div>
-        )}
-      </nav>
+      {/* "Descartar" fica fora dos botões fixos em telemóvel: é a ação menos comum, e destrutiva */}
+      <div className="flex flex-wrap items-center gap-3">
+        <WizardPages page={page} pages={pages} onPage={onPage} />
+        <Button variant="ghost" size="sm" className="text-destructive" onClick={onDiscard}>
+          Descartar importação
+        </Button>
+      </div>
       <div className="fixed inset-x-0 bottom-0 z-10 flex flex-col-reverse gap-2 border-t bg-background p-4 *:w-full md:static md:flex-row md:items-center md:border-0 md:bg-transparent md:p-0 md:*:w-auto">
         <Button variant="outline" onClick={onBack}>
           Voltar
@@ -216,6 +212,31 @@ function WizardFooter({ page, pages, onPage, valid, isMobile, onBack, onContinue
         </Button>
       </div>
     </div>
+  )
+}
+
+function WizardPages({ page, pages, onPage }: Pick<FooterProps, 'page' | 'pages' | 'onPage'>) {
+  return (
+    <nav aria-label="Paginação" className="flex items-center gap-3">
+      <p className="text-sm text-muted-foreground">
+        Página {page} de {pages}
+      </p>
+      {pages > 1 && (
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => onPage(page - 1)}>
+            Anterior
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={page >= pages}
+            onClick={() => onPage(page + 1)}
+          >
+            Seguinte
+          </Button>
+        </div>
+      )}
+    </nav>
   )
 }
 

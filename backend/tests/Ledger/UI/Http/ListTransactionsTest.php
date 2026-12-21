@@ -220,6 +220,28 @@ final class ListTransactionsTest extends LedgerTestCase
         yield 'text too long' => ['q', str_repeat('a', 101)];
     }
 
+    public function testATransferIsOneRowWithoutFiltersAndKnowsTheOtherAccount(): void
+    {
+        $client = static::createClient();
+        $alice = $this->createUser();
+        $main = $this->createAccount($client, $alice);
+        $savings = $this->createAccount($client, $alice);
+        $this->createTransfer($client, $alice, $main, $savings, ['amount' => '300.00']);
+
+        // sem filtros, só a perna de saída: "Conta à ordem → Poupança"
+        $page = $this->listAs($client, $alice);
+        self::assertSame(1, $page['total']);
+        self::assertSame(['TRANSFER_OUT', $main, $savings], [$page['items'][0]['type'], $page['items'][0]['accountId'], $page['items'][0]['counterpartAccountId']]);
+        // o saldo do período continua a contar as duas pernas
+        self::assertSame('0.00', $page['net']);
+
+        // numa conta, a perna dessa conta, com a outra conta
+        $page = $this->listAs($client, $alice, ['accountId' => $savings]);
+        self::assertSame(['TRANSFER_IN', $savings, $main], [$page['items'][0]['type'], $page['items'][0]['accountId'], $page['items'][0]['counterpartAccountId']]);
+        self::assertSame('300.00', $page['net']);
+        self::assertSame(1, $this->listAs($client, $alice, ['type' => 'TRANSFER_IN'])['total']);
+    }
+
     public function testNeverReturnsDataOfAnotherUser(): void
     {
         $client = static::createClient();

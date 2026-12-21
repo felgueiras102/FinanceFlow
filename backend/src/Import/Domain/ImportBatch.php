@@ -15,9 +15,10 @@ use Symfony\Component\Uid\Uuid;
 
 /**
  * One uploaded CSV file. The file itself is in var/imports/{env}/{id}.csv until the batch is
- * confirmed or expires.
+ * confirmed, discarded or expires.
  *
  * UPLOADED -> VALIDATED (mapping, can repeat) -> CONFIRMED; UPLOADED or VALIDATED -> EXPIRED after 24 hours.
+ * Any batch that is not CONFIRMED can be discarded by its owner: it is deleted, with its rows and its file.
  */
 #[ORM\Entity(repositoryClass: ImportBatchRepository::class)]
 #[ORM\Table(name: 'import_batch')]
@@ -138,6 +139,17 @@ class ImportBatch implements UserOwned
         $this->importedRows = $imported;
         $this->validRows = 0;
         $this->confirmedAt = $at;
+    }
+
+    /**
+     * Nothing was written to the account until the confirmation, so the batch can be deleted. A
+     * confirmed batch is the record of the transactions it created: it stays.
+     */
+    public function assertDiscardable(): void
+    {
+        if (ImportStatus::CONFIRMED === $this->status) {
+            throw new ImportNotEditable('This import is already confirmed.', 'IMPORT_ALREADY_CONFIRMED');
+        }
     }
 
     public function getId(): Uuid

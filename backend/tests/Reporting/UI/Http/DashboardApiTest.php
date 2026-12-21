@@ -140,8 +140,8 @@ final class DashboardApiTest extends LedgerTestCase
 
         $recent = (array) $this->dashboard()['recentTransactions'];
 
-        // 9 transações: rendimento, 4 despesas, o estorno, as 2 pernas e a de novembro
-        self::assertCount(9, $recent);
+        // 8 linhas: rendimento, 4 despesas, o estorno, a transferência (uma linha) e a de novembro
+        self::assertCount(8, $recent);
         self::assertIsArray($recent[0]);
         self::assertIsString($recent[0]['id']);
         // o estorno tem a data de hoje no fuso do utilizador (o relógio do mockTime())
@@ -159,15 +159,13 @@ final class DashboardApiTest extends LedgerTestCase
             'categoryId' => $ids['lazer'],
             'categoryName' => 'Lazer',
         ], $recent[0]);
-        self::assertSame([$recent[0]['date'], '2026-12-06', '2026-12-06', '2026-12-05', '2026-12-04', '2026-12-03', '2026-12-02', '2026-12-01', '2026-11-20'], array_column($recent, 'date'));
-        // as pernas de transferência não têm categoria
-        self::assertSame([null, null], array_column(\array_slice($recent, 1, 2), 'categoryName'));
-        $legTypes = array_column(\array_slice($recent, 1, 2), 'type');
-        sort($legTypes);
-        self::assertSame(['TRANSFER_IN', 'TRANSFER_OUT'], $legTypes);
+        self::assertSame([$recent[0]['date'], '2026-12-06', '2026-12-05', '2026-12-04', '2026-12-03', '2026-12-02', '2026-12-01', '2026-11-20'], array_column($recent, 'date'));
+        // a transferência é uma linha só, sem categoria, com as duas contas pela ordem do dinheiro
+        self::assertIsArray($recent[1]);
+        self::assertSame(['TRANSFER_OUT', 'Conta à ordem → Poupança', null], [$recent[1]['type'], $recent[1]['accountName'], $recent[1]['categoryName']]);
         // a original estornada continua na lista, com o estado REVERSED
-        self::assertIsArray($recent[3]);
-        self::assertSame(['Concerto', 'EXPENSE', 'REVERSED'], [$recent[3]['description'], $recent[3]['type'], $recent[3]['status']]);
+        self::assertIsArray($recent[2]);
+        self::assertSame(['Concerto', 'EXPENSE', 'REVERSED'], [$recent[2]['description'], $recent[2]['type'], $recent[2]['status']]);
     }
 
     public function testExplicitPeriod(): void

@@ -3,8 +3,11 @@ import { amountField } from '@/lib/amount-field'
 import { amountExample } from '@/lib/format'
 import { ACCOUNT_TYPES } from './types'
 
-// As regras espelham as do backend (CreateAccountInput e UpdateAccountInput).
-export const accountSchema = (locale: string) =>
+/**
+ * As regras espelham as do backend (CreateAccountInput e UpdateAccountInput). `today` (YYYY-MM-DD,
+ * no fuso do utilizador) recusa datas de abertura no futuro.
+ */
+export const accountSchema = (locale: string, today?: string) =>
   z.object({
     name: z.string().trim().min(1, 'Dá um nome à conta.').max(100, 'O nome é demasiado longo.'),
     type: z.enum(ACCOUNT_TYPES),
@@ -12,6 +15,14 @@ export const accountSchema = (locale: string) =>
       invalid: `Valor inválido. Usa, por exemplo, ${amountExample(1250, locale)}.`,
       allowNegative: true,
     }),
+    /**
+     * O dia a que o saldo inicial se refere (YYYY-MM-DD, do `<input type="date">`). Só na criação:
+     * os movimentos anteriores a esta data são recusados pela API.
+     */
+    openingDate: z.iso
+      .date('Escolhe a data de abertura.')
+      // as datas ISO comparam-se como texto
+      .refine((date) => !today || date <= today, 'A data de abertura não pode ser no futuro.'),
     /** Vazio quer dizer sem limite. Só aparece nos cartões de crédito. */
     creditLimit: amountField(locale, {
       invalid: `Valor inválido. Usa, por exemplo, ${amountExample(1500, locale)}.`,

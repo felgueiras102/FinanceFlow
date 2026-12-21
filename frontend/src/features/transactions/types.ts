@@ -16,6 +16,8 @@ export type Transaction = {
   transferId: string | null
   /** RECURRING: criada por uma regra de recorrência (#43). IMPORTED: veio de um CSV (#59). */
   origin?: 'MANUAL' | 'RECURRING' | 'IMPORTED'
+  /** Só nas pernas de transferências: a outra conta (destino na saída, origem na entrada). */
+  counterpartAccountId?: string | null
 }
 
 export type Page<T> = { items: T[]; page: number; limit: number; total: number }
@@ -65,9 +67,10 @@ export const isInflow = (type: TransactionType) => type === 'INCOME' || type ===
 export const isEditable = (t: Transaction) =>
   (t.type === 'INCOME' || t.type === 'EXPENSE') && t.status === 'CONFIRMED' && !t.reversalOfId
 
+/** A coluna "Estado" (Figma "Transações"): estorno, origem ou, nas restantes, "Confirmada". */
 export function originLabel(t: Transaction) {
   if (t.status === 'REVERSED') return 'Estornada'
   if (t.reversalOfId) return 'Estorno'
   if (t.origin === 'RECURRING') return 'Recorrente'
-  return t.origin === 'IMPORTED' ? 'Importada' : 'Manual'
+  return t.origin === 'IMPORTED' ? 'Importada' : 'Confirmada'
 }
