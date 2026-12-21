@@ -4,7 +4,8 @@ import { createAccount, newUser } from './helpers.ts'
 test('importar um CSV português com duplicadas e linhas com erro', async ({ page }) => {
   // a importação exige o email confirmado (#54)
   await newUser(page, { verified: true })
-  await createAccount(page, 'Conta Importação')
+  // aberta antes das datas do extrato (dezembro de 2026): as linhas anteriores à abertura dão erro
+  await createAccount(page, 'Conta Importação', '0.00', 'CHECKING', '2026-01-01')
 
   // Passo 1: com uma só conta, a conta já vem escolhida
   await page.goto('/imports/new')

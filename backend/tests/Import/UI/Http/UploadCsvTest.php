@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Import\UI\Http;
 
+use Symfony\Component\HttpFoundation\File\UploadedFile;
+
 final class UploadCsvTest extends ImportTestCase
 {
     /** @return array{0: \Symfony\Bundle\FrameworkBundle\KernelBrowser, 1: \App\Identity\Domain\User, 2: string} */
@@ -156,6 +158,23 @@ final class UploadCsvTest extends ImportTestCase
         self::assertIsArray($errors['file']);
         self::assertIsString($errors['file'][0]);
         self::assertStringContainsString('too large', $errors['file'][0]);
+        self::assertSame('FILE_TOO_LARGE', self::json($client)['code']);
+    }
+
+    /**
+     * Over PHP's upload_max_filesize (2M by default, as in CI), the file never reaches the disk:
+     * still FILE_TOO_LARGE, not a 500 from reading the type of a file that does not exist.
+     */
+    public function testFileOverThePhpUploadLimitIsRejectedAsTooLarge(): void
+    {
+        [$client, $user, $accountId] = $this->verifiedUserWithAccount();
+        $client->loginUser($user, 'api');
+
+        $client->request('POST', '/api/v1/imports/csv', ['accountId' => $accountId],
+            ['file' => new UploadedFile('', 'extrato.csv', null, \UPLOAD_ERR_INI_SIZE, true)],
+            ['HTTP_X_CSRF_TOKEN' => $this->csrfToken($client, $user)]);
+
+        self::assertResponseStatusCodeSame(422);
         self::assertSame('FILE_TOO_LARGE', self::json($client)['code']);
     }
 

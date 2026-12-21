@@ -67,10 +67,12 @@ export async function createAccount(
   name: string,
   openingBalance = '0.00',
   type = 'CHECKING',
+  /** As linhas de uma importação anteriores a esta data ficam com erro (BEFORE_OPENING_DATE). */
+  openingDate = today(),
 ) {
   const res = await page.request.post('/api/v1/accounts', {
     headers: { 'X-CSRF-Token': await csrf(page) },
-    data: { name, type, openingBalance, openingDate: today() },
+    data: { name, type, openingBalance, openingDate },
   })
   expect(res.status(), await res.text()).toBe(201)
   return (await res.json()) as { id: string; name: string }
