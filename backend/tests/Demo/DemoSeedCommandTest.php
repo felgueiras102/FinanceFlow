@@ -100,6 +100,23 @@ final class DemoSeedCommandTest extends WebTestCase
         self::assertSame($before, self::fingerprint());
     }
 
+    public function testDailyResetsOnlyOncePerDay(): void
+    {
+        $userId = 'SELECT id FROM app_user WHERE email = :email';
+        self::seed(['--daily' => true])->assertCommandIsSuccessful();
+        $first = self::scalar($userId);
+        self::assertNotFalse($first);
+
+        // o servidor da demonstração adormece e acorda várias vezes por dia: quem lá está não perde a sessão
+        self::seed(['--daily' => true])->assertCommandIsSuccessful();
+        self::assertSame($first, self::scalar($userId));
+
+        self::db()->executeStatement("UPDATE app_user SET created_at = created_at - interval '1 day' WHERE email = ?", [DemoSeeder::EMAIL]);
+        self::getContainer()->get(EntityManagerInterface::class)->clear();
+        self::seed(['--daily' => true])->assertCommandIsSuccessful();
+        self::assertNotSame($first, self::scalar($userId));
+    }
+
     public function testResetLeavesOtherUsersAlone(): void
     {
         self::bootKernel();

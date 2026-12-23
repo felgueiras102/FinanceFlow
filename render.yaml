@@ -1,0 +1,22 @@
+# A API da demonstração no Render, plano grátis. Instruções em docs/deploy.md.
+services:
+  - type: web
+    name: financeflow-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./docker/prod/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/v1/health
+    autoDeployTrigger: checksPass   # só com a CI verde
+    buildFilter:
+      paths: [backend/**, docker/prod/**]
+    envVars:
+      - { key: APP_SECRET, generateValue: true }
+      - { key: PROXY_SECRET, generateValue: true }   # o mesmo valor vai para o Cloudflare Pages
+      # o Render pede estes ao criar o serviço
+      - { key: DOMAIN, sync: false }         # financeflow.pages.dev
+      - { key: DATABASE_URL, sync: false }   # do Neon
+      - { key: BREVO_LOGIN, sync: false }
+      - { key: BREVO_KEY, sync: false }
+      - { key: MAILER_FROM, sync: false }    # FinanceFlow <o-remetente-confirmado-no-brevo>

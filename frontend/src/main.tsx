@@ -6,6 +6,8 @@ import { Toaster } from '@/components/ui/sonner'
 import { refreshCsrfToken } from '@/lib/api'
 import { ThemeProvider } from '@/lib/ThemeProvider'
 import { onSessionExpired, queryClient } from '@/lib/query-client'
+import { whenApiAnswers } from '@/lib/start'
+import { WakingUp } from '@/components/WakingUp'
 import { router } from '@/router'
 import './index.css'
 
@@ -27,12 +29,11 @@ const fontsReady = Promise.race([
 })
 
 // O token CSRF é pedido antes de montar a app, para os primeiros POST já o levarem.
-const csrfReady = refreshCsrfToken().catch(() => {
-  /* API em baixo: os pedidos de leitura funcionam na mesma */
-})
+const root = createRoot(document.getElementById('root')!)
+const csrfReady = whenApiAnswers(refreshCsrfToken(), () => root.render(<WakingUp />))
 
 void Promise.all([csrfReady, fontsReady]).finally(() => {
-  createRoot(document.getElementById('root')!).render(
+  root.render(
     <StrictMode>
       <QueryClientProvider client={queryClient}>
         <ThemeProvider>

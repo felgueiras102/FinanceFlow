@@ -21,6 +21,7 @@ final readonly class DemoSeedCommand
     public function __invoke(
         SymfonyStyle $io,
         #[Option('Delete the demo user and all its data first')] bool $reset = false,
+        #[Option('Like --reset, but does nothing if the demo user was already created today')] bool $daily = false,
         #[Option('Last day of data (Y-m-d). The same day always gives the same data. Default: today')] ?string $until = null,
     ): int {
         $timezone = new \DateTimeZone(DemoSeeder::TIMEZONE);
@@ -32,7 +33,13 @@ final readonly class DemoSeedCommand
             return Command::INVALID;
         }
 
-        if (!$reset && $this->seeder->demoUserExists()) {
+        if ($daily && $this->seeder->demoUserCreatedSince(new \DateTimeImmutable('today', $timezone))) {
+            $io->success('The demo data is already from today.');
+
+            return Command::SUCCESS;
+        }
+
+        if (!$reset && !$daily && $this->seeder->demoUserExists()) {
             $io->error('The demo user already exists. Use --reset to delete it and start over.');
 
             return Command::FAILURE;

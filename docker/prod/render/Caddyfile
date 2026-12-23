@@ -1,0 +1,52 @@
+# A API no Render: um só container, com o Caddy à frente do PHP. O Render trata do HTTPS.
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+# {args[0]}: o IP de quem fez o pedido. Os cabeçalhos do visitante são sempre substituídos.
+(php) {
+	rewrite * /index.php
+	reverse_proxy 127.0.0.1:9000 {
+		header_up X-Forwarded-For {args[0]}
+		header_up X-Forwarded-Proto https
+		header_up X-Forwarded-Host {$DOMAIN}
+		header_up X-Forwarded-Port 443
+		header_up -X-Proxy-Secret
+		header_up -X-Client-IP
+		transport fastcgi {
+			root /var/www/html/public
+			split .php
+		}
+	}
+}
+
+:{$PORT:10000} {
+	# o Render verifica se a API está viva sem passar pelo site
+	handle /api/v1/health {
+		import php {remote_host}
+	}
+
+	# Só a função do Cloudflare Pages (frontend/functions) conhece o segredo. Sem isto, quem chamasse a API
+	# diretamente escolhia o seu próprio IP e escapava aos limites de tentativas.
+	@site {
+		path /api/*
+		header X-Proxy-Secret {$PROXY_SECRET}
+	}
+	handle @site {
+		@csv path /api/v1/imports/csv
+		request_body @csv {
+			max_size 10MB
+		}
+		@others not path /api/v1/imports/csv
+		request_body @others {
+			max_size 1MB
+		}
+		import php {header.X-Client-IP}
+	}
+
+	handle {
+		respond 404
+	}
+}

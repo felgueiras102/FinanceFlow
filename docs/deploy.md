@@ -61,6 +61,66 @@ docker compose --env-file .env.prod.local -f docker-compose.prod.yml -f docker-c
 - Quem entra pode mudar ou apagar os dados, e até a própria conta. Para a repor já: `... restart demo`.
 - A reposição só toca na conta de demonstração. As contas registadas pelos visitantes ficam.
 
+## Demonstração na cloud: Cloudflare Pages, Render, Neon e Brevo
+
+Grátis e sem depender do teu computador. O Pages serve o site e passa os pedidos `/api` à API no Render; a base de dados está no Neon e os emails saem pelo Brevo. Tem a conta de demonstração do README, com credenciais públicas: **só para demonstração**.
+
+1. **Neon**: cria um projeto com o PostgreSQL 17, na região de Frankfurt, e copia o endereço da ligação (`postgresql://...`).
+2. **Brevo**: em *Senders*, confirma o endereço que envia os emails. Em *SMTP & API > SMTP*, cria uma chave SMTP e copia também o login. Uma chave de API não serve.
+3. **Render**: *New > Blueprint* e escolhe este repositório. O `render.yaml` cria a API e pede estes valores:
+
+| Variável | Valor |
+| --- | --- |
+| `DOMAIN` | O domínio do site, sem `https://`, por exemplo `financeflow.pages.dev` |
+| `DATABASE_URL` | O endereço do Neon, tal como foi copiado |
+| `BREVO_LOGIN` e `BREVO_KEY` | O login e a chave SMTP |
+| `MAILER_FROM` | `FinanceFlow <o-endereço-confirmado-no-brevo>` |
+
+4. **Cloudflare Pages**: cria um projeto **Pages** (não um Worker) ligado a este repositório, com *Root directory* `frontend`, *Build command* `npm run build` e *Build output directory* `dist`. Nas variáveis:
+   - `API_ORIGIN`: o endereço da API no Render, sem barra no fim (`https://....onrender.com`).
+   - `PROXY_SECRET`, como segredo: o valor que o Render gerou, em *Environment*.
+5. Se o Pages der outro domínio, corrige o `DOMAIN` no Render.
+
+- Sem visitas durante 15 minutos, a API adormece. O visitante seguinte espera cerca de um minuto e vê "A acordar o servidor…".
+- A conta de demonstração é reposta uma vez por dia, quando a API arranca. As contas dos visitantes ficam no Neon e não são apagadas automaticamente.
+- O disco do Render é temporário: um CSV carregado e ainda não confirmado perde-se se a API adormecer, e os limites de tentativas recomeçam.
+- A API recusa pedidos que não venham do Pages. Se tudo der 404, o `PROXY_SECRET` é diferente nos dois lados.
+- Sem domínio próprio confirmado, o Brevo troca o endereço do remetente por um dos dele. Avisa quem se regista para ver o spam.
+
+## Demonstração no teu computador, com o Tailscale
+
+Para portefólio: grátis, sem servidor nem domínio e sem abrir portas. O [Tailscale Funnel](https://tailscale.com/docs/features/tailscale-funnel) dá um endereço fixo com HTTPS (`https://financeflow.A-TUA-REDE.ts.net`) que qualquer pessoa abre no browser. **Só funciona com o computador ligado, sem suspender, e com o Docker a correr.**
+
+É a mesma demonstração da secção anterior, com base de dados própria, separada da de desenvolvimento. As credenciais são públicas: só dados fictícios.
+
+1. Cria uma conta em [tailscale.com](https://tailscale.com). O plano grátis é só para uso pessoal.
+2. Arranca a demonstração. Na primeira vez, o comando mostra um link para ligares esta máquina à tua conta, e espera:
+
+```sh
+docker/demo.sh up
+```
+
+3. Abre-a à internet. Na primeira vez, pode mostrar um link para autorizares o Funnel e os certificados HTTPS:
+
+```sh
+docker/demo.sh publish
+```
+
+4. No painel do Tailscale, em *Machines*, escolhe *Disable key expiry* nesta máquina. Sem isso, o acesso expira ao fim de 180 dias.
+
+| Comando | O que faz |
+| --- | --- |
+| `docker/demo.sh unpublish` | Fecha o endereço à internet; a demonstração continua a correr |
+| `docker/demo.sh status` | Mostra os containers e o que está publicado |
+| `docker/demo.sh email` | Passa a enviar emails a sério; `email off` volta atrás |
+| `docker/demo.sh down` | Para tudo e guarda os dados. O `up` seguinte volta a **abrir** o endereço, se não fizeste `unpublish` |
+
+- Depois de mudares o código, repete o `up`.
+- O nome da máquina e o da tua rede ficam num registo público de certificados. Para usar outro nome: `TAILSCALE_NAME=outro-nome docker/demo.sh up`, antes do primeiro login.
+- Por omissão, os emails da demonstração só se leem neste computador, em `http://localhost:8026`. O utilizador e a palavra-passe estão no `MAILPIT_UI_AUTH` do `.env.demo.local`, que o primeiro `up` cria com segredos aleatórios. Quem se registar não recebe nada.
+- Para os visitantes receberem os emails (confirmar a conta, recuperar a palavra-passe), usa uma conta Gmail **criada só para isto**: o endereço fica à vista de quem os recebe. Nessa conta, ativa a verificação em dois passos, cria uma [palavra-passe de aplicação](https://support.google.com/mail/answer/185833) e corre `docker/demo.sh email`. O Gmail limita os envios por dia. A partir daí guardas endereços de pessoas reais neste computador: as contas dos visitantes não são apagadas automaticamente.
+- Outra aplicação no mesmo computador deve ter o seu próprio container do Tailscale, com outro nome: assim cada uma fica com o seu endereço e os seus cookies.
+
 ## Notas
 
 - Mudar o `APP_SECRET` invalida os links de email já enviados, e os browsers conhecidos deixam de o ser. Não termina as sessões.
