@@ -17,7 +17,7 @@ export function Logo({ size = 'default', className }: Props) {
         aria-hidden="true"
         data-logo
         className={cn(
-          'grid shrink-0 place-items-center rounded-lg bg-acento text-white',
+          'grid shrink-0 place-items-center rounded-lg bg-acento font-sans font-bold text-white',
           small ? 'size-8 text-sm' : 'size-10 text-base',
         )}
       >

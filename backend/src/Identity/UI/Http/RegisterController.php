@@ -6,7 +6,6 @@ namespace App\Identity\UI\Http;
 
 use App\Identity\Application\RegisterInput;
 use App\Identity\Application\RegisterUser;
-use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\HttpKernel\Attribute\RateLimit;
@@ -16,12 +15,12 @@ final class RegisterController
 {
     #[Route('/api/v1/auth/register', name: 'auth_register', methods: ['POST'])]
     #[RateLimit('register')]
-    public function __invoke(#[MapRequestPayload] RegisterInput $in, RegisterUser $register, Security $security): JsonResponse
+    // só JSON: não exige token CSRF, e um formulário noutro site não consegue enviar JSON
+    public function __invoke(#[MapRequestPayload(acceptFormat: 'json')] RegisterInput $in, RegisterUser $register): JsonResponse
     {
-        $user = $register($in);
-        // entra logo: o email confirmado só é preciso para importar e exportar
-        $security->login($user, 'json_login', 'api');
+        $register($in);
 
-        return new JsonResponse(['id' => (string) $user->getId(), 'email' => $user->getEmail()], 201);
+        // sempre igual, exista ou não a conta; entra-se depois de abrir o link do email
+        return new JsonResponse(null, 202);
     }
 }

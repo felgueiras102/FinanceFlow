@@ -1,9 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { toast } from 'sonner'
 import { beforeEach, expect, test, vi } from 'vitest'
 import type { Account } from '@/features/accounts/types'
 import { renderWithProviders } from '@/features/auth/test-utils'
-import { apiFetch } from '@/lib/api'
+import { apiFetch, ApiError } from '@/lib/api'
 import { money } from '@/lib/format'
 import { TransfersPage } from './TransfersPage'
 import { fromCents, toCents, type Transfer } from './types'
@@ -36,10 +37,13 @@ const account = (id: string, name: string, balance: string, archived = false): A
   lastTransactionDate: null,
 })
 
+const A1 = '0193f0a0-1c2d-7e3f-8a4b-5c6d7e8f9a01'
+const A2 = '0193f0a0-1c2d-7e3f-8a4b-5c6d7e8f9a02'
+
 const transfer = (id: string, rest: Partial<Transfer> = {}): Transfer => ({
   id,
-  fromAccountId: 'a1',
-  toAccountId: 'a2',
+  fromAccountId: A1,
+  toAccountId: A2,
   amount: '100.00',
   currency: 'EUR',
   date: '2026-03-10',
@@ -109,8 +113,8 @@ const row = async (name: RegExp) => within(await screen.findByRole('row', { name
 
 beforeEach(() => {
   accounts = [
-    account('a1', 'Conta à ordem', '1000.00'),
-    account('a2', 'Poupança', '0.00'),
+    account(A1, 'Conta à ordem', '1000.00'),
+    account(A2, 'Poupança', '0.00'),
     account('a3', 'Antiga', '5.00', true),
   ]
   transfers = [transfer('Poupança mensal')]
@@ -132,6 +136,7 @@ test('lists the transfers with the account names under the Accounts breadcrumb',
 })
 
 test('creates a transfer: the origin is not a destination and the balances are previewed', async () => {
+  const success = vi.spyOn(toast, 'success')
   transfers = []
   renderWithProviders(<TransfersPage />, '/transfers')
   // por omissão, os últimos 3 meses
@@ -170,13 +175,18 @@ test('creates a transfer: the origin is not a destination and the balances are p
   await userEvent.click(dialog.getByRole('button', { name: 'Transferir' }))
 
   expect(await row(/Férias/)).toBeTruthy()
+  // já se está na lista: a mensagem não leva o "Ver"
+  expect(success).toHaveBeenCalledWith(
+    expect.stringMatching(/^Transferência de 250,50\s€ concluída\.$/),
+    {},
+  )
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(calls('POST')).toEqual([
     [
       '/transfers',
       {
-        fromAccountId: 'a1',
-        toAccountId: 'a2',
+        fromAccountId: A1,
+        toAccountId: A2,
         amount: '250.5',
         date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
         description: 'Férias',
@@ -260,13 +270,56 @@ test('filters by account and period through the address, defaulting to the last 
 
   await userEvent.click(screen.getByRole('combobox', { name: 'Conta: todas' }))
   await userEvent.click(await screen.findByRole('option', { name: 'Poupança' }))
-  await waitFor(() => expect(lastRequest().get('accountId')).toBe('a2'))
+  await waitFor(() => expect(lastRequest().get('accountId')).toBe(A2))
   expect(screen.getByRole('combobox', { name: 'Conta: Poupança' })).toBeInTheDocument()
 
   await userEvent.click(screen.getByRole('button', { name: 'Período: Últimos 3 meses' }))
   await userEvent.click(await screen.findByRole('button', { name: 'Todo o período' }))
   await waitFor(() => expect(lastRequest().has('from')).toBe(false))
   expect(lastRequest().has('to')).toBe(false)
-  expect(lastRequest().get('accountId')).toBe('a2')
+  expect(lastRequest().get('accountId')).toBe(A2)
   expect(screen.getByRole('button', { name: 'Período: Todo o período' })).toBeInTheDocument()
+})
+
+test('while the accounts load or fail, the dialog does not ask for two accounts', async () => {
+  let settle = () => {}
+  vi.mocked(apiFetch).mockImplementation(async (path, init) => {
+    if (path.startsWith('/accounts')) {
+      await new Promise<void>((_, reject) => {
+        settle = () => reject(new ApiError({ title: 'Error', status: 500 }))
+      })
+    }
+    return fakeApi(path, init) as never
+  })
+  renderWithProviders(<TransfersPage />, '/transfers')
+  await userEvent.click(await screen.findByRole('button', { name: 'Nova transferência' }))
+  const dialog = within(await screen.findByRole('dialog', { name: 'Nova transferência' }))
+  expect(dialog.getByRole('status')).toHaveTextContent('A carregar…')
+  expect(dialog.queryByText(/precisas de pelo menos duas/)).toBeNull()
+
+  settle()
+  expect(await dialog.findByRole('alert')).toHaveTextContent('Não foi possível carregar as contas')
+
+  vi.mocked(apiFetch).mockImplementation(async (path, init) => fakeApi(path, init) as never)
+  await userEvent.click(dialog.getByRole('button', { name: 'Tentar de novo' }))
+  expect(await dialog.findByRole('combobox', { name: 'De' })).toBeInTheDocument()
+})
+
+test('ignores values in the URL that the API would reject', async () => {
+  renderWithProviders(
+    <TransfersPage />,
+    '/transfers?page=9999999&accountId=x&from=2026-02-31&to=0000-01-01',
+  )
+  expect(
+    await screen.findByRole('button', { name: 'Período: Últimos 3 meses' }),
+  ).toBeInTheDocument()
+  const requested = vi
+    .mocked(apiFetch)
+    .mock.calls.map(([path]) => path)
+    .filter((path) => path.startsWith('/transfers?'))
+  expect(requested.length).toBeGreaterThan(0)
+  for (const path of requested) {
+    expect(path).toMatch(/[?&]page=1(&|$)/)
+    expect(path).not.toMatch(/accountId|02-31|0000/)
+  }
 })

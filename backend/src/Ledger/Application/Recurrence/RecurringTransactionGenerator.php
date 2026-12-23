@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Ledger\Application\Recurrence;
 
-use App\Audit\Application\AuditLogger;
 use App\Identity\Application\UserClock;
 use App\Ledger\Domain\Recurrence\OccurrenceCalculator;
 use App\Ledger\Domain\Recurrence\RecurrenceRule;
@@ -13,6 +12,7 @@ use App\Ledger\Domain\Recurrence\Schedule;
 use App\Ledger\Infrastructure\RecurrenceRuleRepository;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\Persistence\ManagerRegistry;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Uid\Uuid;
@@ -35,8 +35,9 @@ final readonly class RecurringTransactionGenerator
         private UserClock $userClock,
         private ClockInterface $clock,
         private EntityManagerInterface $em,
-        private AuditLogger $audit,
+        private PauseRules $pauseRules,
         private LoggerInterface $logger,
+        private ManagerRegistry $registry,
     ) {
     }
 
@@ -47,31 +48,55 @@ final readonly class RecurringTransactionGenerator
         // "hoje UTC + 1 dia" apanha todos os candidatos; o filtro fino é feito por regra.
         $horizon = Schedule::day($this->clock->now())->modify('+1 day');
         $created = 0;
-        foreach ($this->rules->findDue($horizon) as $rule) {
-            $created += $this->em->wrapInTransaction(fn (): int => $this->generate($rule));
+        foreach ($this->rules->findDueIds($horizon) as $id) {
+            try {
+                $created += $this->em->wrapInTransaction(fn (): int => $this->generate($id));
+            } catch (\Throwable $e) {
+                // as regras são de utilizadores diferentes: uma que falha não pode parar as outras
+                $this->logger->error('Recurrence rule failed', ['ruleId' => $id->toRfc4122(), 'exception' => $e]);
+                $this->registry->resetManager();   // a exceção fechou o EntityManager
+            }
         }
         $this->em->clear();   // o worker é um processo longo: não acumular entidades
 
         return $created;
     }
 
-    private function generate(RecurrenceRule $rule): int
+    private function generate(Uuid $id): int
     {
-        // relê a regra com a linha bloqueada: outro worker, ou uma pausa, pode tê-la mudado entretanto
-        $this->em->refresh($rule, LockMode::PESSIMISTIC_WRITE);
-        if (RecurrenceStatus::ACTIVE !== $rule->getStatus()) {
+        // lê a regra com a linha bloqueada: outro worker, ou uma pausa, pode tê-la mudado entretanto
+        $rule = $this->em->find(RecurrenceRule::class, $id, LockMode::PESSIMISTIC_WRITE);
+        if (null === $rule || RecurrenceStatus::ACTIVE !== $rule->getStatus()) {
             return 0;
         }
-        if ($rule->getAccount()->isArchived()) {
-            $this->pauseForArchivedAccount($rule);
+        $archived = match (true) {
+            $rule->getAccount()->isArchived() => 'account_archived',
+            $rule->getCategory()->isArchived() => 'category_archived',
+            default => null,
+        };
+        if (null !== $archived) {
+            // arquivar já põe as regras em pausa; isto apanha as que escaparam (ex.: arquivadas antes disso)
+            $this->pauseRules->pause($rule, $archived);
+            $this->em->flush();
+            $this->logger->info('Recurrence rule paused', ['ruleId' => $rule->getId()->toRfc4122(), 'reason' => $archived]);
 
             return 0;
         }
 
-        $today = Schedule::day($this->userClock->today($rule->getUser()));
+        return $this->insertUntil($rule, Schedule::day($this->userClock->today($rule->getUser())), self::MAX_PER_RULE_PER_RUN);
+    }
+
+    /** Gera já todas as ocorrências de uma só regra até $until, inclusive. Usado pelos dados de demonstração. */
+    public function catchUp(RecurrenceRule $rule, \DateTimeImmutable $until): int
+    {
+        return $this->insertUntil($rule, Schedule::day($until), \PHP_INT_MAX);
+    }
+
+    private function insertUntil(RecurrenceRule $rule, \DateTimeImmutable $until, int $max): int
+    {
         $next = $rule->getNextOccurrenceDate();
         $created = 0;
-        for ($i = 0; null !== $next && $next <= $today && $i < self::MAX_PER_RULE_PER_RUN; ++$i) {
+        for ($i = 0; null !== $next && $next <= $until && $i < $max; ++$i) {
             $created += $this->insertOccurrence($rule, $next);
             $next = $this->calc->next($rule->schedule(), $next);
         }
@@ -80,15 +105,6 @@ final readonly class RecurringTransactionGenerator
         $this->em->flush();
 
         return $created;
-    }
-
-    /** Numa conta arquivada não se lança nada: a regra fica em pausa e o utilizador decide se a retoma. */
-    private function pauseForArchivedAccount(RecurrenceRule $rule): void
-    {
-        $rule->pause();
-        $this->audit->record($rule->getUser(), 'recurrence.paused', 'recurrence_rule', $rule->getId(), ['reason' => 'account_archived']);
-        $this->em->flush();
-        $this->logger->info('Recurrence rule paused: account is archived', ['ruleId' => $rule->getId()->toRfc4122()]);
     }
 
     /**

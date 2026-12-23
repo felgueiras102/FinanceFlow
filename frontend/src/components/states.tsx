@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { TriangleAlert, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { cn } from '@/lib/utils'
 
 export function TableSkeleton({ rows }: { rows: number }) {
   return (
@@ -20,20 +21,24 @@ type EmptyStateProps = {
   action?: ReactNode
   /** Ícone decorativo num círculo, por cima do título. */
   icon?: LucideIcon
+  /** Parte a descrição em linhas curtas, quando é longa. */
+  narrow?: boolean
 }
 
-export function EmptyState({ title, description, action, icon: Icon }: EmptyStateProps) {
+export function EmptyState({ title, description, action, icon: Icon, narrow }: EmptyStateProps) {
   return (
-    <div className="flex flex-col items-center gap-4 py-12 text-center text-muted-foreground">
+    <div className="flex flex-col items-center gap-5 py-16 text-center text-muted-foreground">
       {Icon && (
-        <span className="flex size-12 items-center justify-center rounded-full bg-accent text-accent-foreground">
-          <Icon aria-hidden="true" className="size-5" />
+        <span className="flex size-14 items-center justify-center rounded-full bg-accent text-accent-foreground">
+          <Icon aria-hidden="true" className="size-6" />
         </span>
       )}
       {description ? (
-        <div className="space-y-1">
-          <p className="font-heading text-lg font-semibold text-foreground">{title}</p>
-          <p className="text-sm">{description}</p>
+        <div className="space-y-2">
+          <p className="font-heading text-[1.375rem] leading-tight font-semibold text-foreground">
+            {title}
+          </p>
+          <p className={cn('text-sm', narrow && 'mx-auto max-w-md')}>{description}</p>
         </div>
       ) : (
         <p>{title}</p>

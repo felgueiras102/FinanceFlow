@@ -1,8 +1,11 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useLocation, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import type { Page } from '@/features/transactions/types'
+import { translateProblem } from '@/features/auth/api-messages'
 import { apiFetch } from '@/lib/api'
 import { invalidateLedger } from '@/lib/invalidate-ledger'
+import { useFormat } from '@/lib/useFormat'
 import type { Transfer } from './types'
 
 export type CreateTransferBody = Pick<
@@ -45,16 +48,27 @@ function useOnLedgerChanged(message: string) {
 }
 
 export function useCreateTransfer() {
-  const onSuccess = useOnLedgerChanged('Transferência criada')
+  const qc = useQueryClient()
+  const { money } = useFormat()
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
   return useMutation({
     mutationFn: (body: CreateTransferBody) =>
       apiFetch<Transfer>('/transfers', { method: 'POST', body: JSON.stringify(body) }),
-    onSuccess,
+    onSuccess: ({ amount, currency }) => {
+      toast.success(`Transferência de ${money(amount, currency)} concluída.`, {
+        // na própria lista não há nada para ir ver
+        ...(pathname !== '/transfers' && {
+          action: { label: 'Ver', onClick: () => void navigate('/transfers') },
+        }),
+      })
+      void invalidateLedger(qc)
+    },
   })
 }
 
 export function useUpdateTransfer() {
-  const onSuccess = useOnLedgerChanged('Transferência atualizada')
+  const onSuccess = useOnLedgerChanged('Transferência atualizada.')
   return useMutation({
     mutationFn: ({ id, changes }: { id: string; changes: TransferChanges }) =>
       apiFetch<Transfer>(`/transfers/${id}`, { method: 'PATCH', body: JSON.stringify(changes) }),
@@ -64,12 +78,14 @@ export function useUpdateTransfer() {
 
 export function useReverseTransfer() {
   const qc = useQueryClient()
-  const onSuccess = useOnLedgerChanged('Transferência estornada')
+  const onSuccess = useOnLedgerChanged('Transferência estornada.')
   return useMutation({
     mutationFn: (id: string) => apiFetch<Transfer>(`/transfers/${id}/reversal`, { method: 'POST' }),
     onSuccess,
     onError: (e) => {
-      if (e.problem.status !== 409) return void toast.error(e.message)
+      if (e.problem.status !== 409) {
+        return void toast.error(translateProblem(e.problem) ?? 'Algo correu mal. Tenta novamente.')
+      }
       // estornada noutro separador: a lista que se está a ver já não é a atual
       toast.error('Esta transferência já tinha sido estornada.')
       void invalidateLedger(qc)

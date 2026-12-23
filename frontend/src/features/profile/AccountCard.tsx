@@ -21,15 +21,15 @@ export function AccountCard({ me, locale }: { me: Me; locale: string }) {
       <div className="flex flex-wrap items-center gap-4">
         <span
           aria-hidden="true"
-          className="grid size-14 shrink-0 place-items-center rounded-full bg-accent font-heading text-lg font-semibold text-accent-foreground"
+          className="grid size-16 shrink-0 place-items-center rounded-full bg-accent font-heading text-2xl font-semibold text-accent-foreground"
         >
           {initials(me.name, me.email)}
         </span>
         {/* o email parte-se em vez de cortar; sem espaço, o distintivo passa para baixo */}
         <div className="min-w-48 flex-1">
-          <p className="font-semibold break-all">{me.name ?? me.email}</p>
+          <p className="text-base font-semibold break-all">{me.name ?? me.email}</p>
           {me.name && <p className="text-sm break-all text-muted-foreground">{me.email}</p>}
-          <p className="text-xs text-muted-foreground">
+          <p className="text-[0.8125rem] text-muted-foreground">
             Conta criada em {monthName(created, locale, 'long')} de {created.slice(0, 4)}
           </p>
         </div>

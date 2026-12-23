@@ -24,6 +24,7 @@ export function EmailRequired({ onVerified }: { onVerified: () => void }) {
       <Card className="px-6">
         <EmptyState
           icon={Mail}
+          narrow
           title="Primeiro, confirma o teu email"
           description={`Enviámos um link para ${me?.email ?? 'o teu email'} quando criaste a conta. Abre-o e volta aqui para importares o extrato.`}
           action={

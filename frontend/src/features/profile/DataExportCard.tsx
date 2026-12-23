@@ -7,6 +7,7 @@ import { Card } from '@/components/ui/card'
 import { Notice } from '@/features/auth/Notice'
 import { useSession } from '@/features/auth/useSession'
 import { apiDownload, ApiError, problemCode, SESSION_EXPIRED } from '@/lib/api'
+import { CardTitle } from './CardTitle'
 
 type Format = 'json' | 'csv'
 
@@ -52,13 +53,11 @@ export function DataExportCard() {
 
   return (
     <Card className="gap-4 px-5 py-5">
-      <div>
-        <h2 className="font-heading text-lg font-semibold">Os teus dados</h2>
-        <p className="text-xs text-muted-foreground">
-          Contas, categorias, transações, orçamentos e objetivos.
-        </p>
-      </div>
-      <p className="text-sm text-muted-foreground">
+      <CardTitle
+        title="Os teus dados"
+        description="Contas, categorias, transações, orçamentos e objetivos."
+      />
+      <p className="text-[0.8125rem] text-muted-foreground">
         O ficheiro é gerado em JSON e em CSV. Precisas de ter o email verificado.
       </p>
       <SegmentedRadio

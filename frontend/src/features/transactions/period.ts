@@ -1,4 +1,4 @@
-import { monthName, shortDate } from '@/lib/format'
+import { dayMonth, monthName, shortDate } from '@/lib/format'
 
 export type Period = { from?: string; to?: string }
 /** `named`: quando o período escolhido é este, o botão mostra o nome em vez das datas. */
@@ -34,16 +34,31 @@ export function lastMonths(today: string, months: number): PeriodPreset {
   return { label: `Últimos ${months} meses`, from, to: today, named: true }
 }
 
-/** "01–31 mar 2026", "01 mar 2026 – 15 abr 2026", "Desde 01 mar 2026"… */
+/** "1–31 mar 2026", "01 mar 2026 – 15 abr 2026", "Desde 01 mar 2026"… */
 export function periodLabel({ from, to }: Period, locale: string) {
   if (from && to) {
     return from.slice(0, 7) === to.slice(0, 7)
-      ? `${from.slice(8)}–${shortDate(to, locale, true)}`
+      ? `${Number(from.slice(8))}–${shortDate(to, locale, true).replace(/^0/, '')}`
       : `${shortDate(from, locale, true)} – ${shortDate(to, locale, true)}`
   }
   if (from) return `Desde ${shortDate(from, locale, true)}`
   if (to) return `Até ${shortDate(to, locale, true)}`
   return 'Todo o período'
+}
+
+/**
+ * "entre 1 e 31 de março", "entre 10 de fevereiro e 5 de março": o período numa frase. Vazio sem as
+ * duas datas; o ano só aparece quando não é o atual.
+ */
+export function betweenDates({ from, to }: Period, locale: string, today: string) {
+  if (!from || !to) return ''
+  const [year, endYear] = [from.slice(0, 4), to.slice(0, 4)]
+  if (year !== endYear) {
+    return `entre ${shortDate(from, locale, true)} e ${shortDate(to, locale, true)}`
+  }
+  const start =
+    from.slice(0, 7) === to.slice(0, 7) ? String(Number(from.slice(8))) : dayMonth(from, locale)
+  return `entre ${start} e ${dayMonth(to, locale)}${year === today.slice(0, 4) ? '' : ` de ${year}`}`
 }
 
 /** "março", ou "março de 2025" fora do ano atual, se o período for um mês completo. */

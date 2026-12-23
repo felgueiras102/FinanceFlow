@@ -39,10 +39,15 @@ test('validates fields before calling the API', async () => {
   expect(apiFetch).not.toHaveBeenCalled()
 })
 
-test('can ask to stay signed in', async () => {
+test.each([
+  ['stays signed in by default', true],
+  ['can ask not to stay signed in', false],
+])('%s', async (_name, rememberMe) => {
   vi.mocked(apiFetch).mockResolvedValue({})
   renderWithProviders(<LoginPage />)
-  await userEvent.click(screen.getByRole('checkbox', { name: 'Manter sessão iniciada' }))
+  const checkbox = screen.getByRole('checkbox', { name: 'Manter sessão iniciada' })
+  expect(checkbox).toBeChecked()
+  if (!rememberMe) await userEvent.click(checkbox)
   await submitCredentials()
 
   await vi.waitFor(() => expect(apiFetch).toHaveBeenCalledWith('/auth/login', expect.anything()))
@@ -50,12 +55,15 @@ test('can ask to stay signed in', async () => {
   expect(JSON.parse(init?.body as string)).toEqual({
     email: 'ana@example.test',
     password: 'qualquer-coisa',
-    rememberMe: true,
+    rememberMe,
   })
 })
 
 test.each([
-  [401, 'Email ou palavra-passe inválidos.'],
+  [
+    401,
+    'Email ou palavra-passe inválidos. Se acabaste de criar a conta, abre primeiro o link que te enviámos por email.',
+  ],
   [429, 'Houve demasiadas tentativasEspera alguns minutos e tenta outra vez.'],
   [500, 'Não foi possível entrar. Tenta novamente.'],
 ])('explains a %i from the API', async (status, message) => {

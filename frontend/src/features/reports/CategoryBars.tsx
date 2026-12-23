@@ -10,11 +10,11 @@ import type { CategoryReport } from './types'
 /** Do verde mais forte para o mais claro, como no Figma; "Outras" fica neutra. */
 const SHADES = [
   'bg-chart-1',
-  'bg-chart-1/80',
-  'bg-chart-1/65',
+  'bg-chart-1/85',
+  'bg-chart-1/70',
   'bg-chart-1/55',
-  'bg-chart-1/45',
   'bg-chart-1/40',
+  'bg-chart-1/35',
 ]
 
 type Props = {
@@ -87,13 +87,13 @@ function Body({ report, isError, onRetry, phrase, locale }: Props) {
         {rows.map((row, i) => (
           <li
             key={row.key}
-            className="grid grid-cols-[minmax(0,7.5rem)_minmax(3rem,1fr)_2.75rem_6.5rem] items-center gap-3 text-sm"
+            className="grid grid-cols-[minmax(0,7.5rem)_minmax(3rem,1fr)_2.75rem_6.5rem] items-center gap-3 text-[0.8125rem]"
           >
-            <span className="truncate">{row.name}</span>
-            <span aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-muted">
+            <span className="truncate font-medium">{row.name}</span>
+            <span aria-hidden="true" className="h-2.5 overflow-hidden rounded-sm bg-muted">
               <span
                 className={cn(
-                  'block h-full rounded-full',
+                  'block h-full rounded-sm',
                   row.others ? 'bg-input' : SHADES[i % SHADES.length],
                 )}
                 style={{ width: `${largest > 0 ? (row.percent / largest) * 90 : 0}%` }}

@@ -53,18 +53,24 @@ test('shows API validation errors next to the field', async () => {
   )
   await submit('uma-palavra-longa')
 
-  await screen.findByText('This value is not a valid timezone.')
+  await screen.findByText('Escolhe um fuso horário válido.')
   expect(screen.getByLabelText('Fuso horário')).toHaveAccessibleDescription(
-    'This value is not a valid timezone.',
+    'Escolhe um fuso horário válido.',
   )
 })
 
-test('shows a conflict next to the email', async () => {
-  vi.mocked(apiFetch).mockRejectedValueOnce(new ApiError({ title: 'Conflict', status: 409 }))
+test('a leaked password is explained next to the field', async () => {
+  vi.mocked(apiFetch).mockRejectedValueOnce(
+    new ApiError({
+      title: 'Unprocessable Content',
+      status: 422,
+      errors: { password: ['This password appeared in a data breach. Choose another one.'] },
+    }),
+  )
   await submit('uma-palavra-longa')
 
-  await screen.findByText('Já existe uma conta com este email.')
-  expect(screen.getByLabelText('Email')).toBeInvalid()
+  await screen.findByText(/apareceu numa fuga de dados/)
+  expect(screen.getByLabelText('Palavra-passe')).toBeInvalid()
 })
 
 test('asks to confirm the email after registering', async () => {
@@ -73,7 +79,45 @@ test('asks to confirm the email after registering', async () => {
 
   expect(await screen.findByRole('heading', { name: 'Confirma o teu email' })).toBeInTheDocument()
   expect(screen.getByText(/rita@example.test/)).toBeInTheDocument()
-  // a API já abriu a sessão: segue para o painel sem novo login
-  expect(apiFetch).toHaveBeenCalledWith('/me')
-  expect(screen.getByRole('link', { name: 'Continuar para o painel' })).toHaveAttribute('href', '/')
+  // sem sessão: só se entra depois de abrir o link
+  expect(apiFetch).not.toHaveBeenCalledWith('/me')
+  expect(screen.getByRole('link', { name: 'Entrar' })).toHaveAttribute('href', '/login')
+})
+
+test('sends the link again by repeating the registration', async () => {
+  vi.mocked(apiFetch).mockResolvedValue({})
+  await submit('uma-palavra-longa')
+  await userEvent.click(await screen.findByRole('button', { name: 'Enviar outra vez' }))
+
+  expect(await screen.findByRole('button', { name: 'Email enviado' })).toBeDisabled()
+  const [first, second] = vi.mocked(apiFetch).mock.calls
+  expect(second).toEqual(first)
+})
+
+test('explains why the link could not be sent again', async () => {
+  vi.mocked(apiFetch).mockResolvedValueOnce({})
+  await submit('uma-palavra-longa')
+  vi.mocked(apiFetch).mockRejectedValueOnce(
+    new ApiError({ title: 'Too Many Requests', status: 429 }),
+  )
+  await userEvent.click(await screen.findByRole('button', { name: 'Enviar outra vez' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Já pediste vários emails.')
+})
+
+test.each([
+  ['pt-BR', 'pt-BR'],
+  ['pt', 'pt'],
+  ['es-419', 'es-419'],
+  ['pt-PT-u-hc-h12', 'pt-PT'],
+  ['C', 'pt-PT'],
+  ['', 'pt-PT'],
+  ['en-US-x-uma-etiqueta-muito-longa', 'pt-PT'],
+])('a browser in "%s" registers with the locale %s', async (language, locale) => {
+  const spy = vi.spyOn(navigator, 'language', 'get').mockReturnValue(language)
+  vi.mocked(apiFetch).mockResolvedValueOnce({})
+  await submit('uma-palavra-longa')
+  await vi.waitFor(() => expect(apiFetch).toHaveBeenCalledWith('/auth/register', expect.anything()))
+  expect(JSON.parse(vi.mocked(apiFetch).mock.calls[0][1]?.body as string).locale).toBe(locale)
+  spy.mockRestore()
 })

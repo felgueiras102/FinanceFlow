@@ -26,9 +26,11 @@ final readonly class ApiCsrfListener
     public function __invoke(RequestEvent $event): void
     {
         $r = $event->getRequest();
+        // descodificado, como o router faz: "/api/%761/me" é a mesma rota que "/api/v1/me"
+        $path = rawurldecode($r->getPathInfo());
         if (!$event->isMainRequest() || $r->isMethodSafe()
-            || !str_starts_with($r->getPathInfo(), '/api/v1/')
-            || \in_array($r->getPathInfo(), self::EXCLUDED, true)) {
+            || !str_starts_with($path, '/api/v1/')
+            || \in_array($path, self::EXCLUDED, true)) {
             return;
         }
 

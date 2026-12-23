@@ -16,7 +16,7 @@ final readonly class UpdateRecurrenceRuleInput
         #[Assert\NotBlank(allowNull: true), Assert\Regex('/^\d{1,15}(\.\d{1,4})?$/D', message: 'Use a positive decimal such as "12.34".')] public ?string $amount = null,
         #[Assert\Length(max: 255)] public ?string $description = null,
         #[Assert\NotBlank(allowNull: true), Assert\Uuid] public ?string $categoryId = null,
-        #[Assert\Date] public ?string $endDate = null,
+        #[Assert\NotBlank(allowNull: true), Assert\Date] public ?string $endDate = null,
         // Só existem para serem rejeitados: sem estas propriedades, os campos seriam ignorados em silêncio.
         #[Assert\IsNull(message: 'This field cannot be changed. Pause this rule and create a new one.')] public mixed $accountId = null,
         #[Assert\IsNull(message: 'This field cannot be changed. Pause this rule and create a new one.')] public mixed $type = null,

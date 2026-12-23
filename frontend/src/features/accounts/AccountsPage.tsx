@@ -54,7 +54,11 @@ export function AccountsPage() {
     opener.current = event.currentTarget
     setDialog(next)
   }
-  const newAccountButton = <Button onClick={open('account')}>Nova conta</Button>
+  const newAccountButton = (
+    <Button className="max-md:w-full" onClick={open('account')}>
+      Nova conta
+    </Button>
+  )
 
   function content() {
     if (!accounts) {
@@ -125,15 +129,17 @@ export function AccountsPage() {
                 {money(total ?? 0, locale, accounts[0].currency)}
               </span>
             </p>
-          ) : null}
+          ) : (
+            <p className="text-sm text-muted-foreground">As tuas contas, poupanças e cartões</p>
+          )}
         </div>
         {!!accounts?.length && (
-          <div className="flex flex-wrap items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4 max-md:w-full">
             <label className="flex items-center gap-2 text-sm">
               <Switch checked={showArchived} onCheckedChange={setShowArchived} />
               Mostrar arquivadas
             </label>
-            <Button variant="outline" onClick={open('transfer')}>
+            <Button className="max-md:w-full" variant="outline" onClick={open('transfer')}>
               Transferir entre contas
             </Button>
             {/* Sem contas à vista, o botão está no estado vazio. */}

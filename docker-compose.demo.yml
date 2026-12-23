@@ -1,0 +1,22 @@
+# Demonstração pública, por cima da produção. Instruções em docs/deploy.md.
+#   docker compose --env-file .env.prod.local -f docker-compose.prod.yml -f docker-compose.demo.yml up -d --build
+# Nunca numa instalação com pessoas reais: as credenciais da conta de demonstração são públicas.
+services:
+  # Repõe a conta de demonstração em cada arranque e de 24 em 24 horas.
+  demo:
+    extends: { file: docker-compose.prod.yml, service: worker }
+    command: ["sh", "-c", "while php bin/console app:demo:seed --reset; do sleep 86400; done; exit 1"]
+    init: true   # para o sleep parar logo com o container
+
+  # Recebe todos os emails: nenhum sai para a internet.
+  mailpit:
+    image: axllent/mailpit
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      MP_UI_AUTH: ${MAILPIT_UI_AUTH:?define MAILPIT_UI_AUTH em .env.prod.local}
+      MP_MAX_MESSAGES: 500
+
+  web:
+    volumes: ["./docker/prod/demo.caddy:/etc/caddy/sites/demo.caddy:ro"]

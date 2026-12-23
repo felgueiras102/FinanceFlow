@@ -53,7 +53,7 @@ final class ExportTest extends LedgerTestCase
         self::assertResponseHeaderSame('Content-Type', 'application/zip');
         self::assertMatchesRegularExpression('/^attachment; filename="financeflow-export-\d{4}-\d{2}-\d{2}\.zip"$/', (string) $client->getResponse()->headers->get('Content-Disposition'));
         $files = self::unzip($client);
-        self::assertSame(['accounts.csv', 'categories.csv', 'transactions.csv', 'budgets.csv', 'savings_goals.csv'], array_keys($files));
+        self::assertSame(['accounts.csv', 'categories.csv', 'transactions.csv', 'budgets.csv', 'savings_goals.csv', 'goal_contributions.csv', 'transfers.csv', 'recurrence_rules.csv'], array_keys($files));
 
         $transactions = $files['transactions.csv'];
         self::assertStringStartsWith("\xEF\xBB\xBF".'id;account_id;category_id;type;amount;currency;transaction_date;description;status', $transactions);
@@ -95,7 +95,7 @@ final class ExportTest extends LedgerTestCase
         self::assertStringNotContainsString('Conta de outra pessoa', $content);
         self::assertStringNotContainsString('password', $content);
         $data = self::json($client);
-        self::assertSame(['exportedAt', 'accounts', 'categories', 'transactions', 'budgets', 'savings_goals'], array_keys($data));
+        self::assertSame(['exportedAt', 'accounts', 'categories', 'transactions', 'budgets', 'savings_goals', 'goal_contributions', 'transfers', 'recurrence_rules'], array_keys($data));
         $accounts = (array) $data['accounts'];
         self::assertCount(1, $accounts);
         $account = (array) $accounts[0];
@@ -140,5 +140,51 @@ final class ExportTest extends LedgerTestCase
 
         self::assertResponseStatusCodeSame(429);
         self::assertGreaterThan(0, (int) $client->getResponse()->headers->get('Retry-After'));
+    }
+
+    /** A exportação serve para levar tudo: não pode deixar de fora recorrências, contribuições nem os dados do banco. */
+    public function testExportsEveryFinancialRecord(): void
+    {
+        $client = static::createClient();
+        $user = $this->verifiedUser();
+        $main = $this->createAccount($client, $user, ['name' => 'Ordem', 'institution' => '=CGD', 'iban' => 'PT50000201231234567890154']);
+        $savings = $this->createAccount($client, $user, ['name' => 'Poupança']);
+        $category = $this->createCategory($client, $user, 'Casa');
+        $transfer = $this->createTransfer($client, $user, $main, $savings);
+        $this->requestAs($client, $user, 'POST', '/api/v1/recurrence-rules', [
+            'accountId' => $main, 'categoryId' => $category, 'type' => 'EXPENSE', 'amount' => '650.00',
+            'description' => '=Renda', 'frequency' => 'MONTHLY', 'intervalCount' => 1, 'startDate' => '2027-01-31',
+        ]);
+        self::assertResponseStatusCodeSame(201);
+        $this->requestAs($client, $user, 'POST', '/api/v1/savings-goals', ['name' => 'Férias', 'targetAmount' => '100.00']);
+        $goal = self::json($client)['id'];
+        self::assertIsString($goal);
+        $this->requestAs($client, $user, 'POST', "/api/v1/savings-goals/$goal/contributions",
+            ['accountId' => $savings, 'amount' => '25', 'date' => '2026-12-10', 'note' => '=nota']);
+        self::assertResponseStatusCodeSame(201);
+
+        $this->requestAs($client, $user, 'POST', '/api/v1/me/export');
+        $data = self::json($client);
+        $first = static function (string $table) use ($data): array {
+            $rows = $data[$table] ?? null;
+            self::assertIsArray($rows, $table);
+            self::assertIsArray($rows[0] ?? null, $table);
+
+            return $rows[0];
+        };
+        self::assertSame(['=CGD', 'PT50000201231234567890154'], [$first('accounts')['institution'], $first('accounts')['iban']]);
+        self::assertArrayHasKey('card_last_digits', $first('accounts'));
+        self::assertSame([$transfer, '100.00', $main, $savings],
+            [$first('transfers')['id'], $first('transfers')['amount'], $first('transfers')['from_account_id'], $first('transfers')['to_account_id']]);
+        self::assertSame(['=Renda', '650.00', 'MONTHLY'],
+            [$first('recurrence_rules')['description'], $first('recurrence_rules')['amount'], $first('recurrence_rules')['frequency']]);
+        self::assertSame([$goal, $savings, '25.00', '=nota'], [$first('goal_contributions')['goal_id'], $first('goal_contributions')['account_id'],
+            $first('goal_contributions')['amount'], $first('goal_contributions')['note']]);
+
+        $this->requestAs($client, $user, 'POST', '/api/v1/me/export?format=csv');
+        $files = self::unzip($client);
+        self::assertStringContainsString("'=CGD", $files['accounts.csv']);
+        self::assertStringContainsString("'=Renda", $files['recurrence_rules.csv']);
+        self::assertStringContainsString("'=nota", $files['goal_contributions.csv']);
     }
 }

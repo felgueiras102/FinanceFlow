@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { toast } from 'sonner'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { renderWithProviders } from '@/features/auth/test-utils'
@@ -229,4 +230,22 @@ test('on mobile each rule is a list item with a menu', async () => {
   await userEvent.click(await screen.findByRole('menuitem', { name: 'Pausar' }))
   await confirm('Pausar "Renda"?', 'Pausar')
   await waitFor(() => expect(calls('POST')).toEqual([['/recurrence-rules/Renda/pause', undefined]]))
+})
+
+test.each([
+  [422, 'Account is archived.', /^A conta desta recorrência está arquivada\. Reativa-a nas Contas/],
+  [
+    422,
+    'Category is archived.',
+    /^A categoria desta recorrência está arquivada\. Escolhe outra em Editar/,
+  ],
+  [404, 'Recurrence rule not found.', /^Já não existe\./],
+])('resuming a rule that cannot be resumed says why (%i %s)', async (status, detail, text) => {
+  const error = vi.spyOn(toast, 'error')
+  rules = rules.map((r) => (r.id === 'Renda' ? { ...r, status: 'PAUSED' as const } : r))
+  renderPage()
+  await userEvent.click((await row(/Renda/)).getByRole('button', { name: 'Retomar: Renda' }))
+  vi.mocked(apiFetch).mockRejectedValueOnce(new ApiError({ title: 'Error', status, detail }))
+  await confirm('Retomar "Renda"?', 'Retomar')
+  await waitFor(() => expect(error).toHaveBeenCalledWith(expect.stringMatching(text)))
 })

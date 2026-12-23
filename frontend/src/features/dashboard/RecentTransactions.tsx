@@ -29,8 +29,11 @@ type Props = {
   allHref: string
 }
 
+/** O painel é um resumo: a API manda 10, mas o resto está nas Transações. */
+const SHOWN = 3
+
 function toRows({ transactions, locale, today }: Props) {
-  return transactions.map((t) => ({
+  return transactions.slice(0, SHOWN).map((t) => ({
     transaction: t,
     // uma importada pode não ter categoria: só as pernas de transferência são "Transferência"
     isTransfer: t.type === 'TRANSFER_IN' || t.type === 'TRANSFER_OUT',
@@ -61,7 +64,7 @@ function Description({ transaction, reversed }: Row) {
   )
 }
 
-/** As últimas 10 transações (de qualquer período), só para ver: sem ordenação nem ações. */
+/** As últimas 3 transações (de qualquer período), só para ver: sem ordenação nem ações. */
 export function RecentTransactions(props: Props) {
   const isMobile = useIsMobile()
   const rows = toRows(props)
@@ -77,7 +80,7 @@ export function RecentTransactions(props: Props) {
     }
     if (isMobile) {
       return (
-        <ul className="divide-y rounded-xl bg-card px-4 ring-1 ring-foreground/10">
+        <ul className="divide-y">
           {rows.map((row) => (
             <li
               key={row.transaction.id}
@@ -90,7 +93,8 @@ export function RecentTransactions(props: Props) {
               <div className="min-w-0 flex-1 text-sm">
                 <Description {...row} />
                 <p className="text-xs text-muted-foreground">
-                  {row.date} · {row.transaction.accountName}
+                  {row.category?.name ?? (row.isTransfer ? 'Transferência' : 'Sem categoria')} ·{' '}
+                  {row.date}
                 </p>
               </div>
               <div className="text-sm">
@@ -141,9 +145,18 @@ export function RecentTransactions(props: Props) {
   }
 
   return (
-    <section aria-labelledby="recent-transactions" className="space-y-2">
+    <section
+      aria-labelledby="recent-transactions"
+      // em telemóvel, o título e a lista ficam num só cartão
+      className={
+        isMobile ? 'rounded-xl bg-card px-4 pt-4 pb-1 ring-1 ring-foreground/10' : 'space-y-2'
+      }
+    >
       <div className="flex items-baseline justify-between gap-4">
-        <h2 id="recent-transactions" className="sr-only">
+        <h2
+          id="recent-transactions"
+          className={isMobile ? 'font-heading text-lg font-semibold' : 'sr-only'}
+        >
           Últimas transações
         </h2>
         <Link

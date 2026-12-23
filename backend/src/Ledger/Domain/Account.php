@@ -125,7 +125,13 @@ class Account implements UserOwned
         }
     }
 
-    /** null nas contas arquivadas antes de esta data ser guardada. */
+    public function unarchive(): void
+    {
+        $this->archived = false;
+        $this->archivedAt = null;
+    }
+
+    /** null nas contas ativas e nas arquivadas antes de esta data ser guardada. */
     public function getArchivedAt(): ?\DateTimeImmutable
     {
         return $this->archivedAt;

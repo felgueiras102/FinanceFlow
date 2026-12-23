@@ -68,8 +68,8 @@ final readonly class DashboardService
     }
 
     /**
-     * Só as contas na moeda base. Em v1 são todas, mas a moeda base pode mudar depois de criadas as
-     * contas, e somar moedas diferentes não faz sentido (o AccountBalances::totalFor() falharia).
+     * Só as contas na moeda base. Em v1 são todas, mas pode haver utilizadores antigos que mudaram a
+     * moeda base depois de criarem contas, e somar moedas diferentes não faz sentido (o AccountBalances::totalFor() falharia).
      */
     private function totalBalance(User $user, string $currency): Money
     {

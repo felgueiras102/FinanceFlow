@@ -14,6 +14,7 @@ function ThemeButtons() {
       <p>{theme}</p>
       <button onClick={() => setTheme('dark')}>escuro</button>
       <button onClick={() => setTheme('light')}>claro</button>
+      <button onClick={() => setTheme('system')}>sistema</button>
     </>
   )
 }
@@ -46,8 +47,10 @@ afterEach(() => {
 })
 
 test('applies the chosen theme and remembers it', async () => {
+  // o claro é o de origem (Figma "Definições"), mesmo com o sistema escuro
+  systemDark = true
   renderTheme()
-  expect(screen.getByText('system')).toBeInTheDocument()
+  expect(screen.getByText('light')).toBeInTheDocument()
   expect(document.documentElement).not.toHaveClass('dark')
 
   await userEvent.click(screen.getByRole('button', { name: 'escuro' }))
@@ -59,9 +62,10 @@ test('applies the chosen theme and remembers it', async () => {
   expect(screen.getByText('dark')).toBeInTheDocument()
 })
 
-test('follows the operating system until a theme is chosen', async () => {
+test('follows the operating system when asked to', async () => {
   systemDark = true
   renderTheme()
+  await userEvent.click(screen.getByRole('button', { name: 'sistema' }))
   expect(document.documentElement).toHaveClass('dark')
 
   systemDark = false
@@ -77,5 +81,5 @@ test('follows the operating system until a theme is chosen', async () => {
 test('ignores an unknown stored value', () => {
   localStorage.setItem('theme', 'purple')
   renderTheme()
-  expect(screen.getByText('system')).toBeInTheDocument()
+  expect(screen.getByText('light')).toBeInTheDocument()
 })

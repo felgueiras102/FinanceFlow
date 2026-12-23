@@ -211,4 +211,37 @@ final class RecurringTransactionGeneratorTest extends LedgerTestCase
         self::assertCount(1, $events);
         self::assertSame(['reason' => 'account_archived'], $events[0]->getChanges());
     }
+
+    /** Uma regra que falha não pode parar as dos outros utilizadores. */
+    public function testOneFailingRuleDoesNotStopTheOthers(): void
+    {
+        self::mockTime('2027-01-31 10:00:00 UTC');
+        $broken = $this->rule($this->user(), Frequency::MONTHLY, '2027-01-31', 31);
+        $healthy = $this->rule($this->user(), Frequency::MONTHLY, '2027-01-31', 31);
+        self::getContainer()->get(Connection::class)->executeStatement(
+            "UPDATE app_user SET timezone = '' WHERE id = ?", [$broken->getOwnerId()->toRfc4122()]);
+        self::em()->clear();
+
+        self::assertSame(1, self::generate());
+
+        self::assertSame([], self::occurrences($broken->getId()));
+        self::assertSame(['2027-01-31'], self::occurrences($healthy->getId()));
+    }
+
+    public function testAnArchivedCategoryPausesTheRule(): void
+    {
+        self::mockTime('2027-04-15 10:00:00 UTC');
+        $user = $this->user();
+        $rule = $this->rule($user, Frequency::MONTHLY, '2027-01-31', 31);
+        $rule->getCategory()->archive();
+        self::em()->flush();
+
+        self::assertSame(0, self::generate());
+
+        self::assertSame([], self::occurrences($rule->getId()));
+        self::assertSame('PAUSED', self::reload($rule->getId())->getStatus()->value);
+        $events = self::em()->getRepository(AuditEvent::class)->findBy(['userId' => $user->getId(), 'action' => 'recurrence.paused']);
+        self::assertCount(1, $events);
+        self::assertSame(['reason' => 'category_archived'], $events[0]->getChanges());
+    }
 }

@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm, useWatch } from 'react-hook-form'
+import { dataFallback } from '@/components/data-fallback'
 import { LockedField } from '@/components/LockedField'
 import { SegmentedRadio } from '@/components/SegmentedRadio'
 import { SelectField } from '@/components/SelectField'
@@ -58,7 +59,7 @@ export function RuleFormDialog({ rule, open, onOpenChange, onCloseAutoFocus }: P
         // Sem descrição: cada campo tem a sua ajuda.
         aria-describedby={undefined}
         onCloseAutoFocus={onCloseAutoFocus}
-        className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 sm:max-w-135"
+        className="p-6 sm:max-w-135"
       >
         <DialogHeader>
           <DialogTitle className="text-xl">
@@ -66,13 +67,21 @@ export function RuleFormDialog({ rule, open, onOpenChange, onCloseAutoFocus }: P
           </DialogTitle>
         </DialogHeader>
         {/* o conteúdo só existe com o diálogo aberto: cada abertura começa um formulário novo */}
-        <RuleForm key={rule?.id ?? 'new'} rule={rule} onDone={() => onOpenChange(false)} />
+        <RuleFormBody key={rule?.id ?? 'new'} rule={rule} onDone={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
   )
 }
 
-function RuleForm({ rule, onDone }: { rule?: RecurrenceRule; onDone: () => void }) {
+type FormProps = { rule?: RecurrenceRule; onDone: () => void }
+
+/** O formulário só aparece com as contas e as categorias: sem elas, as listas pareciam vazias. */
+function RuleFormBody(props: FormProps) {
+  const fallback = dataFallback('as contas e as categorias', useAccounts(true), useCategories(true))
+  return fallback ?? <RuleForm {...props} />
+}
+
+function RuleForm({ rule, onDone }: FormProps) {
   const { locale, currency, timeZone } = useFormat()
   const today = todayIn(timeZone)
   // com as arquivadas, como nas transações: a cache é a mesma

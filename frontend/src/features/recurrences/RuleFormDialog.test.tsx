@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { renderWithProviders } from '@/features/auth/test-utils'
-import { apiFetch } from '@/lib/api'
+import { apiFetch, ApiError } from '@/lib/api'
 import { DAY_HELP, RuleFormDialog } from './RuleFormDialog'
 
 vi.mock('@/lib/api', async (importOriginal) => ({
@@ -42,7 +42,10 @@ beforeEach(() => {
 
 const renderDialog = async () => {
   renderWithProviders(<RuleFormDialog open onOpenChange={onOpenChange} />)
-  return within(await screen.findByRole('dialog', { name: 'Nova recorrência' }))
+  const dialog = within(await screen.findByRole('dialog', { name: 'Nova recorrência' }))
+  // o formulário só aparece com as contas e as categorias
+  await dialog.findByLabelText('Descrição')
+  return dialog
 }
 
 const chooseOption = async (combobox: HTMLElement, name: string) => {
@@ -143,4 +146,18 @@ test('changing the type clears the category', async () => {
   await userEvent.click(dialog.getByRole('combobox', { name: 'Categoria' }))
   const options = await screen.findAllByRole('option')
   expect(options.map((o) => o.textContent)).toEqual(['Salário'])
+})
+
+test('says that the accounts failed to load instead of showing an empty list', async () => {
+  vi.mocked(apiFetch).mockImplementation(async (path) => {
+    if (path === '/me') return { timezone: 'Europe/Lisbon', locale: 'pt-PT', baseCurrency: 'EUR' }
+    if (String(path).startsWith('/accounts')) {
+      throw new ApiError({ title: 'Unprocessable', status: 422 })
+    }
+    return []
+  })
+  renderWithProviders(<RuleFormDialog open onOpenChange={vi.fn()} />)
+  const dialog = within(await screen.findByRole('dialog', { name: 'Nova recorrência' }))
+  expect(await dialog.findByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument()
+  expect(dialog.queryByLabelText('Descrição')).not.toBeInTheDocument()
 })

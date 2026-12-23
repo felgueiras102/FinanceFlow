@@ -17,7 +17,8 @@ function useOnGoalChanged(message: string) {
   const qc = useQueryClient()
   return () => {
     toast.success(message)
-    for (const key of [KEY, ['accounts'], ['dashboard']]) {
+    // 'me': o primeiro objetivo fixa a moeda base (canChangeBaseCurrency)
+    for (const key of [KEY, ['accounts'], ['dashboard'], ['me']]) {
       void qc.invalidateQueries({ queryKey: key })
     }
   }
@@ -25,7 +26,7 @@ function useOnGoalChanged(message: string) {
 
 /** Os erros da criação e da edição são mostrados por quem chama, dentro do diálogo. */
 export function useCreateGoal() {
-  const onSuccess = useOnGoalChanged('Objetivo criado')
+  const onSuccess = useOnGoalChanged('Objetivo criado.')
   return useMutation({
     mutationFn: (body: CreateGoalBody) =>
       apiFetch<SavingsGoal>('/savings-goals', { method: 'POST', body: JSON.stringify(body) }),
@@ -34,7 +35,7 @@ export function useCreateGoal() {
 }
 
 export function useUpdateGoal() {
-  const onSuccess = useOnGoalChanged('Objetivo atualizado')
+  const onSuccess = useOnGoalChanged('Objetivo atualizado.')
   return useMutation({
     mutationFn: ({ id, changes }: { id: string; changes: GoalChanges }) =>
       apiFetch<SavingsGoal>(`/savings-goals/${id}`, {
@@ -51,7 +52,7 @@ export function useUpdateGoal() {
  */
 export function useCancelGoal() {
   const qc = useQueryClient()
-  const onChanged = useOnGoalChanged('Objetivo apagado')
+  const onChanged = useOnGoalChanged('Objetivo apagado.')
   return useMutation({
     mutationFn: (id: string) => apiFetch<void>(`/savings-goals/${id}`, { method: 'DELETE' }),
     onSuccess: (_, id) => {

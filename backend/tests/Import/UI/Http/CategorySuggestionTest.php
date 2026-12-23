@@ -149,4 +149,13 @@ final class CategorySuggestionTest extends ImportTestCase
         $this->setCategory($client, $user, $id, $purchase['id'], null);
         self::assertProblem($client, 409, 'Rows can only change while the import is being reviewed.');
     }
+
+    public function testEmptyCategoryIdReturns422(): void
+    {
+        $client = static::createClient();
+        $id = '01900000-0000-7000-8000-000000000000';
+        $this->requestAs($client, $this->createUser(), 'PUT', "/api/v1/imports/$id/rows/$id/category", ['categoryId' => '']);
+
+        self::assertResponseStatusCodeSame(422);
+    }
 }

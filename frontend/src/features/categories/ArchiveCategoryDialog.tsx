@@ -34,14 +34,12 @@ export function ArchiveCategoryDialog({
 }: Props) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        onCloseAutoFocus={onCloseAutoFocus}
-        className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 sm:max-w-135"
-      >
+      <DialogContent onCloseAutoFocus={onCloseAutoFocus} className="p-6 sm:max-w-135">
         <DialogHeader>
           <DialogTitle className="text-xl wrap-anywhere">Arquivar «{category.name}»?</DialogTitle>
           <DialogDescription>
-            Deixa de aparecer nos formulários. Escolhe o que fazer às transações que já tem.
+            Deixa de aparecer nos formulários. Escolhe o que fazer às transações e recorrências que
+            já tem.
           </DialogDescription>
         </DialogHeader>
         <ArchiveForm category={category} all={all} onArchived={() => onOpenChange(false)} />
@@ -82,7 +80,7 @@ function ArchiveForm({
         form={form}
         name="reassignToCategoryId"
         label="Mover transações para…"
-        emptyOption="Não mover (as transações ficam na categoria arquivada)"
+        emptyOption="Não mover (as transações ficam aqui e as recorrências em pausa)"
       >
         <CategoryOptions categories={targets} />
       </SelectField>

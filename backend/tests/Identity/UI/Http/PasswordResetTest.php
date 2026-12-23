@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Identity\UI\Http;
 
+use App\Identity\Infrastructure\Doctrine\DoctrineResetPasswordRequestRepository;
+use App\Tests\Support\FakeLeakedPasswords;
+use App\Tests\Support\RegistersUsers;
 use Doctrine\DBAL\Connection;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -13,6 +16,8 @@ use Symfony\Component\Mime\Email;
 
 final class PasswordResetTest extends WebTestCase
 {
+    use RegistersUsers;
+
     private const OLD = 'Antiga-Segura-123!';
     private const NEW = 'Nova-Segura-456!!';
     private const REQUEST_PATH = '/api/v1/auth/password-reset/request';
@@ -21,8 +26,7 @@ final class PasswordResetTest extends WebTestCase
     private static function register(KernelBrowser $client): string
     {
         $email = 'reset-'.bin2hex(random_bytes(4)).'@example.test';
-        $client->jsonRequest('POST', '/api/v1/auth/register', ['email' => $email, 'password' => self::OLD]);
-        self::assertResponseStatusCodeSame(201);
+        self::registerVerified($client, $email, self::OLD);
 
         return $email;
     }
@@ -135,6 +139,14 @@ final class PasswordResetTest extends WebTestCase
         self::assertResponseStatusCodeSame(204);
     }
 
+    public function testLeakedPasswordReturns422(): void
+    {
+        $client = static::createClient();
+        self::post($client, self::CONFIRM_PATH, ['token' => 'abc', 'password' => FakeLeakedPasswords::LEAKED]);
+
+        self::assertResponseStatusCodeSame(422);
+    }
+
     public function testConfirmEndsOpenSessions(): void
     {
         $client = static::createClient();
@@ -163,6 +175,21 @@ final class PasswordResetTest extends WebTestCase
         self::assertResponseStatusCodeSame(401);
     }
 
+    /** O link da recuperação também prova o acesso ao email. */
+    public function testConfirmAlsoVerifiesTheEmail(): void
+    {
+        $client = static::createClient();
+        $email = 'reset-'.bin2hex(random_bytes(4)).'@example.test';
+        $client->jsonRequest('POST', '/api/v1/auth/register', ['email' => $email, 'password' => self::OLD]);
+        $token = self::requestToken($client, $email);
+
+        self::post($client, self::CONFIRM_PATH, ['token' => $token, 'password' => self::NEW]);
+        self::assertResponseStatusCodeSame(204);
+
+        self::login($client, $email, self::NEW);
+        self::assertResponseIsSuccessful();
+    }
+
     public function testRepeatedRequestIsThrottledSilently(): void
     {
         $client = static::createClient();
@@ -187,5 +214,18 @@ final class PasswordResetTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(202);
         self::assertSame(0, self::pendingRequests($email));
+    }
+
+    /** Dois pedidos ao mesmo tempo passam os dois na validação: só um pode ficar com o token. */
+    public function testATokenCanOnlyBeClaimedOnce(): void
+    {
+        $client = static::createClient();
+        $email = self::register($client);
+        $token = self::requestToken($client, $email);
+        $requests = self::getContainer()->get(DoctrineResetPasswordRequestRepository::class);
+
+        self::assertTrue($requests->claim($token));
+        self::assertSame(0, self::pendingRequests($email));
+        self::assertFalse($requests->claim($token));
     }
 }

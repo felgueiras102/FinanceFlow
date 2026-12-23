@@ -3,13 +3,14 @@ import { useSession } from '@/features/auth/useSession'
 import { useFormat } from '@/lib/useFormat'
 import { AccountCard } from './AccountCard'
 import { DataExportCard } from './DataExportCard'
+import { DeleteAccountCard } from './DeleteAccountCard'
 import { PasswordCard } from './PasswordCard'
 import { PreferencesCard } from './PreferencesCard'
 import { SessionsCard } from './SessionsCard'
 
 /**
  * Perfil (Figma "Perfil"): a conta e a verificação do email, as preferências, a palavra-passe
- * (por link), as sessões ativas e a exportação dos dados. Abre-se no menu do utilizador.
+ * (por link), as sessões ativas, a exportação dos dados e apagar a conta. Abre-se no menu do utilizador.
  */
 export function ProfilePage() {
   const { data: me } = useSession()
@@ -23,7 +24,7 @@ export function ProfilePage() {
           O teu acesso, as tuas sessões e os teus dados
         </p>
       </header>
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,27.5rem)]">
         <div className="grid gap-4">
           {me ? (
             <>
@@ -38,6 +39,7 @@ export function ProfilePage() {
         <div className="grid gap-4">
           <SessionsCard locale={locale} timeZone={timeZone} />
           <DataExportCard />
+          <DeleteAccountCard />
         </div>
       </div>
     </section>

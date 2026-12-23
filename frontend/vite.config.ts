@@ -14,6 +14,8 @@ export default defineConfig({
     setupFiles: './src/test/setup.ts',
     // os testes que preenchem formulários são lentos quando correm todos ao mesmo tempo
     testTimeout: 15_000,
+    // com um worker por núcleo ficavam sem CPU e passavam desse tempo
+    maxWorkers: '50%',
     // os testes do Playwright (e2e/) correm com `npm run test:e2e`, não no Vitest
     exclude: [...configDefaults.exclude, 'e2e/**'],
   },

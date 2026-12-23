@@ -25,7 +25,7 @@ export function PasswordStrength({ password }: { password: string }) {
           />
         ))}
       </div>
-      <p className={cn('text-xs', weak ? 'text-aviso-texto' : 'text-sucesso-texto')}>
+      <p className={cn('text-xs font-medium', weak ? 'text-aviso-texto' : 'text-sucesso-texto')}>
         Força: {label}
       </p>
     </div>

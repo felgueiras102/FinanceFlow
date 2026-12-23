@@ -1,6 +1,8 @@
 import { useState } from 'react'
-import { Plus, Upload } from 'lucide-react'
+import { ReceiptText, Search } from 'lucide-react'
 import { Link } from 'react-router'
+import { dataFallback } from '@/components/data-fallback'
+import { FloatingAddButton } from '@/components/FloatingAddButton'
 import { EmptyState, ErrorState, RefreshError, TableSkeleton } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { useAccounts } from '@/features/accounts/api'
@@ -11,7 +13,7 @@ import { money, today as todayIn } from '@/lib/format'
 import { useReturnFocus } from '@/lib/use-return-focus'
 import { cn } from '@/lib/utils'
 import { useTransactions } from './api'
-import { fullMonthName } from './period'
+import { betweenDates, fullMonthName } from './period'
 import { TransactionFiltersBar } from './TransactionFiltersBar'
 import { TransactionFormDialog } from './TransactionFormDialog'
 import { TransactionsList, TransactionsTable } from './TransactionsTable'
@@ -39,6 +41,7 @@ export function TransactionsPage() {
   const categories = useCategories(true)
 
   const shared = { accounts: accounts.data ?? [], categories: categories.data ?? [], locale, today }
+  const formFallback = dataFallback('as contas e as categorias', accounts, categories)
   const month = fullMonthName(filters, locale, today)
   // o mês atual, quando é só o período por omissão, não conta como filtro escolhido
   const { page: _page, sort: _sort, direction: _direction, from, to, ...others } = filters
@@ -75,10 +78,14 @@ export function TransactionsPage() {
             />
           ) : isFiltered ? (
             <EmptyState
+              icon={Search}
               title="Não encontrámos transações"
-              description={`${
-                filters.q ? `Nada corresponde a «${filters.q}».` : 'Nada corresponde aos filtros.'
-              } Experimenta outro período ou menos filtros.`}
+              description={`${[
+                `Nada corresponde ${filters.q ? `a "${filters.q}"` : 'aos filtros'}`,
+                betweenDates(filters, locale, today),
+              ]
+                .filter(Boolean)
+                .join(' ')}. Experimenta outro período ou menos filtros.`}
               action={
                 <Button variant="outline" onClick={clear}>
                   Limpar filtros
@@ -87,6 +94,7 @@ export function TransactionsPage() {
             />
           ) : defaultPeriod ? (
             <EmptyState
+              icon={ReceiptText}
               title={`Sem transações em ${month}`}
               description="Os movimentos de outros meses estão em «Todo o período»."
               action={
@@ -100,6 +108,7 @@ export function TransactionsPage() {
             />
           ) : (
             <EmptyState
+              icon={ReceiptText}
               title="Ainda não tens transações"
               description={`Usa o botão «${ADD}» para registar a primeira.`}
             />
@@ -114,12 +123,13 @@ export function TransactionsPage() {
     return (
       <div className={cn('space-y-4 transition-opacity', isPlaceholderData && 'opacity-60')}>
         {isMobile ? (
-          <TransactionsList transactions={data.items} {...shared} />
+          <TransactionsList transactions={data.items} formFallback={formFallback} {...shared} />
         ) : (
           <TransactionsTable
             transactions={data.items}
             filters={filters}
             update={update}
+            formFallback={formFallback}
             {...shared}
           />
         )}
@@ -151,7 +161,7 @@ export function TransactionsPage() {
 
   return (
     // em telemóvel, o espaço em baixo deixa o botão flutuante fora da paginação
-    <section className="space-y-4 pb-16 md:pb-0">
+    <section className="space-y-4 pb-20 md:pb-0">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-semibold">Transações</h1>
@@ -162,22 +172,17 @@ export function TransactionsPage() {
         <div className="flex gap-2">
           <Button variant="outline" asChild>
             <Link to={`/imports/new${filters.accountId ? `?accountId=${filters.accountId}` : ''}`}>
-              <Upload aria-hidden="true" />
               Importar CSV
             </Link>
           </Button>
           {isMobile ? (
-            <Button
-              ref={opener}
-              aria-label={ADD}
-              className="fixed right-4 bottom-4 z-10 size-12 rounded-xl p-0 shadow-lg"
-              onClick={() => setCreating(true)}
-            >
-              <Plus aria-hidden="true" className="size-5" />
-            </Button>
+            <FloatingAddButton ref={opener} label={ADD} onClick={() => setCreating(true)} />
           ) : (
-            <Button ref={opener} onClick={() => setCreating(true)}>
-              {ADD}
+            <Button ref={opener} aria-label={ADD} onClick={() => setCreating(true)}>
+              {/* entre 768 e 1023 px há menos espaço (Figma "Tablet · transações") */}
+              <span>
+                Adicionar<span className="hidden lg:inline"> transação</span>
+              </span>
             </Button>
           )}
         </div>
@@ -188,6 +193,7 @@ export function TransactionsPage() {
       <TransactionFormDialog
         accounts={shared.accounts}
         categories={shared.categories}
+        fallback={formFallback}
         open={creating}
         onOpenChange={setCreating}
         onCloseAutoFocus={onCloseAutoFocus}

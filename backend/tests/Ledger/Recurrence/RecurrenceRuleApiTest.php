@@ -298,4 +298,46 @@ final class RecurrenceRuleApiTest extends LedgerTestCase
 
         self::assertSame(['650.00', 'PAUSED'], [$this->rule($id)['amount'], $this->rule($id)['status']]);
     }
+
+    public function testEmptyEndDateReturns422(): void
+    {
+        $this->requestAs($this->client, $this->alice, 'POST', self::URI, [...$this->payload(), 'endDate' => '']);
+        self::assertResponseStatusCodeSame(422);
+
+        $id = $this->createRule();
+        $this->requestAs($this->client, $this->alice, 'PATCH', self::URI."/$id", ['endDate' => '']);
+        self::assertResponseStatusCodeSame(422);
+        self::assertNull($this->rule($id)['endDate']);
+    }
+
+    #[DataProvider('archivable')]
+    public function testArchivingPausesTheRulesAndTheyOnlyResumeAfterReactivating(string $resource, string $message): void
+    {
+        $id = $this->createRule();
+        $rule = $this->rule($id);
+        $resourceId = $rule['accounts' === $resource ? 'accountId' : 'categoryId'];
+        self::assertIsString($resourceId);
+
+        $this->requestAs($this->client, $this->alice, 'POST', "/api/v1/$resource/$resourceId/archive");
+        self::assertResponseIsSuccessful();
+        self::assertSame('PAUSED', $this->rule($id)['status']);
+
+        $this->requestAs($this->client, $this->alice, 'POST', self::URI."/$id/resume");
+        self::assertProblem($this->client, 422, $message);
+        self::assertSame('PAUSED', $this->rule($id)['status']);
+
+        $this->requestAs($this->client, $this->alice, 'POST', "/api/v1/$resource/$resourceId/unarchive");
+        self::assertResponseIsSuccessful();
+        self::assertSame('PAUSED', $this->rule($id)['status'], 'reativar não retoma as regras sozinho');
+        $this->requestAs($this->client, $this->alice, 'POST', self::URI."/$id/resume");
+        self::assertResponseIsSuccessful();
+        self::assertSame('ACTIVE', $this->rule($id)['status']);
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function archivable(): iterable
+    {
+        yield 'conta' => ['accounts', 'Account is archived.'];
+        yield 'categoria' => ['categories', 'Category is archived.'];
+    }
 }

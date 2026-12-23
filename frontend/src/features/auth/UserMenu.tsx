@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
-import { apiFetch } from '@/lib/api'
+import { apiFetch, ApiError, problemCode } from '@/lib/api'
 import { useTheme, type Theme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -30,9 +30,14 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
   async function logout() {
     try {
       await apiFetch('/auth/logout', { method: 'POST' })
-    } catch {
-      toast.error('Não foi possível terminar a sessão. Tenta novamente.')
-      return
+    } catch (e) {
+      // sem sessão (ou sem um token CSRF que valha), já não há nada para terminar
+      const over =
+        (e instanceof ApiError && e.problem.status === 401) || problemCode(e) === 'CSRF_INVALID'
+      if (!over) {
+        toast.error('Não foi possível terminar a sessão. Tenta novamente.')
+        return
+      }
     }
     await endSession(qc)
     await navigate('/login', { replace: true })

@@ -1,4 +1,4 @@
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import {
   ApiError,
   apiDownload,
@@ -6,6 +6,7 @@ import {
   filenameFromDisposition,
   parseRetryAfter,
   setCsrfToken,
+  setSessionUser,
   waitText,
 } from './api'
 
@@ -15,6 +16,7 @@ const jsonResponse = (body: unknown, status = 200, type = 'application/json') =>
 afterEach(() => {
   vi.unstubAllGlobals()
   setCsrfToken(null)
+  setSessionUser(null)
 })
 
 test('prefixes /api/v1 and sends cookies', async () => {
@@ -151,4 +153,133 @@ test.each([
   [900, 'Podes tentar outra vez dentro de 15 minutos.'],
 ])('waitText(%s)', (seconds, text) => {
   expect(waitText(seconds)).toBe(text)
+})
+
+describe('a CSRF token that is no longer valid', () => {
+  const csrfInvalid = () =>
+    jsonResponse(
+      { title: 'Forbidden', status: 403, code: 'CSRF_INVALID' },
+      403,
+      'application/problem+json',
+    )
+
+  /** A API: `/auth/csrf` dá sempre `new-token`; o resto responde por ordem com `answers`. */
+  function stubApi(...answers: (() => Response)[]) {
+    const fetchMock = vi.fn(async (url: string, _init: RequestInit) =>
+      url.endsWith('/auth/csrf') ? jsonResponse({ token: 'new-token' }) : answers.shift()!(),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    setCsrfToken('old-token')
+    return {
+      requests: () =>
+        fetchMock.mock.calls.map(([url, init]) => [
+          init.method,
+          url,
+          new Headers(init.headers).get('X-CSRF-Token'),
+        ]),
+      bodies: () => fetchMock.mock.calls.map(([, init]) => init.body),
+    }
+  }
+
+  test('asks for a new one and repeats the request once', async () => {
+    const api = stubApi(csrfInvalid, () => jsonResponse({ id: 't1' }))
+    await expect(apiFetch('/transactions', { method: 'POST', body: '{}' })).resolves.toEqual({
+      id: 't1',
+    })
+    expect(api.requests()).toEqual([
+      ['POST', '/api/v1/transactions', 'old-token'],
+      ['GET', '/api/v1/auth/csrf', null],
+      ['POST', '/api/v1/transactions', 'new-token'],
+    ])
+  })
+
+  test('without a session, the repeated request gives the real 401', async () => {
+    stubApi(csrfInvalid, () => jsonResponse({ title: 'Unauthorized', status: 401 }, 401))
+    const error = await apiFetch('/accounts/a1', { method: 'DELETE' }).catch((e: unknown) => e)
+    expect((error as ApiError).problem.status).toBe(401)
+  })
+
+  test('is not repeated when another person has signed in meanwhile', async () => {
+    setSessionUser('ana')
+    const api = stubApi(csrfInvalid, () => jsonResponse({ id: 'rui' }))
+    const error = await apiFetch('/transactions', { method: 'POST', body: '{}' }).catch(
+      (e: unknown) => e,
+    )
+    // como uma sessão terminada: a app apaga os dados da Ana e pede o login
+    expect((error as ApiError).problem.status).toBe(401)
+    expect(api.requests().filter(([method]) => method === 'POST')).toHaveLength(1)
+  })
+
+  test('is repeated when the session is still of the same person', async () => {
+    setSessionUser('ana')
+    const api = stubApi(
+      csrfInvalid,
+      () => jsonResponse({ id: 'ana' }),
+      () => jsonResponse({ id: 't1' }),
+    )
+    await expect(apiFetch('/transactions', { method: 'POST', body: '{}' })).resolves.toEqual({
+      id: 't1',
+    })
+    expect(api.requests().filter(([method]) => method === 'POST')).toHaveLength(2)
+  })
+
+  test('a second refusal is an error, never a loop', async () => {
+    const api = stubApi(csrfInvalid, csrfInvalid)
+    const error = await apiFetch('/accounts/a1', { method: 'PATCH', body: '{}' }).catch(
+      (e: unknown) => e,
+    )
+    expect((error as ApiError).problem.code).toBe('CSRF_INVALID')
+    expect(api.requests()).toHaveLength(3)
+  })
+
+  test('another 403 is not repeated', async () => {
+    const api = stubApi(() =>
+      jsonResponse({ title: 'Forbidden', status: 403, code: 'EMAIL_NOT_VERIFIED' }, 403),
+    )
+    const error = await apiFetch('/imports/csv', { method: 'POST' }).catch((e: unknown) => e)
+    expect((error as ApiError).problem.code).toBe('EMAIL_NOT_VERIFIED')
+    expect(api.requests()).toHaveLength(1)
+  })
+
+  test('if the new token cannot be fetched, the original error stays', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.endsWith('/auth/csrf')) throw new TypeError('offline')
+      return csrfInvalid()
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const error = await apiFetch('/accounts', { method: 'POST' }).catch((e: unknown) => e)
+    expect((error as ApiError).problem.code).toBe('CSRF_INVALID')
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  test('requests that fail together share one new token', async () => {
+    const ok = () => jsonResponse({})
+    const api = stubApi(csrfInvalid, csrfInvalid, ok, ok)
+    await Promise.all([apiFetch('/a', { method: 'POST' }), apiFetch('/b', { method: 'POST' })])
+    expect(api.requests().filter(([, url]) => url === '/api/v1/auth/csrf')).toHaveLength(1)
+    expect(
+      api
+        .requests()
+        .slice(-2)
+        .map(([, , token]) => token),
+    ).toEqual(['new-token', 'new-token'])
+  })
+
+  test('an upload is repeated with the same file', async () => {
+    const api = stubApi(csrfInvalid, () => jsonResponse({ id: 'i1' }))
+    const body = new FormData()
+    body.append('file', new File(['a;b'], 'extrato.csv'))
+    await apiFetch('/imports/csv', { method: 'POST', body })
+    expect(api.bodies()).toEqual([body, undefined, body])
+  })
+
+  test('the data export is repeated too', async () => {
+    const api = stubApi(csrfInvalid, () => new Response('{}'))
+    Object.assign(URL, { createObjectURL: () => 'blob:export', revokeObjectURL: () => {} })
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    await apiDownload('/me/export?format=json', { method: 'POST' })
+    expect(api.requests()).toHaveLength(3)
+    expect(click).toHaveBeenCalledOnce()
+    click.mockRestore()
+  })
 })

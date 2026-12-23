@@ -54,7 +54,7 @@ export function RecurrencesPage() {
     setOpen(true)
   }
   const newButton = (variant?: 'outline') => (
-    <Button variant={variant} onClick={openCreate}>
+    <Button className="max-md:w-full" variant={variant} onClick={openCreate}>
       {NEW}
     </Button>
   )

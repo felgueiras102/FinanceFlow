@@ -1,10 +1,10 @@
 import { useSearchParams } from 'react-router'
+import { dateParam, pageParam, uuidParam } from '@/lib/search-params'
 import { monthPeriod } from './period'
 import { TRANSACTION_TYPES, type TransactionFilters } from './types'
 
-/** Uma data válida YYYY-MM-DD; qualquer outra coisa escrita à mão no endereço é ignorada. */
-const date = (value: string | null) =>
-  value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) ? value : undefined
+/** O tamanho máximo da pesquisa na API. */
+const MAX_SEARCH = 100
 
 const oneOf = <T extends string>(options: readonly T[], value: string | null) =>
   options.find((option) => option === value)
@@ -18,22 +18,21 @@ const ALL = 'all'
  */
 export function useTransactionFilters(today: string) {
   const [params, setParams] = useSearchParams()
-  const page = Number(params.get('page'))
-  const from = date(params.get('from'))
-  const to = date(params.get('to'))
+  const from = dateParam(params.get('from'))
+  const to = dateParam(params.get('to'))
   const all = params.get('period') === ALL
   // o mês atual só quando o endereço não diz nada sobre o período
   const defaultPeriod = !from && !to && !all
   const period = defaultPeriod ? monthPeriod(today) : { from, to }
   const filters: TransactionFilters = {
-    page: Number.isInteger(page) && page > 0 ? page : 1,
+    page: pageParam(params.get('page')),
     sort: oneOf(['date', 'amount'], params.get('sort')),
     direction: oneOf(['asc', 'desc'], params.get('direction')),
-    accountId: params.get('accountId') || undefined,
-    categoryId: params.get('categoryId') || undefined,
+    accountId: uuidParam(params.get('accountId')),
+    categoryId: uuidParam(params.get('categoryId')),
     type: oneOf(TRANSACTION_TYPES, params.get('type')),
     ...period,
-    q: params.get('q') || undefined,
+    q: params.get('q')?.slice(0, MAX_SEARCH) || undefined,
   }
 
   /** Qualquer alteração volta à página 1, exceto quando é a própria página que muda. */

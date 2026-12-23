@@ -8,6 +8,7 @@ use App\Identity\Domain\User;
 use App\Ledger\Domain\Account;
 use App\Ledger\Domain\AccountType;
 use App\Shared\Domain\Money\InvalidAmount;
+use App\Shared\Domain\Money\MoneyFactory;
 use Brick\Math\Exception\RoundingNecessaryException;
 use Brick\Money\Money;
 use Doctrine\ORM\EntityManagerInterface;
@@ -36,7 +37,7 @@ final class CreateAccount
             new \DateTimeImmutable($in->openingDate),
         );
         if (null !== $in->creditLimit) {
-            $account->changeCreditLimit(Money::of($in->creditLimit, $currency));
+            $account->changeCreditLimit(MoneyFactory::fromInput($in->creditLimit, $currency));
         }
         $account->changeBankDetails($in->institution, $in->iban, $in->cardLastDigits);
         $this->em->persist($account);

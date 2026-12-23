@@ -39,6 +39,8 @@ export function WizardShell({
   }, [key])
 
   const hasStep = step !== null
+  // em telemóvel o cabeçalho da app já diz "Importar extrato" (Figma "Telemóvel · Rever")
+  const compact = isMobile && hasStep
   const stepText = hasStep
     ? `Passo ${step + 1} de ${STEPS.length} · ${isMobile ? STEPS[step] : STEP_HINT[step]}`
     : subtitle
@@ -47,7 +49,7 @@ export function WizardShell({
     // em telemóvel, o espaço em baixo deixa os botões fixos fora do conteúdo
     <section className={cn('space-y-5', hasStep && 'pb-36 md:pb-0')}>
       <header className="space-y-1">
-        {filename && (
+        {filename && !compact && (
           <nav aria-label="Caminho" className="text-xs text-muted-foreground">
             <ol className="flex min-w-0 items-center gap-1">
               <li className="shrink-0">
@@ -62,10 +64,18 @@ export function WizardShell({
             </ol>
           </nav>
         )}
-        <h1 ref={heading} tabIndex={-1} className="text-3xl font-semibold outline-none">
+        <h1
+          ref={heading}
+          tabIndex={-1}
+          className={cn('text-3xl font-semibold outline-none', compact && 'sr-only')}
+        >
           {title}
         </h1>
-        {stepText && <p className="text-sm text-muted-foreground">{stepText}</p>}
+        {stepText && (
+          <p className={cn('text-sm', compact ? 'font-semibold' : 'text-muted-foreground')}>
+            {stepText}
+          </p>
+        )}
       </header>
       {hasStep &&
         (isMobile ? (
@@ -89,7 +99,7 @@ export function WizardShell({
 export function WizardActions({ start, children }: { start?: ReactNode; children: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="text-sm text-muted-foreground">{start}</div>
+      <div className="text-[0.8125rem] text-muted-foreground">{start}</div>
       <div className="fixed inset-x-0 bottom-0 z-10 flex flex-col-reverse gap-2 border-t bg-background p-4 *:w-full md:static md:flex-row md:border-0 md:bg-transparent md:p-0 md:*:w-auto">
         {children}
       </div>

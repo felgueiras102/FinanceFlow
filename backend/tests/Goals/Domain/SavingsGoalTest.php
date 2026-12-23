@@ -145,4 +145,12 @@ final class SavingsGoalTest extends TestCase
         $this->expectExceptionMessage('Target must be positive.');
         $this->goal('0');
     }
+
+    public function testProgressNeverOverflows(): void
+    {
+        $goal = $this->goal('0.01');
+        $this->contribute($goal, '999999999999999');
+
+        self::assertSame(999999, $goal->progressPercent());
+    }
 }

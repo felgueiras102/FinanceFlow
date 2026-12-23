@@ -246,11 +246,12 @@ Todas as rotas privadas exigem autenticação. Paginação consistente (`page`, 
 
 | Método | Endpoint | Objetivo |
 | --- | --- | --- |
-| POST | `/api/v1/auth/register` | Criar utilizador |
+| POST | `/api/v1/auth/register` | Criar utilizador (responde sempre `202`; só se entra depois de confirmar o email) |
 | POST | `/api/v1/auth/login` | Iniciar sessão |
 | POST | `/api/v1/auth/refresh` | Renovar sessão |
 | POST | `/api/v1/auth/logout` | Revogar sessão |
 | GET/PATCH | `/api/v1/me` | Consultar/editar perfil |
+| DELETE | `/api/v1/me` | Apagar a conta e todos os dados (pede a palavra-passe) |
 | GET/POST | `/api/v1/accounts` | Listar/criar contas |
 | GET/PATCH/DELETE | `/api/v1/accounts/{id}` | Consultar/editar/arquivar conta |
 | GET/POST | `/api/v1/categories` | Listar/criar categorias |

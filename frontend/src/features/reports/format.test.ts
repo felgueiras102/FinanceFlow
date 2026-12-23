@@ -18,9 +18,9 @@ describe('rangePhrase', () => {
     )
   })
   test('dates written by hand keep the dates', () => {
-    expect(rangePhrase({ from: '2026-01-05', to: '2026-01-20' }, 'pt-PT')).toBe('05–20 jan 2026')
+    expect(rangePhrase({ from: '2026-01-05', to: '2026-01-20' }, 'pt-PT')).toBe('5–20 jan 2026')
     // fevereiro acaba a 28 em 2026: o dia 27 não fecha o mês
-    expect(rangePhrase({ from: '2026-02-01', to: '2026-02-27' }, 'pt-PT')).toBe('01–27 fev 2026')
+    expect(rangePhrase({ from: '2026-02-01', to: '2026-02-27' }, 'pt-PT')).toBe('1–27 fev 2026')
   })
 })
 

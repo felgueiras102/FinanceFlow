@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { Flag } from 'lucide-react'
+import { dataFallback } from '@/components/data-fallback'
 import { EmptyState, ErrorState, RefreshError } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -32,8 +33,12 @@ export function GoalsPage() {
   const today = todayIn(timeZone)
 
   const { data: goals, isError, isFetching, refetch } = useSavingsGoals()
-  // as ativas: o reservado, o disponível e o aviso (#48), e as contas para contribuir
-  const { data: accounts = [] } = useAccounts(false)
+  // com as arquivadas: o dinheiro reservado nelas continua nos objetivos, e conta no total
+  const accountsQuery = useAccounts(true)
+  const allAccounts = accountsQuery.data ?? []
+  // só as ativas no disponível, no aviso (#48) e para contribuir
+  const accounts = allAccounts.filter((a) => !a.archived)
+  const accountsFallback = dataFallback('as contas', accountsQuery)
   const [dialog, setDialog] = useState<DialogState>({ open: null })
 
   // Ao fechar um diálogo, o foco volta ao botão que o abriu; depois de apagar, esse cartão já
@@ -58,7 +63,7 @@ export function GoalsPage() {
   const close = (isOpen: boolean) => !isOpen && setDialog((d) => ({ ...d, open: null }))
 
   const hasGoals = !!goals?.length
-  const reserved = fromCents(accounts.reduce((sum, a) => sum + toCents(a.allocated), 0))
+  const reserved = fromCents(allAccounts.reduce((sum, a) => sum + toCents(a.allocated), 0))
 
   function content() {
     if (!goals) {
@@ -107,7 +112,7 @@ export function GoalsPage() {
             </li>
           ))}
         </ul>
-        <AllocationsTable accounts={accounts} locale={locale} />
+        {accountsFallback ?? <AllocationsTable accounts={accounts} locale={locale} />}
       </>
     )
   }
@@ -119,14 +124,18 @@ export function GoalsPage() {
           <h1 className="text-3xl font-semibold">Objetivos</h1>
           <p className="text-sm text-muted-foreground">
             {hasGoals
-              ? `${goalCount(goals.length)} · ${money(reserved, locale, currency)} reservados nas tuas contas`
+              ? // sem as contas não se sabe quanto está reservado: um zero assustava
+                goalCount(goals.length) +
+                (accountsFallback
+                  ? ''
+                  : ` · ${money(reserved, locale, currency)} reservados nas tuas contas`)
               : 'Dinheiro reservado para o que queres fazer'}
           </p>
         </div>
         {/* Sem objetivos, o botão está no estado vazio. */}
         {hasGoals && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Button ref={newButton} onClick={open('form')}>
+          <div className="flex flex-wrap items-center gap-2 max-md:w-full">
+            <Button ref={newButton} className="max-md:w-full" onClick={open('form')}>
               Novo objetivo
             </Button>
           </div>
@@ -149,6 +158,7 @@ export function GoalsPage() {
       <ContributeDialog
         goal={dialog.goal}
         accounts={accounts}
+        fallback={accountsFallback}
         locale={locale}
         today={today}
         open={dialog.open === 'contribute'}

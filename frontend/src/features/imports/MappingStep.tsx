@@ -163,14 +163,14 @@ export function MappingStep({ batch, onBack, onDone }: Props) {
             help="Detetado no ficheiro."
           />
         </div>
-        <div className="flex min-w-64 flex-1 basis-64 items-center gap-2.5 sm:pt-7">
+        <div className="flex min-w-64 items-center gap-2.5 xl:pt-7">
           <Switch
             id="map-has-header"
             checked={hasHeader}
             onCheckedChange={setHasHeader}
             disabled={busy || !fromFile}
           />
-          <label htmlFor="map-has-header" className="text-sm">
+          <label htmlFor="map-has-header" className="text-[0.8125rem] font-medium">
             A primeira linha tem os nomes das colunas
           </label>
         </div>
@@ -197,10 +197,11 @@ export function MappingStep({ batch, onBack, onDone }: Props) {
                       size="sm"
                       aria-label={`Papel da coluna ${name}`}
                       className={cn(
-                        'w-32 font-normal',
+                        'w-32 text-[0.8125rem] font-semibold',
+                        roles[i] === 'description' && 'xl:w-64',
                         roles[i] === 'ignore'
                           ? 'text-muted-foreground'
-                          : 'border-acento font-medium text-foreground',
+                          : 'border-acento text-texto-destaque',
                       )}
                     >
                       <SelectValue />

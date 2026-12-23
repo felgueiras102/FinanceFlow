@@ -276,4 +276,20 @@ final class DashboardApiTest extends LedgerTestCase
 
         return $collector->getQueryCount();
     }
+
+    /** Como em /reports/categories: as importadas sem categoria também são despesa. */
+    public function testTopCategoriesIncludeUncategorizedSpending(): void
+    {
+        $c = $this->client;
+        $account = $this->createAccount($c, $this->alice);
+        $casa = $this->createCategory($c, $this->alice, 'Casa');
+        $this->createExpense($c, $this->alice, $account, $casa, ['amount' => '10.00', 'date' => '2026-12-02']);
+        $imported = $this->createExpense($c, $this->alice, $account, $casa, ['amount' => '70.00', 'date' => '2026-12-03']);
+        self::getContainer()->get(\Doctrine\DBAL\Connection::class)->executeStatement('UPDATE transaction SET category_id = NULL WHERE id = ?', [$imported]);
+
+        self::assertSame([
+            ['categoryId' => null, 'name' => null, 'total' => '70.00'],
+            ['categoryId' => $casa, 'name' => 'Casa', 'total' => '10.00'],
+        ], $this->dashboard()['topCategories']);
+    }
 }

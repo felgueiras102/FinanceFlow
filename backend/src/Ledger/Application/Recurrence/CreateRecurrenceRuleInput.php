@@ -20,7 +20,7 @@ final readonly class CreateRecurrenceRuleInput
         #[Assert\Range(min: 1, max: 365)] public int $intervalCount = 1,
         // vazio numa regra mensal ou anual: usa o dia de startDate
         #[Assert\Range(min: 1, max: 31)] public ?int $dayOfMonth = null,
-        #[Assert\Date] public ?string $endDate = null,
+        #[Assert\NotBlank(allowNull: true), Assert\Date] public ?string $endDate = null,
     ) {
     }
 

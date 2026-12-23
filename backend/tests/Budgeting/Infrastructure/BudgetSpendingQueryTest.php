@@ -104,11 +104,15 @@ final class BudgetSpendingQueryTest extends LedgerTestCase
         self::assertSame([$this->casa => ['EUR' => '10.0000']], $this->december());
     }
 
-    /** As contas usam a moeda base; ela só muda enquanto não há transações, mas a query não mistura moedas. */
+    /** As contas usam a moeda base; ela só muda enquanto não há contas, mas a query não mistura moedas. */
     public function testCurrenciesAreKeptApart(): void
     {
-        $this->requestAs($this->client, $this->alice, 'PATCH', '/api/v1/me', ['baseCurrency' => 'USD']);
-        self::assertResponseIsSuccessful();
+        // já com contas e categorias, a API não deixa mudar: é o estado de dados antigos
+        self::getContainer()->get(\Doctrine\DBAL\Connection::class)->executeStatement("UPDATE app_user SET base_currency = 'USD' WHERE id = ?", [$this->alice->getId()->toRfc4122()]);
+        self::getContainer()->get(\Doctrine\ORM\EntityManagerInterface::class)->clear();
+        $alice = self::getContainer()->get(\App\Identity\Domain\UserRepository::class)->findOneByEmail($this->alice->getEmail());
+        self::assertNotNull($alice);
+        $this->alice = $alice;
         $usd = $this->createAccount($this->client, $this->alice, ['currency' => 'USD']);
         $this->expense($this->casa, '10.00', '2026-12-05');
         $this->createExpense($this->client, $this->alice, $usd, $this->casa, ['amount' => '7.00', 'date' => '2026-12-05']);

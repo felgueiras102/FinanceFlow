@@ -3,6 +3,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useReturnFocus } from '@/lib/use-return-focus'
 import { cn } from '@/lib/utils'
+import { useUnarchiveCategory } from './api'
 import { ArchiveCategoryDialog } from './ArchiveCategoryDialog'
 import { CategoryFormDialog } from './CategoryFormDialog'
 import type { Category } from './tree'
@@ -19,6 +20,7 @@ type Props = {
 /** Uma linha da árvore, com as ações em texto. */
 export function CategoryRow({ category, all, children }: Props) {
   const [dialog, setDialog] = useState<DialogName | null>(null)
+  const unarchive = useUnarchiveCategory()
   const { opener, onCloseAutoFocus } = useReturnFocus<HTMLButtonElement>()
 
   const action = (
@@ -60,7 +62,20 @@ export function CategoryRow({ category, all, children }: Props) {
       <div className="ml-auto flex gap-4">
         {action('edit', 'Editar', 'font-semibold text-texto-destaque')}
         {!category.archived && !category.parentId && action('child', 'Nova subcategoria')}
-        {!category.archived && action('archive', 'Arquivar')}
+        {category.archived ? (
+          <Button
+            variant="link"
+            size="sm"
+            aria-label={`Reativar: ${category.name}`}
+            className="px-0 font-normal text-muted-foreground"
+            disabled={unarchive.isPending}
+            onClick={() => unarchive.mutate(category.id)}
+          >
+            Reativar
+          </Button>
+        ) : (
+          action('archive', 'Arquivar')
+        )}
       </div>
 
       <CategoryFormDialog {...dialogProps('edit')} category={category} kind={category.kind} />

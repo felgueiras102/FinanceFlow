@@ -1,3 +1,4 @@
+import { pageParam } from '@/lib/search-params'
 import { ROW_STATUSES, type ImportStatus, type RowStatus } from './types'
 
 export const STEPS = ['Carregar ficheiro', 'Mapear colunas', 'Rever', 'Confirmar'] as const
@@ -37,16 +38,10 @@ export function viewOf(status: ImportStatus, step: string | null): View {
   }
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
-/** O id de um lote vem do endereço: só um UUID é pedido à API. */
-export const isUuid = (value: string) => UUID.test(value)
-
 /** Os filtros da revisão vivem no endereço (?status=&page=). */
 export function rowsParamsOf(params: URLSearchParams): { page: number; status?: RowStatus } {
-  const page = Number(params.get('page'))
   return {
-    page: Number.isInteger(page) && page > 0 ? page : 1,
+    page: pageParam(params.get('page')),
     status: ROW_STATUSES.find((s) => s === params.get('status')),
   }
 }

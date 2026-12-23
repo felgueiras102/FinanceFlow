@@ -6,6 +6,7 @@ namespace App\Tests\Identity\UI\Http;
 
 use App\Identity\Application\SessionRevoker;
 use App\Identity\Domain\UserRepository;
+use App\Tests\Support\RegistersUsers;
 use Doctrine\DBAL\Connection;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -14,14 +15,15 @@ use Symfony\Component\Uid\Uuid;
 
 final class MySessionsTest extends WebTestCase
 {
+    use RegistersUsers;
+
     private const PASSWORD = 'Teste-Segura-123!';
     private const PATH = '/api/v1/me/sessions';
 
     private static function register(KernelBrowser $client): string
     {
         $email = 'sess-'.bin2hex(random_bytes(4)).'@example.test';
-        $client->jsonRequest('POST', '/api/v1/auth/register', ['email' => $email, 'password' => self::PASSWORD]);
-        self::assertResponseStatusCodeSame(201);
+        self::registerVerified($client, $email, self::PASSWORD);
 
         return $email;
     }
@@ -222,5 +224,51 @@ final class MySessionsTest extends WebTestCase
         self::assertMeStatus($client, 401);
         self::switchBrowser($client, $browserA);
         self::assertMeStatus($client, 401);
+    }
+
+    /** Uma sessão "Manter sessão iniciada" dura 30 dias: listar as sessões não a pode terminar. */
+    public function testListingKeepsRememberedSessions(): void
+    {
+        $client = static::createClient();
+        $email = self::register($client);
+        self::login($client, $email);
+        $remembered = self::switchBrowser($client);
+        $db = self::getContainer()->get(Connection::class);
+        $db->executeStatement(
+            'UPDATE user_session SET last_seen_at = :old, created_at = :old WHERE user_id = (SELECT id FROM app_user WHERE email = :e)',
+            ['old' => (new \DateTimeImmutable('-2 days'))->format('Y-m-d H:i:s'), 'e' => $email],
+        );
+        // nos testes as sessões não vão para a base de dados: a linha que o PdoSessionHandler teria gravado
+        $db->executeStatement(
+            "INSERT INTO sessions (sess_id, sess_data, sess_lifetime, sess_time)
+             SELECT session_id, '', :expires, :written FROM user_session WHERE user_id = (SELECT id FROM app_user WHERE email = :e)",
+            ['expires' => time() + 28 * 86400, 'written' => time() - 2 * 86400, 'e' => $email],
+        );
+        self::login($client, $email);
+
+        self::assertCount(2, self::sessions($client));
+        self::switchBrowser($client, $remembered);
+        self::assertMeStatus($client, 200);
+    }
+
+    public function testExpiredRememberedSessionsAreNotListed(): void
+    {
+        $client = static::createClient();
+        $email = self::register($client);
+        self::login($client, $email);
+        self::switchBrowser($client);
+        $db = self::getContainer()->get(Connection::class);
+        $db->executeStatement(
+            'UPDATE user_session SET last_seen_at = :old, created_at = :old WHERE user_id = (SELECT id FROM app_user WHERE email = :e)',
+            ['old' => (new \DateTimeImmutable('-31 days'))->format('Y-m-d H:i:s'), 'e' => $email],
+        );
+        $db->executeStatement(
+            "INSERT INTO sessions (sess_id, sess_data, sess_lifetime, sess_time)
+             SELECT session_id, '', :expires, :written FROM user_session WHERE user_id = (SELECT id FROM app_user WHERE email = :e)",
+            ['expires' => time() - 86400, 'written' => time() - 31 * 86400, 'e' => $email],
+        );
+        self::login($client, $email);
+
+        self::assertSame([true], array_values(self::sessions($client)));
     }
 }

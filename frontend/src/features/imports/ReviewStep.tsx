@@ -20,7 +20,7 @@ import { TABLE_FRAME, TABLE_HEAD_ROW } from '@/features/transactions/tableStyles
 import { useIsMobile } from '@/hooks/use-mobile'
 import { cn } from '@/lib/utils'
 import { useRowAction, useRowCategory, type RowsParams } from './api'
-import { isDuplicate, rawAmount, rowMessage } from './messages'
+import { isDuplicate, rawAmount, readAmount, rowMessage } from './messages'
 import { RowCategory } from './RowCategory'
 import {
   ROW_STATUSES,
@@ -39,6 +39,8 @@ const FILTERS: { value: Filter; label: string; empty: string }[] = [
   { value: 'DUPLICATE', label: 'Duplicadas', empty: 'Não há linhas duplicadas' },
   { value: 'SKIPPED', label: 'Ignoradas', empty: 'Não há linhas ignoradas' },
 ]
+
+const MOBILE_FILTERS: Filter[] = ['ALL', 'INVALID', 'DUPLICATE']
 
 type Props = {
   batch: ImportBatch
@@ -83,6 +85,10 @@ export function ReviewStep({
     SKIPPED: summary.skipped,
     IMPORTED: summary.imported,
   }
+  // em telemóvel, os três filtros do Figma (e o que vier no endereço, como as válidas)
+  const filters = isMobile
+    ? FILTERS.filter((f) => MOBILE_FILTERS.includes(f.value) || f.value === filter)
+    : FILTERS
   const pages = Math.max(1, Math.ceil(rows.total / rows.limit))
 
   const categories = useCategories(false)
@@ -138,19 +144,21 @@ export function ReviewStep({
             // só desliza na horizontal, sem a barra vertical que o overflow-x sozinho criava
             className="h-9 w-full max-w-full justify-start overflow-x-auto overflow-y-hidden [scrollbar-width:none] group-data-horizontal/tabs:h-9 md:w-fit [&::-webkit-scrollbar]:hidden"
           >
-            {FILTERS.map((f) => (
+            {filters.map((f) => (
               <TabsTrigger
                 key={f.value}
                 value={f.value}
-                className="flex-none px-3 data-active:bg-card dark:data-active:bg-card"
+                className="px-3 text-[0.8125rem] data-active:bg-card data-active:font-semibold md:flex-none dark:data-active:bg-card"
               >
-                {f.label} · {count[f.value]}
+                {isMobile ? f.label : `${f.label} · ${count[f.value]}`}
               </TabsTrigger>
             ))}
           </TabsList>
-          <p className="text-xs text-muted-foreground">As linhas com erro não são importadas</p>
+          <p className="text-[0.8125rem] text-muted-foreground max-md:hidden">
+            As linhas com erro não são importadas
+          </p>
         </div>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-[0.8125rem] text-muted-foreground">
           Sugerimos a categoria que usaste da última vez. Podes mudá-la antes de importar.
         </p>
         <TabsContent value={filter}>{content()}</TabsContent>
@@ -218,7 +226,7 @@ function WizardFooter({
 function WizardPages({ page, pages, onPage }: Pick<FooterProps, 'page' | 'pages' | 'onPage'>) {
   return (
     <nav aria-label="Paginação" className="flex items-center gap-3">
-      <p className="text-sm text-muted-foreground">
+      <p className="text-[0.8125rem] text-muted-foreground">
         Página {page} de {pages}
       </p>
       {pages > 1 && (
@@ -261,13 +269,16 @@ function dateText(row: ImportRow, mapping: Mapping | null) {
 }
 
 function Amount({ row, mapping, currency, locale }: { row: ImportRow } & RowProps) {
-  if (row.amount === null) {
-    return <span className="font-mono text-muted-foreground">{rawAmount(row, mapping) || '—'}</span>
+  const amount = row.amount ?? readAmount(row, mapping)
+  if (amount === null) {
+    return (
+      <span className="font-mono text-xs text-erro-texto">{rawAmount(row, mapping) || '—'}</span>
+    )
   }
-  const inflow = !row.amount.startsWith('-')
+  const inflow = !amount.startsWith('-')
   return (
     <SignedAmount
-      amount={row.amount.replace(/^[-+]/, '')}
+      amount={amount.replace(/^[-+]/, '')}
       currency={currency}
       locale={locale}
       inflow={inflow}
@@ -295,7 +306,7 @@ function RowActions({ row, pendingId, onAction }: { row: ImportRow } & RowProps)
       aria-label={`${label} linha ${row.rowNumber}`}
       disabled={pending}
       onClick={() => onAction(row, action)}
-      className={cn('px-1.5', primary ? 'text-texto-destaque' : 'font-medium')}
+      className={cn('px-1.5', primary ? 'text-texto-destaque' : 'text-muted-foreground')}
     >
       {label}
     </Button>
@@ -427,7 +438,7 @@ function ReviewList({ rows, ...props }: { rows: ImportRow[] } & RowProps) {
             key={row.id}
             className={cn(
               'space-y-2 rounded-xl bg-card p-4 text-sm ring-1 ring-foreground/10',
-              invalid && 'ring-erro-texto/70',
+              invalid && 'ring-destructive',
               duplicate && 'ring-aviso',
               row.status === 'SKIPPED' && 'text-muted-foreground',
             )}
@@ -449,7 +460,9 @@ function ReviewList({ rows, ...props }: { rows: ImportRow[] } & RowProps) {
               )}
             </div>
             {message && (invalid || duplicate) && (
-              <p className={invalid ? 'text-erro-texto' : 'text-aviso-texto'}>{message}</p>
+              <p className={cn('text-xs', invalid ? 'text-erro-texto' : 'text-aviso-texto')}>
+                {message}
+              </p>
             )}
             {!invalid && row.amount !== null && (
               <RowCategory

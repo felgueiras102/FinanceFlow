@@ -157,4 +157,76 @@ final class ArchiveCategoryTest extends LedgerTestCase
 
         self::assertFalse(self::isArchived($category));
     }
+
+    /** Sem isto, a regra continuava a lançar transações na categoria arquivada. */
+    public function testReassignAlsoMovesTheRecurrenceRules(): void
+    {
+        $client = static::createClient();
+        $alice = $this->createUser();
+        $from = $this->createCategory($client, $alice, 'Lazer');
+        $to = $this->createCategory($client, $alice, 'Saúde');
+        $this->requestAs($client, $alice, 'POST', '/api/v1/recurrence-rules', [
+            'accountId' => $this->createAccount($client, $alice), 'categoryId' => $from, 'type' => 'EXPENSE', 'amount' => '9.99',
+            'description' => 'Ginásio', 'frequency' => 'MONTHLY', 'intervalCount' => 1, 'startDate' => '2027-01-31',
+        ]);
+        self::assertResponseStatusCodeSame(201);
+
+        $this->requestAs($client, $alice, 'POST', self::uri($from), ['reassignToCategoryId' => $to]);
+        self::assertResponseIsSuccessful();
+
+        $this->requestAs($client, $alice, 'GET', '/api/v1/recurrence-rules');
+        self::assertSame([$to], array_column(self::json($client), 'categoryId'));
+    }
+
+    public function testArchivingIsAuditedOnce(): void
+    {
+        $client = static::createClient();
+        $alice = $this->createUser();
+        $from = $this->createCategory($client, $alice, 'Lazer');
+        $to = $this->createCategory($client, $alice, 'Saúde');
+        $this->createExpenses($client, $alice, $from, 2);
+
+        $this->requestAs($client, $alice, 'POST', self::uri($from), ['reassignToCategoryId' => $to]);
+        $this->requestAs($client, $alice, 'POST', self::uri($from));   // já arquivada: nada muda
+        self::assertResponseIsSuccessful();
+
+        $changes = self::getContainer()->get(Connection::class)->fetchFirstColumn(
+            "SELECT changes FROM audit_event WHERE action = 'category.archived' AND resource_id = ?", [$from]);
+        self::assertCount(1, $changes);
+        self::assertIsString($changes[0]);
+        self::assertEquals(['reassignedTo' => $to, 'movedTransactions' => 2], json_decode($changes[0], true));
+    }
+
+    public function testUnarchive(): void
+    {
+        $client = static::createClient();
+        $alice = $this->createUser();
+        $parent = $this->createCategory($client, $alice, 'Casa');
+        $child = $this->createCategory($client, $alice, 'Renda', parentId: $parent);
+        $this->requestAs($client, $alice, 'POST', self::uri($child));
+        $this->requestAs($client, $alice, 'POST', self::uri($parent));
+
+        // a subcategoria não pode voltar enquanto a mãe estiver arquivada
+        $this->requestAs($client, $alice, 'POST', "/api/v1/categories/$child/unarchive");
+        self::assertProblem($client, 422, 'Parent is archived.');
+
+        foreach ([$parent, $child, $child] as $id) {   // a última repete: é idempotente
+            $this->requestAs($client, $alice, 'POST', "/api/v1/categories/$id/unarchive");
+            self::assertResponseIsSuccessful();
+            self::assertFalse(self::json($client)['archived']);
+        }
+    }
+
+    public function testUnarchiveIsRefusedWhenTheNameWasTakenMeanwhile(): void
+    {
+        $client = static::createClient();
+        $alice = $this->createUser();
+        $old = $this->createCategory($client, $alice, 'Ginásio');
+        $this->requestAs($client, $alice, 'POST', self::uri($old));
+        $this->createCategory($client, $alice, 'ginasio');
+
+        $this->requestAs($client, $alice, 'POST', "/api/v1/categories/$old/unarchive");
+        self::assertProblem($client, 409, 'A category with this name already exists here.');
+        self::assertTrue(self::isArchived($old));
+    }
 }

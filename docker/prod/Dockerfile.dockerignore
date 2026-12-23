@@ -1,0 +1,16 @@
+# Só entra o que é preciso. Os .env ficam de fora: os segredos nunca vão para dentro de uma imagem.
+*
+!backend
+!frontend
+!docker/prod
+**/.env*
+**/*.decrypt.private.php
+backend/var
+backend/vendor
+backend/tests
+backend/.phpunit.cache
+backend/.php-cs-fixer.cache
+frontend/node_modules
+frontend/dist
+frontend/playwright-report
+frontend/test-results

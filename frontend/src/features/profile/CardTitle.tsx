@@ -5,7 +5,7 @@ export function CardTitle({ title, description }: { title: string; description: 
   return (
     <div>
       <h2 className="font-heading text-lg font-semibold">{title}</h2>
-      <p className="text-xs text-muted-foreground">{description}</p>
+      <p className="text-[0.8125rem] text-muted-foreground">{description}</p>
     </div>
   )
 }

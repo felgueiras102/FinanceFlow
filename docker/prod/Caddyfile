@@ -1,0 +1,53 @@
+# O Caddy pede e renova os certificados do DOMAIN, e passa o HTTP para HTTPS.
+{
+	email {$ACME_EMAIL}
+	admin off
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	handle /api/* {
+		# como no Nginx de desenvolvimento: só o upload de CSV aceita corpos grandes, e o limite de
+		# 5 MB é o Symfony que o explica
+		@csv path /api/v1/imports/csv
+		request_body @csv {
+			max_size 10MB
+		}
+		@others not path /api/v1/imports/csv
+		request_body @others {
+			max_size 1MB
+		}
+		# tudo vai para o index.php do Symfony; nenhum outro ficheiro PHP se pode pedir
+		rewrite * /index.php
+		reverse_proxy api:9000 {
+			transport fastcgi {
+				root /var/www/html/public
+				split .php
+			}
+		}
+	}
+
+	# ficheiros com o hash no nome: nunca mudam. Um que já não exista é um 404, e não a página.
+	handle /assets/* {
+		root * /srv
+		header Cache-Control "public, max-age=31536000, immutable"
+		header {
+			import /etc/caddy/security-headers.caddy
+		}
+		file_server
+	}
+
+	handle {
+		root * /srv
+		header Cache-Control "no-cache"
+		header {
+			import /etc/caddy/security-headers.caddy
+		}
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+# Sites extra, como a caixa de email da demonstração (docker-compose.demo.yml). Vazio por omissão.
+import /etc/caddy/sites/*.caddy

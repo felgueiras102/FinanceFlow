@@ -1,0 +1,98 @@
+# Produção num só servidor. Instruções em docs/deploy.md.
+#   docker compose --env-file .env.prod.local -f docker-compose.prod.yml up -d --build
+# As variáveis marcadas com ":?" são obrigatórias: se faltar alguma, nada arranca.
+name: financeflow-prod   # outro nome: nunca partilha a base de dados com o ambiente de desenvolvimento
+
+x-defaults: &defaults
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "5" }
+
+x-php: &php
+  <<: *defaults
+  image: financeflow-api:prod
+  cap_drop: [ALL]
+  environment: &php-env
+    APP_SECRET: ${APP_SECRET:?define APP_SECRET em .env.prod.local}
+    DATABASE_URL: "postgresql://app:${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD em .env.prod.local}@postgres:5432/financeflow?serverVersion=17&charset=utf8"
+    MAILER_DSN: ${MAILER_DSN:?define MAILER_DSN em .env.prod.local}
+    MAILER_FROM: ${MAILER_FROM:?define MAILER_FROM em .env.prod.local}
+    FRONTEND_URL: https://${DOMAIN:?define DOMAIN em .env.prod.local}
+    DEFAULT_URI: https://${DOMAIN}
+    TRUSTED_PROXIES: private_ranges
+  volumes:
+    - imports:/var/www/html/var/imports   # CSV à espera de confirmação; o worker apaga os antigos
+    - share:/var/www/html/var/share       # contadores dos limites de pedidos e estado do Scheduler
+  networks: [default, database]
+
+services:
+  # Atualiza a base de dados e termina. A API e o worker só arrancam se correr bem.
+  migrate:
+    <<: *php
+    build: { context: ., dockerfile: docker/prod/Dockerfile, target: api }
+    restart: "no"
+    command: ["php", "bin/console", "doctrine:migrations:migrate", "--no-interaction", "--allow-no-migration"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: *php
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1', 9000) ? 0 : 1);"]
+      interval: 10s
+      retries: 5
+
+  # Recorrências e limpeza das importações, de hora a hora.
+  worker:
+    <<: *php
+    command: ["php", "bin/console", "messenger:consume", "scheduler_default", "--memory-limit=128M", "--time-limit=3600"]
+    stop_grace_period: 30s
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  # Caddy: serve a SPA, passa /api à API e trata sozinho dos certificados HTTPS.
+  web:
+    <<: *defaults
+    image: financeflow-web:prod
+    build: { context: ., dockerfile: docker/prod/Dockerfile, target: web }
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    environment:
+      DOMAIN: ${DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL:?define ACME_EMAIL em .env.prod.local}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - caddy-data:/data   # certificados: sem este volume eram pedidos outra vez em cada arranque
+      - caddy-config:/config
+    depends_on:
+      api: { condition: service_healthy }
+
+  # Sem portas abertas: só a API, o worker e o migrate lhe chegam.
+  postgres:
+    <<: *defaults
+    image: postgres:17
+    environment:
+      POSTGRES_DB: financeflow
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    networks: [database]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d financeflow"]
+      interval: 5s
+      retries: 10
+
+networks:
+  database:
+    internal: true
+
+volumes:
+  pgdata:
+  imports:
+  share:
+  caddy-data:
+  caddy-config:

@@ -16,7 +16,8 @@ services:
       postgres: { condition: service_healthy }
   nginx:
     image: nginx:1.27-alpine
-    ports: ["8080:80"]
+    # só neste computador: a API e o Mailpit não ficam abertos à rede
+    ports: ["127.0.0.1:8080:80"]
     volumes:
       - ./backend:/var/www/html:ro
       - ./backend/docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
@@ -34,6 +35,6 @@ services:
       retries: 10
   mailpit:
     image: axllent/mailpit
-    ports: ["8025:8025"]
+    ports: ["127.0.0.1:8025:8025"]
 volumes:
   pgdata:

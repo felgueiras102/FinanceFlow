@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { EllipsisVertical } from 'lucide-react'
 import {
   AlertDialog,
@@ -31,11 +31,19 @@ type Props = {
   transaction: Transaction
   accounts: Account[]
   categories: Category[]
+  /** Em vez do formulário de edição, enquanto faltam as contas ou as categorias. */
+  formFallback?: ReactNode
   /** Em texto quando há largura para a tabela completa; senão, num menu. */
   variant: 'text' | 'menu'
 }
 
-export function TransactionActions({ transaction, accounts, categories, variant }: Props) {
+export function TransactionActions({
+  transaction,
+  accounts,
+  categories,
+  formFallback,
+  variant,
+}: Props) {
   const [dialog, setDialog] = useState<'edit' | 'reverse' | null>(null)
   const { opener, onCloseAutoFocus } = useReturnFocus<HTMLButtonElement>()
   const reverse = useReverseTransaction()
@@ -96,6 +104,7 @@ export function TransactionActions({ transaction, accounts, categories, variant 
         transaction={transaction}
         accounts={accounts}
         categories={categories}
+        fallback={formFallback}
         open={dialog === 'edit'}
         onOpenChange={onOpenChange}
         onCloseAutoFocus={onCloseAutoFocus}
@@ -134,7 +143,10 @@ export function TransactionActions({ transaction, accounts, categories, variant 
           </p>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={() => reverse.mutate(transaction.id)}>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => reverse.mutate({ id: transaction.id, accountName: account?.name })}
+            >
               Estornar
             </AlertDialogAction>
           </AlertDialogFooter>

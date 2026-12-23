@@ -176,4 +176,19 @@ final class ReverseTransactionTest extends LedgerTestCase
         $this->expectException(UniqueConstraintViolationException::class);
         self::getContainer()->get(Connection::class)->executeStatement('UPDATE transaction SET reversal_of_id = ? WHERE id = ?', [$id, $other]);
     }
+
+    public function testReversalIsAudited(): void
+    {
+        $client = static::createClient();
+        $alice = $this->createUser();
+        $id = $this->createExpense($client, $alice, $this->createAccount($client, $alice), $this->createCategory($client, $alice, 'Casa'));
+        $this->requestAs($client, $alice, 'POST', "/api/v1/transactions/$id/reversal");
+        self::assertResponseStatusCodeSame(201);
+
+        $changes = self::getContainer()->get(Connection::class)->fetchFirstColumn(
+            "SELECT changes FROM audit_event WHERE action = 'transaction.reversed' AND resource_id = ? AND user_id = ?", [$id, $alice->getId()->toRfc4122()]);
+        self::assertCount(1, $changes);
+        self::assertIsString($changes[0]);
+        self::assertSame(['reversalId' => self::json($client)['id']], json_decode($changes[0], true));
+    }
 }

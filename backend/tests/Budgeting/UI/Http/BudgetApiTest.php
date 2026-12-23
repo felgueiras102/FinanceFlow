@@ -227,4 +227,17 @@ final class BudgetApiTest extends LedgerTestCase
         self::assertResponseStatusCodeSame(201);
         self::assertSame(['200.00', '0.00', 100], [self::json($client)['spent'], self::json($client)['remaining'], self::json($client)['percent']]);
     }
+
+    public function testYearZeroIsNotAMonth(): void
+    {
+        $client = static::createClient();
+        $alice = $this->createUser();
+
+        $this->requestAs($client, $alice, 'GET', '/api/v1/budgets?month=0000-05');
+        self::assertResponseStatusCodeSame(422);
+        $this->requestAs($client, $alice, 'POST', '/api/v1/budgets', [
+            'categoryId' => $this->createCategory($client, $alice, 'Casa'), 'month' => '0000-05', 'limit' => '10.00',
+        ]);
+        self::assertResponseStatusCodeSame(422);
+    }
 }

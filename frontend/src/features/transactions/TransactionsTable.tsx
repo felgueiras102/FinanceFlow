@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { ArrowDown, ArrowUp, ArrowUpDown, ExternalLink } from 'lucide-react'
 import { Link } from 'react-router'
 import { DotBadge } from '@/components/DotBadge'
@@ -34,13 +35,15 @@ type ListProps = {
   transactions: Transaction[]
   accounts: Account[]
   categories: Category[]
+  /** Em vez do formulário de edição, enquanto faltam as contas ou as categorias. */
+  formFallback?: ReactNode
   locale: string
   /** YYYY-MM-DD: o ano só aparece nas datas de outros anos. */
   today: string
 }
 
 /** Junta a cada transação o que a lista mostra. */
-function toRows({ transactions, accounts, categories, locale, today }: ListProps) {
+function toRows({ transactions, accounts, categories, formFallback, locale, today }: ListProps) {
   const accountById = new Map(accounts.map((a) => [a.id, a]))
   const categoryById = new Map(categories.map((c) => [c.id, c]))
   return transactions.map((transaction) => ({
@@ -52,7 +55,9 @@ function toRows({ transactions, accounts, categories, locale, today }: ListProps
     date: shortDate(transaction.date, locale, transaction.date.slice(0, 4) !== today.slice(0, 4)),
     origin: originLabel(transaction),
     reversed: transaction.status === 'REVERSED',
-    actions: isEditable(transaction) ? { transaction, accounts, categories } : undefined,
+    actions: isEditable(transaction)
+      ? { transaction, accounts, categories, formFallback }
+      : undefined,
   }))
 }
 

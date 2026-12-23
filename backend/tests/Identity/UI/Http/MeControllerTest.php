@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Identity\UI\Http;
 
-use App\Identity\Application\HasTransactionsQuery;
+use App\Identity\Application\HasFinancialDataQuery;
 use App\Identity\Domain\User;
 use App\Identity\Domain\UserRepository;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -86,10 +86,10 @@ final class MeControllerTest extends WebTestCase
         self::assertStringContainsString('"baseCurrency"', $content);
     }
 
-    public function testBaseCurrencyIsLockedWhenUserHasTransactions(): void
+    public function testBaseCurrencyIsLockedWhenUserHasFinancialData(): void
     {
         $client = self::loggedInClient();
-        self::getContainer()->set(HasTransactionsQuery::class, new class implements HasTransactionsQuery {
+        self::getContainer()->set(HasFinancialDataQuery::class, new class implements HasFinancialDataQuery {
             public function forUser(User $user): bool
             {
                 return true;
@@ -111,12 +111,25 @@ final class MeControllerTest extends WebTestCase
         self::assertStringContainsString('"canChangeBaseCurrency":false', $content);
     }
 
-    public function testBaseCurrencyCanChangeWithoutTransactions(): void
+    public function testBaseCurrencyCanChangeWithoutFinancialData(): void
     {
         $client = self::loggedInClient();
         $client->request('GET', '/api/v1/me');
 
         self::assertResponseIsSuccessful();
         self::assertStringContainsString('"canChangeBaseCurrency":true', (string) $client->getResponse()->getContent());
+    }
+
+    /** Um "" passava na validação e deixava o utilizador com um fuso que parte tudo o que calcula "hoje". */
+    public function testEmptyOrTooLongPreferencesReturn422(): void
+    {
+        $client = self::loggedInClient();
+
+        foreach ([['timezone' => ''], ['locale' => ''], ['baseCurrency' => ''], ['locale' => 'pt_PT.UTF-8']] as $payload) {
+            self::patch($client, $payload);
+
+            self::assertResponseStatusCodeSame(422, (string) json_encode($payload));
+            self::assertStringContainsString('"'.array_key_first($payload).'"', (string) $client->getResponse()->getContent());
+        }
     }
 }

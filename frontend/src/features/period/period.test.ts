@@ -7,6 +7,7 @@ import {
   periodTitle,
   previousPeriodName,
   shiftPeriod,
+  trailingMonths,
   unitNoun,
   unitOf,
 } from './period'
@@ -78,7 +79,7 @@ test('labels', () => {
   expect(periodTitle(march, 'pt-PT')).toBe('Março 2026')
   expect(periodTitle(q1, 'pt-PT')).toBe('1.º trimestre 2026')
   expect(periodTitle(year, 'pt-PT')).toBe('2026')
-  expect(periodTitle(custom, 'pt-PT')).toBe('05–20 jan 2026')
+  expect(periodTitle(custom, 'pt-PT')).toBe('5–20 jan 2026')
   expect(periodPhrase(march, 'pt-PT')).toBe('março de 2026')
   expect(periodPhrase(q1, 'pt-PT')).toBe('1.º trimestre de 2026')
   expect(unitNoun('quarter')).toBe('trimestre')
@@ -97,4 +98,16 @@ test('the previous period name only shows the year when it changes', () => {
   expect(previousPeriodName({ from: '2026-01-05', to: '2026-01-20' }, 'pt-PT')).toBe(
     'período anterior',
   )
+})
+
+describe('trailingMonths', () => {
+  const today = '2026-03-12'
+  test('says "últimos" only when they end in the current month', () => {
+    expect(trailingMonths(12, '2026-03-31', today, 'pt-PT')).toBe('últimos 12 meses')
+    expect(trailingMonths(12, '2026-02-28', today, 'pt-PT')).toBe('12 meses até fevereiro de 2026')
+    expect(trailingMonths(6, '2025-03-31', today, 'pt-PT')).toBe('6 meses até março de 2025')
+  })
+  test('a single month is named', () => {
+    expect(trailingMonths(1, '2026-03-12', today, 'pt-PT')).toBe('março de 2026')
+  })
 })

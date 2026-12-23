@@ -2,7 +2,7 @@
 mailer:
     dsn: '%env(MAILER_DSN)%'
     headers:
-        From: 'FinanceFlow <no-reply@financeflow.test>'
+        From: '%env(MAILER_FROM)%'
 
 when@test:
     mailer:

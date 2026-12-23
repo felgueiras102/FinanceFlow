@@ -48,6 +48,8 @@ function fakeApi(path: string, init: RequestInit = {}): unknown {
     accounts = [...accounts, { ...account('new', ''), ...body }]
   } else if (init.method === 'PATCH') {
     accounts = accounts.map((a) => (a.id === id ? { ...a, ...body } : a))
+  } else if (path.endsWith('/unarchive')) {
+    accounts = accounts.map((a) => (a.id === id ? { ...a, archived: false } : a))
   } else if (path.endsWith('/archive')) {
     accounts = accounts.map((a) => (a.id === id ? { ...a, archived: true } : a))
   } else {
@@ -89,10 +91,16 @@ test('creates the first account and updates the list', async () => {
   await userEvent.type(dialog.getByLabelText('Nome'), 'Conta à ordem')
   await userEvent.clear(dialog.getByLabelText('Saldo inicial'))
   await userEvent.type(dialog.getByLabelText('Saldo inicial'), '1250,50')
+  // o essencial é o nome, o tipo e o saldo (Figma "Nova conta"): o resto só aparece a pedido
+  expect(dialog.getByText('Quanto tem a conta neste momento.')).toBeInTheDocument()
+  expect(dialog.queryByLabelText('Data de abertura')).toBeNull()
+  expect(dialog.queryByLabelText('IBAN (opcional)')).toBeNull()
+  await userEvent.click(dialog.getByRole('button', { name: 'Mais detalhes (opcional)' }))
   // por omissão, hoje; uma data anterior deixa registar os movimentos antigos da conta
   const openingDate = dialog.getByLabelText<HTMLInputElement>('Data de abertura')
   expect(openingDate.value).toMatch(/^\d{4}-\d{2}-\d{2}$/)
   fireEvent.change(openingDate, { target: { value: '2026-01-01' } })
+  expect(dialog.getByText('Quanto tinha a conta na data de abertura.')).toBeInTheDocument()
   await userEvent.click(dialog.getByRole('button', { name: 'Criar conta' }))
 
   expect(await screen.findByRole('listitem')).toHaveTextContent('Conta à ordemÀ ordem')
@@ -167,7 +175,7 @@ test('archives after confirmation and shows archived accounts on demand', async 
   const alert = await screen.findByRole('alertdialog', { name: 'Arquivar "Velha"?' })
   const dialog = within(alert)
   expect(alert).toHaveAccessibleDescription(
-    'A conta deixa de aparecer nos formulários e não recebe novas transações. As que já tem ficam guardadas.',
+    'A conta deixa de aparecer nos formulários e não recebe novas transações. As que já tem ficam guardadas. As recorrências desta conta ficam em pausa. Podes reativá-la mais tarde.',
   )
   expect(dialog.getByText(/^Saldo .* · 0 transações$/)).toBeInTheDocument()
   // sem saldo, não há nada a avisar
@@ -212,10 +220,14 @@ test('keeps the dialog open and shows the errors of the API', async () => {
   await screen.findByLabelText('Nome')
 
   vi.mocked(apiFetch).mockRejectedValueOnce(
-    new ApiError({ title: 'Error', status: 422, errors: { name: ['Nome recusado.'] } }),
+    new ApiError({
+      title: 'Error',
+      status: 422,
+      errors: { name: ['This value should not be blank.'] },
+    }),
   )
   await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
-  expect(await screen.findByText('Nome recusado.')).toBeInTheDocument()
+  expect(await screen.findByText('Preenche este campo.')).toBeInTheDocument()
 
   vi.mocked(apiFetch).mockRejectedValueOnce(new ApiError({ title: 'Error', status: 500 }))
   await userEvent.click(screen.getByRole('button', { name: 'Guardar' }))
@@ -481,4 +493,51 @@ test('editing explains that the balance comes from the transactions', async () =
   ).toBeInTheDocument()
   expect(within(dialog).queryByLabelText('Moeda')).toBeNull()
   expect(within(dialog).queryByLabelText('Saldo inicial')).toBeNull()
+})
+
+test('an error in the hidden details opens them', async () => {
+  renderWithProviders(<AccountsPage />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Nova conta' }))
+  const dialog = within(await screen.findByRole('dialog', { name: 'Nova conta' }))
+  await userEvent.type(dialog.getByLabelText('Nome'), 'Principal')
+  await userEvent.click(dialog.getByRole('button', { name: 'Mais detalhes (opcional)' }))
+  await userEvent.type(dialog.getByLabelText('IBAN (opcional)'), 'PT50')
+  await userEvent.click(dialog.getByRole('button', { name: 'Mais detalhes (opcional)' }))
+  expect(dialog.queryByLabelText('IBAN (opcional)')).toBeNull()
+
+  await userEvent.click(dialog.getByRole('button', { name: 'Criar conta' }))
+  expect(await dialog.findByLabelText('IBAN (opcional)')).toBeInvalid()
+  expect(calls('POST')).toEqual([])
+})
+
+test('a hidden field with an invalid value neither blocks the form nor is sent', async () => {
+  renderWithProviders(<AccountsPage />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Nova conta' }))
+  const dialog = within(await screen.findByRole('dialog', { name: 'Nova conta' }))
+  await userEvent.type(dialog.getByLabelText('Nome'), 'Visa')
+  await userEvent.click(dialog.getByRole('button', { name: 'Mais detalhes (opcional)' }))
+  await userEvent.type(dialog.getByLabelText('IBAN (opcional)'), 'PT50')
+  await pickType(dialog, 'Cartão de crédito')
+  await userEvent.type(dialog.getByLabelText('Últimos 4 dígitos (opcional)'), '12')
+  await pickType(dialog, 'Dinheiro')
+  await userEvent.click(dialog.getByRole('button', { name: 'Criar conta' }))
+
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  const [[, body]] = calls('POST')
+  expect(body).toMatchObject({ name: 'Visa', type: 'CASH' })
+  expect(Object.keys(body)).toEqual(['name', 'type', 'openingBalance', 'openingDate'])
+})
+
+test('an archived account can be reactivated', async () => {
+  accounts = [account('a', 'Principal'), account('b', 'Velha', true)]
+  renderWithProviders(<AccountsPage />)
+  await userEvent.click(await screen.findByRole('switch', { name: 'Mostrar arquivadas' }))
+  await openMenu('Velha', 'Reativar')
+
+  expect(await screen.findByText(/^2 contas ativas ·/)).toBeInTheDocument()
+  expect(calls('POST')).toEqual([['/accounts/b/unarchive', undefined]])
+  expect(screen.queryByText('Arquivada')).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Ações de Velha' }))
+  expect(await screen.findByRole('menuitem', { name: 'Arquivar' })).toBeInTheDocument()
+  expect(screen.queryByRole('menuitem', { name: 'Reativar' })).toBeNull()
 })

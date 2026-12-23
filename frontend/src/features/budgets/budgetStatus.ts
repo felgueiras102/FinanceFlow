@@ -16,5 +16,5 @@ export function budgetStatus(percent: number, remaining?: string): BudgetStatus 
   if (percent >= WARNING_PERCENT) {
     return { level: 'warning', label: 'Perto do limite', indicatorClassName: 'bg-aviso' }
   }
-  return { level: 'ok', label: 'Dentro do orçamento', indicatorClassName: 'bg-acento' }
+  return { level: 'ok', label: 'Dentro do orçamento', indicatorClassName: 'bg-chart-1' }
 }

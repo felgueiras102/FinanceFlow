@@ -2,7 +2,7 @@ import { monthName } from '@/lib/format'
 
 /** Um mês YYYY-MM válido; qualquer outra coisa escrita à mão no endereço é ignorada. */
 export const isMonth = (value: string | null): value is string =>
-  !!value && /^\d{4}-(0[1-9]|1[0-2])$/.test(value)
+  !!value && /^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(value)
 
 /** O mês `delta` meses antes (negativo) ou depois de `month`. */
 export function shiftMonth(month: string, delta: number) {

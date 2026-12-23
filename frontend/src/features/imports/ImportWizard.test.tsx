@@ -144,7 +144,7 @@ test('VALIDATED with ?step=confirm: shows the totals and imports', async () => {
   expect(screen.getByText('Passo 4 de 4 · confirma')).toBeInTheDocument()
   await waitFor(() =>
     expect(
-      screen.getByText('Para a conta Conta à ordem, entre 2 e 7 de fevereiro de 2026.'),
+      screen.getByText('Para a Conta à ordem, entre 2 e 7 de fevereiro de 2026.'),
     ).toBeInTheDocument(),
   )
   const totals = (label: string) => screen.getByText(label).nextElementSibling
@@ -188,10 +188,11 @@ test('CONFIRMED: shows what was imported and what was left out, without the step
   expect(screen.getByText('39 transações importadas')).toBeInTheDocument()
   expect(screen.queryByRole('list', { name: 'Passos' })).toBeNull()
   expect(screen.getByText('Ignoradas').nextElementSibling).toHaveTextContent('3')
-  expect(screen.getByText('3 duplicadas')).toBeInTheDocument()
+  expect(screen.getByText('já existiam')).toBeInTheDocument()
+  expect(screen.getByText('na Conta à ordem')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Ver transações' })).toHaveAttribute(
     'href',
-    '/transactions?accountId=a1',
+    '/transactions?accountId=a1&period=all',
   )
   expect(screen.getByRole('link', { name: 'Importar outro ficheiro' })).toHaveAttribute(
     'href',
@@ -281,5 +282,15 @@ test('a mapping refused by the API is explained in Portuguese', async () => {
   await userEvent.click(await screen.findByRole('button', { name: 'Continuar' }))
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Escolheste a mesma coluna para dois papéis. Cada coluna só pode ter um.',
+  )
+})
+
+test('"Rever categorias" opens the review on the valid rows', async () => {
+  renderImports('/imports/0193f0a0-1c2d-7e3f-8a4b-5c6d7e8f9a01?step=confirm')
+  await userEvent.click(await screen.findByRole('button', { name: 'Rever categorias' }))
+  await waitFor(() =>
+    expect(screen.getByTestId('location')).toHaveTextContent(
+      /^\/imports\/0193f0a0-1c2d-7e3f-8a4b-5c6d7e8f9a01\?status=VALID$/,
+    ),
   )
 })

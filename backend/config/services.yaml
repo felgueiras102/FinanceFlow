@@ -32,3 +32,9 @@ services:
             - '%env(DATABASE_URL)%'
             # as sessões "Manter sessão iniciada" duram mais (App\Identity\UI\Http\RememberedSession)
             - { db_table: sessions, lock_mode: 1, ttl: !closure '@App\Identity\UI\Http\RememberedSession' }
+
+when@test:
+    services:
+        # os testes não chamam o Have I Been Pwned
+        App\Identity\Application\LeakedPasswords:
+            class: App\Tests\Support\FakeLeakedPasswords

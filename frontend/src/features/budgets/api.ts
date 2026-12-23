@@ -21,12 +21,14 @@ function useOnBudgetSaved(message: string) {
     toast.success(message)
     void qc.invalidateQueries({ queryKey: ['budgets'] })
     void qc.invalidateQueries({ queryKey: ['dashboard'] })
+    // a primeira conta, orçamento ou objetivo fixa a moeda base (canChangeBaseCurrency)
+    void qc.invalidateQueries({ queryKey: ['me'] })
   }
 }
 
 /** Os erros da criação e da edição são mostrados por quem chama, dentro do diálogo. */
 export function useCreateBudget() {
-  const onSuccess = useOnBudgetSaved('Orçamento criado')
+  const onSuccess = useOnBudgetSaved('Orçamento criado.')
   return useMutation({
     mutationFn: (body: CreateBudgetBody) =>
       apiFetch<Budget>('/budgets', { method: 'POST', body: JSON.stringify(body) }),
@@ -35,7 +37,7 @@ export function useCreateBudget() {
 }
 
 export function useUpdateBudget() {
-  const onSuccess = useOnBudgetSaved('Orçamento atualizado')
+  const onSuccess = useOnBudgetSaved('Orçamento atualizado.')
   return useMutation({
     mutationFn: ({ id, limit }: UpdateBudgetBody) =>
       apiFetch<Budget>(`/budgets/${id}`, { method: 'PATCH', body: JSON.stringify({ limit }) }),
@@ -44,7 +46,7 @@ export function useUpdateBudget() {
 }
 
 export function useDeleteBudget() {
-  const onSuccess = useOnBudgetSaved('Orçamento removido')
+  const onSuccess = useOnBudgetSaved('Orçamento removido.')
   return useMutation({
     mutationFn: (id: string) => apiFetch<void>(`/budgets/${id}`, { method: 'DELETE' }),
     onSuccess,

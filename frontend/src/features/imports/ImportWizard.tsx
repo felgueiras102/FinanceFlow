@@ -14,7 +14,8 @@ import { DoneStep } from './DoneStep'
 import { EmailRequired } from './EmailRequired'
 import { MappingStep } from './MappingStep'
 import { ReviewStep } from './ReviewStep'
-import { isUuid, rowsParamsOf, STEP_OF, viewOf } from './steps'
+import { isUuid } from '@/lib/search-params'
+import { rowsParamsOf, STEP_OF, viewOf } from './steps'
 import { UploadStep } from './UploadStep'
 import { WizardShell } from './WizardShell'
 
@@ -145,7 +146,8 @@ function ImportBatchWizard({ id }: { id: string }) {
             currency={currency}
             locale={locale}
             onBack={() => go(undefined)}
-            onReviewCategories={() => go(undefined)}
+            // a API não filtra por "sem categoria": as válidas são as que ainda a podem ter
+            onReviewCategories={() => go(undefined, { page: 1, status: 'VALID' })}
             onConfirmed={() => void navigate(base, { replace: true })}
           />
         )

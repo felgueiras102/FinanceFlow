@@ -34,10 +34,10 @@ export function VerifyEmailPage() {
   }
   if (state === 'ok') {
     return (
-      <AuthLayout title="Email confirmado" description="Obrigado. A tua conta está completa.">
-        <Notice tone="success">Já podes importar extratos CSV e exportar os teus dados.</Notice>
+      <AuthLayout title="Email confirmado" description="Obrigado. A tua conta está pronta.">
+        <Notice tone="success">Entra com o email e a palavra-passe que escolheste.</Notice>
         <Button asChild className="w-full">
-          <Link to="/">Ir para o painel</Link>
+          <Link to="/">Entrar</Link>
         </Button>
       </AuthLayout>
     )
@@ -53,11 +53,16 @@ export function VerifyEmailPage() {
     >
       <Notice tone="error">
         {state === 'invalid'
-          ? 'Confirma que abriste o link inteiro, tal como vem no email. A tua conta continua a funcionar.'
+          ? 'Se já confirmaste, entra normalmente. Se não, cria a conta outra vez com o mesmo email: enviamos-te um link novo.'
           : 'Recarrega a página para tentares outra vez.'}
       </Notice>
+      {state === 'invalid' && (
+        <Button asChild className="w-full">
+          <Link to="/register">Pedir outro link</Link>
+        </Button>
+      )}
       <Button asChild variant="outline" className="w-full">
-        <Link to="/">Ir para o painel</Link>
+        <Link to="/">Entrar</Link>
       </Button>
     </AuthLayout>
   )

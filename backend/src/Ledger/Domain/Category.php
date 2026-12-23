@@ -75,6 +75,15 @@ class Category implements UserOwned
         $this->archived = true;
     }
 
+    /** Uma subcategoria só volta depois da mãe: senão ficava ativa dentro de uma arquivada. */
+    public function unarchive(): void
+    {
+        if (true === $this->parent?->archived) {
+            throw new \DomainException('Parent is archived.');
+        }
+        $this->archived = false;
+    }
+
     public function hasActiveChildren(): bool
     {
         return $this->children->exists(static fn (int $key, self $child): bool => !$child->archived);

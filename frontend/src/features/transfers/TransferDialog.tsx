@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
+import { dataFallback } from '@/components/data-fallback'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useAccounts } from '@/features/accounts/api'
@@ -26,7 +27,7 @@ export function TransferDialog({ transfer, open, onOpenChange, onCloseAutoFocus 
         // Sem descrição: cada campo tem a sua ajuda.
         aria-describedby={undefined}
         onCloseAutoFocus={onCloseAutoFocus}
-        className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 sm:max-w-135"
+        className="p-6 sm:max-w-135"
       >
         <DialogHeader>
           <DialogTitle className="text-xl">
@@ -50,8 +51,19 @@ type BodyProps = {
 export function TransferDialogBody({ transfer, onDone, typeSwitch }: BodyProps) {
   const { locale, timeZone } = useFormat()
   // Com as arquivadas, para ao editar se verem os nomes das contas da transferência.
-  const { data: accounts = [] } = useAccounts(true)
+  const query = useAccounts(true)
+  const accounts = query.data ?? []
   const save = useSaveTransfer(transfer)
+
+  const fallback = dataFallback('as contas', query)
+  if (fallback) {
+    return (
+      <div className="space-y-4">
+        {typeSwitch}
+        {fallback}
+      </div>
+    )
+  }
 
   if (!transfer && accounts.filter((a) => !a.archived).length < 2) {
     return (

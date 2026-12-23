@@ -23,21 +23,21 @@ export function Stepper({ steps, current }: Props) {
           >
             <span
               className={cn(
-                'flex shrink-0 items-center gap-2 text-[0.8125rem]',
+                'flex shrink-0 items-center gap-2 text-sm whitespace-nowrap',
                 isCurrent || done ? 'text-foreground' : 'text-muted-foreground',
-                isCurrent ? 'font-semibold' : done && 'font-medium',
+                isCurrent || done ? 'font-semibold' : 'font-medium',
               )}
             >
               <span
                 aria-hidden="true"
                 className={cn(
-                  'grid size-5 place-items-center rounded-full text-[0.6875rem] font-semibold',
+                  'grid size-7 place-items-center rounded-full text-xs font-semibold',
                   done && 'bg-acento text-white',
                   isCurrent && 'bg-primary text-primary-foreground',
                   !done && !isCurrent && 'bg-muted text-muted-foreground',
                 )}
               >
-                {done ? <Check className="size-3" strokeWidth={3} /> : i + 1}
+                {done ? <Check className="size-3.5" strokeWidth={3} /> : i + 1}
               </span>
               {label}
               {done && <span className="sr-only"> (concluído)</span>}
@@ -45,7 +45,7 @@ export function Stepper({ steps, current }: Props) {
             {!last && (
               <span
                 aria-hidden="true"
-                className={cn('mx-3 h-px min-w-4 flex-1', done ? 'bg-acento' : 'bg-border')}
+                className={cn('mx-3 h-0.5 min-w-4 flex-1', done ? 'bg-acento' : 'bg-border')}
               />
             )}
           </li>

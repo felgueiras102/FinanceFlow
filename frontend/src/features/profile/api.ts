@@ -23,7 +23,7 @@ export function useEndSession() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => apiFetch<void>(`/me/sessions/${id}`, { method: 'DELETE' }),
-    onSuccess: () => toast.success('Sessão terminada'),
+    onSuccess: () => toast.success('Sessão terminada.'),
     onError: (e) => {
       // um 404 quer dizer que já tinha terminado: a lista volta a ser pedida de qualquer forma
       if (e.problem.status !== 404)
@@ -55,7 +55,7 @@ export function useUpdateName() {
       apiFetch<Me>('/me', { method: 'PATCH', body: JSON.stringify({ name }) }),
     onSuccess: (me) => {
       qc.setQueryData(['me'], me)
-      toast.success(me.name ? 'Nome guardado' : 'Nome apagado')
+      toast.success(me.name ? 'Nome guardado.' : 'Nome apagado.')
     },
   })
 }

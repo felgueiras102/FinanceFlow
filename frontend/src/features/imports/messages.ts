@@ -20,6 +20,34 @@ export function rawAmount(row: ImportRow, mapping: Mapping | null) {
   )
 }
 
+/**
+ * O valor (com sinal, em decimal) de uma linha recusada por outra razão, como a data: a API não o
+ * manda. `null` quando não se lê sem adivinhar.
+ */
+export function readAmount(row: ImportRow, mapping: Mapping | null): string | null {
+  if (!mapping || row.errorCode === 'INVALID_AMOUNT') return null
+  const filled = [mapping.amountColumn, mapping.debitColumn, mapping.creditColumn].filter((index) =>
+    cell(row, index),
+  )
+  if (filled.length !== 1) return null
+  const text = cell(row, filled[0]).replace(/[\s€]/g, '')
+  const plain =
+    mapping.decimalSeparator === ','
+      ? text.replaceAll('.', '').replace(',', '.')
+      : text.replaceAll(',', '')
+  if (!/^[+-]?\d+(\.\d+)?$/.test(plain) || Number(plain) === 0) return null
+  const digits = plain.replace(/^[+-]/, '')
+  const outflow =
+    filled[0] === mapping.debitColumn ||
+    (filled[0] === mapping.amountColumn && plain.startsWith('-'))
+  return outflow ? `-${digits}` : digits
+}
+
+/** "Conta à ordem" já diz que é uma conta: "a Conta à ordem", mas "a conta Poupança". */
+const named = (name: string) => (/^conta\b/i.test(name) ? name : `conta ${name}`)
+export const toAccount = (name: string) => `a ${named(name)}`
+export const inAccount = (name: string) => `na ${named(name)}`
+
 const DUPLICATE_CODES = ['ALREADY_IMPORTED', 'REPEATED_IN_FILE']
 
 /** Duplicada, mesmo depois de a pessoa a mandar importar. */

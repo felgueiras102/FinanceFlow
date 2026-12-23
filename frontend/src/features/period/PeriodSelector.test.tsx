@@ -56,5 +56,5 @@ test('with dates written by hand, no unit is checked and the button shows the da
   for (const name of ['Mês', 'Trimestre', 'Ano']) {
     expect(screen.getByRole('radio', { name })).not.toBeChecked()
   }
-  expect(screen.getByRole('button', { name: 'Período: 05–20 jan 2026' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Período: 5–20 jan 2026' })).toBeInTheDocument()
 })

@@ -53,7 +53,7 @@ export function CategoryFormDialog({ open, onOpenChange, onCloseAutoFocus, ...fo
         // Sem descrição: cada campo tem a sua ajuda.
         aria-describedby={undefined}
         onCloseAutoFocus={onCloseAutoFocus}
-        className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 sm:max-w-130"
+        className="p-6 sm:max-w-130"
       >
         <DialogHeader>
           <DialogTitle className="text-xl">

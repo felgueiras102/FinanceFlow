@@ -218,4 +218,33 @@ final class CreditLimitTest extends LedgerTestCase
         }
         yield 'POST empty' => ['POST', ''];
     }
+
+    /** O iene não tem casas decimais: é um valor inválido, não um erro do servidor. */
+    public function testTooManyDecimalsForTheCurrencyReturn422(): void
+    {
+        $client = static::createClient();
+        $alice = $this->createUser();
+        $this->requestAs($client, $alice, 'PATCH', '/api/v1/me', ['baseCurrency' => 'JPY']);
+        self::assertResponseIsSuccessful();
+
+        $this->requestAs($client, $alice, 'POST', self::URI, [
+            'name' => 'Cartão', 'type' => 'CREDIT_CARD', 'openingDate' => '2026-01-01', 'creditLimit' => '1500.50',
+        ]);
+        self::assertResponseStatusCodeSame(422);
+
+        $card = $this->createCard($client, $alice, ['creditLimit' => '1500', 'openingBalance' => '0']);
+        $this->requestAs($client, $alice, 'PATCH', self::URI.'/'.$card, ['creditLimit' => '1500.50']);
+        self::assertResponseStatusCodeSame(422);
+    }
+
+    public function testEmptyOpeningBalanceReturns422(): void
+    {
+        $client = static::createClient();
+        $this->requestAs($client, $this->createUser(), 'POST', self::URI, [
+            'name' => 'Conta', 'type' => 'CHECKING', 'openingDate' => '2026-01-01', 'openingBalance' => '',
+        ]);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertArrayHasKey('openingBalance', (array) self::json($client)['errors']);
+    }
 }

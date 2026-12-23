@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { apiFetch } from '@/lib/api'
+import { translateProblem } from '@/features/auth/api-messages'
+import { apiFetch, type Problem } from '@/lib/api'
 import type { RuleChanges, RulePayload } from './schema'
 import type { RecurrenceRule } from './types'
 
@@ -23,7 +24,7 @@ function useOnRuleSaved(message: string | null) {
  * `silent` tira o aviso, para quem mostra um só no fim de vários pedidos (#87).
  */
 export function useCreateRule({ silent = false } = {}) {
-  const onSuccess = useOnRuleSaved(silent ? null : 'Recorrência criada')
+  const onSuccess = useOnRuleSaved(silent ? null : 'Recorrência criada.')
   return useMutation({
     mutationFn: (body: RulePayload) =>
       apiFetch<RecurrenceRule>('/recurrence-rules', { method: 'POST', body: JSON.stringify(body) }),
@@ -32,7 +33,7 @@ export function useCreateRule({ silent = false } = {}) {
 }
 
 export function useUpdateRule() {
-  const onSuccess = useOnRuleSaved('Recorrência atualizada')
+  const onSuccess = useOnRuleSaved('Recorrência atualizada.')
   return useMutation({
     mutationFn: ({ id, changes }: { id: string; changes: RuleChanges }) =>
       apiFetch<RecurrenceRule>(`/recurrence-rules/${id}`, {
@@ -41,6 +42,18 @@ export function useUpdateRule() {
       }),
     onSuccess,
   })
+}
+
+/** Numa recorrência a conta não se muda: o texto geral ("Escolhe outra") não ajudava. */
+function transitionError(problem: Problem) {
+  switch (problem.detail) {
+    case 'Account is archived.':
+      return 'A conta desta recorrência está arquivada. Reativa-a nas Contas para a retomares.'
+    case 'Category is archived.':
+      return 'A categoria desta recorrência está arquivada. Escolhe outra em Editar ou reativa-a nas Definições.'
+    default:
+      return translateProblem(problem) ?? 'Algo correu mal. Tenta novamente.'
+  }
 }
 
 /** Pausar e retomar: um 409 quer dizer que a regra já mudou noutro separador. */
@@ -52,12 +65,12 @@ function useRuleTransition(action: 'pause' | 'resume', message: string) {
       apiFetch<RecurrenceRule>(`/recurrence-rules/${id}/${action}`, { method: 'POST' }),
     onSuccess,
     onError: (e) => {
-      if (e.problem.status !== 409) return void toast.error(e.message)
+      if (e.problem.status !== 409) return void toast.error(transitionError(e.problem))
       toast.error('Esta recorrência já tinha mudado de estado.')
       void qc.invalidateQueries({ queryKey: KEY })
     },
   })
 }
 
-export const usePauseRule = () => useRuleTransition('pause', 'Recorrência pausada')
-export const useResumeRule = () => useRuleTransition('resume', 'Recorrência retomada')
+export const usePauseRule = () => useRuleTransition('pause', 'Recorrência pausada.')
+export const useResumeRule = () => useRuleTransition('resume', 'Recorrência retomada.')

@@ -14,7 +14,7 @@ describe('budgetStatus', () => {
     expect(budgetStatus(50)).toEqual({
       level: 'ok',
       label: 'Dentro do orçamento',
-      indicatorClassName: 'bg-acento',
+      indicatorClassName: 'bg-chart-1',
     })
     expect(budgetStatus(92)).toMatchObject({
       label: 'Perto do limite',

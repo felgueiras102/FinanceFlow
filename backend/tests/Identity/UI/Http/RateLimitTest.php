@@ -4,15 +4,22 @@ declare(strict_types=1);
 
 namespace App\Tests\Identity\UI\Http;
 
+use App\Identity\Infrastructure\Security\KnownDevice;
+use App\Tests\Support\RegistersUsers;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\BrowserKit\Cookie as BrowserCookie;
+use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 
 final class RateLimitTest extends WebTestCase
 {
+    use RegistersUsers;
+
     private const PASSWORD = 'Teste-Segura-123!';
-    private const EMAIL_LIMIT = 5;        // login_email em rate_limiter.yaml
+    private const ATTEMPTS = 5;           // login_email_ip e login_device em rate_limiter.yaml
+    private const EMAIL_LIMIT = 50;       // login_email
     private const IP_LIMIT = 100000;      // limites por IP no when@test de rate_limiter.yaml
     private const LOGIN = '/api/v1/auth/login';
 
@@ -30,8 +37,7 @@ final class RateLimitTest extends WebTestCase
     private static function register(KernelBrowser $client): string
     {
         $email = self::uniqueEmail();
-        $client->jsonRequest('POST', '/api/v1/auth/register', ['email' => $email, 'password' => self::PASSWORD]);
-        self::assertResponseStatusCodeSame(201);
+        self::registerVerified($client, $email, self::PASSWORD);
 
         return $email;
     }
@@ -59,28 +65,109 @@ final class RateLimitTest extends WebTestCase
         self::assertNotEmpty($body['detail']);
     }
 
-    public function testLoginAttemptAfterEmailLimitReturns429FromAnyIp(): void
+    public function testTheSameIpIsBlockedAfterTooManyAttemptsForAnEmail(): void
     {
         $client = static::createClient();
         $email = self::register($client);
+        $ip = self::uniqueIp();
 
-        for ($i = 1; $i <= self::EMAIL_LIMIT; ++$i) {
-            self::login($client, $email, "errada-$i-xxxxx", self::uniqueIp());
+        for ($i = 1; $i <= self::ATTEMPTS; ++$i) {
+            self::login($client, $email, "errada-$i-xxxxx", $ip);
             self::assertResponseStatusCodeSame(401, "tentativa $i");
         }
 
-        // N+1.ª tentativa: bloqueada com a palavra-passe certa, outro IP e o email em maiúsculas
-        self::login($client, strtoupper($email), self::PASSWORD, self::uniqueIp());
+        // N+1.ª tentativa: bloqueada mesmo com a palavra-passe certa e o email em maiúsculas
+        self::login($client, strtoupper($email), self::PASSWORD, $ip);
         self::assertTooManyRequests($client);
     }
 
-    public function testSuccessfulLoginResetsEmailLimit(): void
+    /** Falhar de propósito com o email de outra pessoa não a impede de entrar, por muito que se insista. */
+    public function testSomeoneElseCannotBlockTheOwner(): void
+    {
+        $client = static::createClient();
+        $email = self::register($client);
+        $attacker = self::uniqueIp();
+        for ($i = 1; $i <= self::EMAIL_LIMIT + 5; ++$i) {
+            self::login($client, $email, 'errada-errada-1', $attacker);
+        }
+        self::assertTooManyRequests($client);
+
+        self::login($client, $email, self::PASSWORD, self::uniqueIp());
+        self::assertResponseIsSuccessful();
+    }
+
+    /** Um ataque a partir de muitos IPs é travado, mas não nos browsers onde o dono já entrou. */
+    public function testADistributedAttackIsBlockedExceptOnKnownBrowsers(): void
+    {
+        $client = static::createClient();
+        $email = self::register($client);
+        self::login($client, $email, self::PASSWORD);
+        self::assertResponseIsSuccessful();
+        $known = $client->getCookieJar()->all();
+        self::consume('login_email', $email, self::EMAIL_LIMIT);
+
+        $client->getCookieJar()->clear();
+        self::login($client, $email, self::PASSWORD, self::uniqueIp());
+        self::assertTooManyRequests($client);
+
+        foreach ($known as $cookie) {
+            $client->getCookieJar()->set($cookie);
+        }
+        self::login($client, $email, self::PASSWORD, self::uniqueIp());
+        self::assertResponseIsSuccessful();
+    }
+
+    /** O cookie não é um passe livre: tem o seu próprio limite, mude ou não o IP. */
+    public function testAKnownBrowserHasItsOwnLimit(): void
+    {
+        $client = static::createClient();
+        $email = self::register($client);
+        self::login($client, $email, self::PASSWORD);
+
+        for ($i = 1; $i <= self::ATTEMPTS; ++$i) {
+            self::login($client, $email, 'errada-errada-1', self::uniqueIp());
+            self::assertResponseStatusCodeSame(401, "tentativa $i");
+        }
+        self::login($client, $email, self::PASSWORD, self::uniqueIp());
+        self::assertTooManyRequests($client);
+    }
+
+    public function testAKnownBrowserIsOnlyTrustedForItsOwnAccount(): void
+    {
+        $client = static::createClient();
+        self::login($client, $attacker = self::register($client), self::PASSWORD);
+        $cookie = self::deviceCookie($client);
+        self::assertTrue($cookie->isHttpOnly());
+        self::assertSame('strict', $cookie->getSameSite());
+        self::assertStringNotContainsString($attacker, $cookie->getName().$cookie->getValue());
+
+        $victim = self::register($client);
+        self::consume('login_email', $victim, self::EMAIL_LIMIT);
+        // o cookie do atacante com o nome do da vítima
+        $name = self::getContainer()->get(KnownDevice::class)->cookieName($victim);
+        $client->getCookieJar()->set(new BrowserCookie($name, (string) $cookie->getValue()));
+
+        self::login($client, $victim, self::PASSWORD, self::uniqueIp());
+        self::assertTooManyRequests($client);
+    }
+
+    private static function deviceCookie(KernelBrowser $client): Cookie
+    {
+        foreach ($client->getResponse()->headers->getCookies() as $cookie) {
+            if (str_starts_with($cookie->getName(), 'known_device_')) {
+                return $cookie;
+            }
+        }
+        self::fail('O login não marcou o browser como conhecido.');
+    }
+
+    public function testSuccessfulLoginResetsTheAttempts(): void
     {
         $client = static::createClient();
         $email = self::register($client);
 
         for ($round = 0; $round < 2; ++$round) {
-            for ($i = 1; $i < self::EMAIL_LIMIT; ++$i) {
+            for ($i = 1; $i < self::ATTEMPTS; ++$i) {
                 self::login($client, $email, 'errada-errada-1');
                 self::assertResponseStatusCodeSame(401);
             }

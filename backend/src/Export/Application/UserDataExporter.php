@@ -15,7 +15,7 @@ use Doctrine\DBAL\Connection;
 final readonly class UserDataExporter
 {
     // free text typed by the user: the only cells that can contain a formula
-    private const array FREE_TEXT = ['name', 'description'];
+    private const array FREE_TEXT = ['name', 'description', 'institution', 'note'];
     // amount column => currency column of the same row
     private const array MONEY = [
         'opening_balance' => 'currency', 'credit_limit' => 'currency', 'amount' => 'currency',
@@ -26,17 +26,20 @@ final readonly class UserDataExporter
     {
     }
 
-    /** @return array{accounts: list<array<string, mixed>>, categories: list<array<string, mixed>>, transactions: list<array<string, mixed>>, budgets: list<array<string, mixed>>, savings_goals: list<array<string, mixed>>} */
+    /** @return array{accounts: list<array<string, mixed>>, categories: list<array<string, mixed>>, transactions: list<array<string, mixed>>, budgets: list<array<string, mixed>>, savings_goals: list<array<string, mixed>>, goal_contributions: list<array<string, mixed>>, transfers: list<array<string, mixed>>, recurrence_rules: list<array<string, mixed>>} */
     public function collect(User $user): array
     {
         $u = [$user->getId()->toRfc4122()];
 
         return [
-            'accounts' => $this->rows('SELECT id, name, type, currency, opening_balance, opening_date, credit_limit, archived, created_at FROM account WHERE user_id = ? ORDER BY name, id', $u),
+            'accounts' => $this->rows('SELECT id, name, type, currency, opening_balance, opening_date, credit_limit, institution, iban, card_last_digits, archived, created_at FROM account WHERE user_id = ? ORDER BY name, id', $u),
             'categories' => $this->rows('SELECT id, name, kind, parent_id, archived FROM category WHERE user_id = ? ORDER BY kind, name, id', $u),
             'transactions' => $this->rows('SELECT id, account_id, category_id, type, amount, currency, transaction_date, description, status, reversal_of_id, transfer_id, created_at FROM transaction WHERE user_id = ? ORDER BY transaction_date, created_at, id', $u),
             'budgets' => $this->rows('SELECT id, category_id, period_start, limit_amount, currency FROM budget WHERE user_id = ? ORDER BY period_start, id', $u),
             'savings_goals' => $this->rows('SELECT id, name, target_amount, currency, target_date, status, created_at FROM savings_goal WHERE user_id = ? ORDER BY name, id', $u),
+            'goal_contributions' => $this->rows('SELECT c.id, c.goal_id, c.account_id, c.amount, g.currency, c.contributed_at, c.note, c.created_at FROM goal_contribution c JOIN savings_goal g ON g.id = c.goal_id WHERE g.user_id = ? ORDER BY c.contributed_at, c.id', $u),
+            'transfers' => $this->rows('SELECT id, from_account_id, to_account_id, amount, currency, transfer_date, description, status, reversal_of_id, created_at FROM transfer WHERE user_id = ? ORDER BY transfer_date, id', $u),
+            'recurrence_rules' => $this->rows('SELECT id, account_id, category_id, type, amount, currency, description, frequency, interval_count, day_of_month, start_date, end_date, next_occurrence_date, status, created_at FROM recurrence_rule WHERE user_id = ? ORDER BY start_date, id', $u),
         ];
     }
 

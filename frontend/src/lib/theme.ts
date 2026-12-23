@@ -17,7 +17,8 @@ export function useTheme() {
 /** O script no index.html lê a mesma chave, para aplicar o tema antes de a app arrancar. */
 export const THEME_KEY = 'theme'
 
+/** Sem escolha, o claro (Figma "Definições"). */
 export function storedTheme(): Theme {
   const stored = localStorage.getItem(THEME_KEY)
-  return THEMES.find((theme) => theme === stored) ?? 'system'
+  return THEMES.find((theme) => theme === stored) ?? 'light'
 }

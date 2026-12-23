@@ -1,0 +1,5 @@
+# A caixa de email da demonstração, com a palavra-passe do MAILPIT_UI_AUTH.
+mail.{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy mailpit:8025
+}

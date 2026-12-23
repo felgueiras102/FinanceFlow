@@ -39,7 +39,7 @@ final class SavingsGoalController extends AbstractController
 
     /** Sem os cancelados; ?includeCancelled=true inclui-os. Por ordem de criação. */
     #[Route('', methods: ['GET'], name: 'savings_goal_list')]
-    public function list(#[CurrentUser] User $user, #[MapQueryParameter] bool $includeCancelled = false): JsonResponse
+    public function list(#[CurrentUser] User $user, #[MapQueryParameter(validationFailedStatusCode: 422)] bool $includeCancelled = false): JsonResponse
     {
         return $this->json(array_map(SavingsGoalOutput::from(...), $this->goals->listFor($user, $includeCancelled)));
     }
@@ -59,7 +59,21 @@ final class SavingsGoalController extends AbstractController
     #[Route('/{id}', methods: ['PATCH'], requirements: ['id' => Requirement::UUID], name: 'savings_goal_update')]
     public function update(Uuid $id, Request $request, #[CurrentUser] User $user, #[MapRequestPayload] UpdateSavingsGoalInput $in): JsonResponse
     {
-        $goal = $this->get($id, $user);
+        // Connection::transactional, como no ContributeToGoal: um 404 ou 409 não pode fechar o EntityManager
+        $goal = $this->em->getConnection()->transactional(function () use ($id, $request, $user, $in): SavingsGoal {
+            // sem o bloqueio, uma contribuição ao mesmo tempo deixava o estado calculado com o total antigo
+            $goal = $this->goals->findOwnedForUpdate($id, $user) ?? throw new NotFoundHttpException('Savings goal not found.');
+            $this->applyChanges($goal, $request, $in);
+            $this->em->flush();
+
+            return $goal;
+        });
+
+        return $this->json(SavingsGoalDetailOutput::from($goal));
+    }
+
+    private function applyChanges(SavingsGoal $goal, Request $request, UpdateSavingsGoalInput $in): void
+    {
         // valida o montante antes de mexer no objetivo: se alguma regra falhar, nada é alterado
         $target = null === $in->targetAmount ? null : MoneyFactory::fromInput($in->targetAmount, $goal->getCurrency());
 
@@ -77,9 +91,6 @@ final class SavingsGoalController extends AbstractController
         } catch (GoalNotActive $e) {
             throw new ConflictHttpException($e->getMessage(), $e);
         }
-        $this->em->flush();
-
-        return $this->json(SavingsGoalDetailOutput::from($goal));
     }
 
     /** Cancela (idempotente). O objetivo e as contribuições ficam no histórico; o dinheiro reservado é libertado. */

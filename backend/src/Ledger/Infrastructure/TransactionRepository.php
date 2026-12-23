@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Ledger\Infrastructure;
 
-use App\Identity\Application\HasTransactionsQuery;
 use App\Identity\Domain\User;
 use App\Ledger\Application\Transaction\TransactionFilter;
 use App\Ledger\Domain\Category;
 use App\Ledger\Domain\Transaction;
+use App\Ledger\Domain\TransactionStatus;
 use App\Ledger\Domain\TransactionType;
 use App\Shared\Infrastructure\Doctrine\FindsOwned;
 use Brick\Math\BigDecimal;
@@ -21,7 +21,7 @@ use Doctrine\Persistence\ManagerRegistry;
 use Symfony\Bridge\Doctrine\Types\UuidType;
 
 /** @extends ServiceEntityRepository<Transaction> */
-final class TransactionRepository extends ServiceEntityRepository implements HasTransactionsQuery
+final class TransactionRepository extends ServiceEntityRepository
 {
     /** @use FindsOwned<Transaction> */
     use FindsOwned;
@@ -31,14 +31,6 @@ final class TransactionRepository extends ServiceEntityRepository implements Has
     public function __construct(ManagerRegistry $registry)
     {
         parent::__construct($registry, Transaction::class);
-    }
-
-    public function forUser(User $user): bool
-    {
-        return null !== $this->createQueryBuilder('t')->select('t.id')
-            ->andWhere('t.user = :user')->setParameter('user', $user->getId(), UuidType::NAME)
-            ->setMaxResults(1)
-            ->getQuery()->getOneOrNullResult();
     }
 
     /** @return Paginator<Transaction> */
@@ -66,12 +58,17 @@ final class TransactionRepository extends ServiceEntityRepository implements Has
      * Entradas − saídas de todas as transações do filtro (não só da página), com o sinal com que
      * mexem no saldo. Um estorno e a original anulam-se; as duas pernas de uma transferência
      * também, quando as duas contas entram no filtro. Ex.: "-412.30".
+     *
+     * Com filtro de tipo só uma das duas (original ou estorno) entrava, por isso ficam ambas de fora.
      */
     public function netOf(User $user, TransactionFilter $filter): string
     {
+        $qb = $this->filtered($user, $filter);
+        if ($filter->type) {
+            $qb->andWhere('t.status <> :reversed AND t.reversalOf IS NULL')->setParameter('reversed', TransactionStatus::REVERSED);
+        }
         /** @var numeric-string|null $sum */
-        $sum = $this->filtered($user, $filter)
-            ->select("SUM(CASE WHEN t.type IN ('INCOME', 'TRANSFER_IN') THEN t.amount ELSE -t.amount END)")
+        $sum = $qb->select("SUM(CASE WHEN t.type IN ('INCOME', 'TRANSFER_IN') THEN t.amount ELSE -t.amount END)")
             ->getQuery()->getSingleScalarResult();
 
         return (string) BigDecimal::of($sum ?? '0')->toScale(2, RoundingMode::HalfUp);

@@ -30,11 +30,11 @@ export function SessionsCard({ locale, timeZone }: Props) {
           const ending = end.isPending && end.variables === session.id
           return (
             <li key={session.id} className="flex items-center gap-3 py-3">
-              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
+              <span className="grid size-[2.125rem] shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
                 <Icon aria-hidden="true" className="size-4" />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{name}</p>
+                <p className="truncate text-[0.8125rem] font-medium">{name}</p>
                 <p className="text-xs text-muted-foreground">
                   {session.current
                     ? `Iniciada ${whenText(session.createdAt, locale, timeZone)}`
@@ -47,7 +47,7 @@ export function SessionsCard({ locale, timeZone }: Props) {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="text-primary"
+                  className="text-sm text-texto-destaque"
                   aria-label={`Terminar a sessão em ${name}`}
                   disabled={ending}
                   onClick={() => end.mutate(session.id)}

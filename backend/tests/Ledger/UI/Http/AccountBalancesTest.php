@@ -152,4 +152,47 @@ final class AccountBalancesTest extends LedgerTestCase
         self::assertEquals([$bobs => '5.00'], $this->listedBalances($client, $bob));
         $this->assertNotVisibleToOtherUser($client, 'GET', "/api/v1/accounts/$a?asOf=2026-01-10");
     }
+
+    public function testBalanceIsZeroBeforeTheAccountWasOpened(): void
+    {
+        $client = static::createClient();
+        $alice = $this->createUser();
+        $account = $this->createAccount($client, $alice, ['openingBalance' => '500.00', 'openingDate' => '2026-06-15']);
+
+        self::assertEquals([$account => '0.00'], $this->listedBalances($client, $alice, '?asOf=2026-06-14'));
+        self::assertEquals([$account => '500.00'], $this->listedBalances($client, $alice, '?asOf=2026-06-15'));
+        self::assertEquals([$account => '500.00'], $this->listedBalances($client, $alice));
+    }
+
+    public function testYearZeroAsOfReturns422(): void
+    {
+        $client = static::createClient();
+        $alice = $this->createUser();
+
+        $this->requestAs($client, $alice, 'GET', '/api/v1/accounts?asOf=0000-01-01');
+        self::assertResponseStatusCodeSame(422);
+        $this->requestAs($client, $alice, 'GET', '/api/v1/accounts?includeArchived=talvez');
+        self::assertResponseStatusCodeSame(422);
+    }
+
+    /** O saldo é o de hoje: uma despesa marcada para o futuro ainda não saiu da conta. */
+    public function testFutureTransactionsDoNotCountInTheCurrentBalance(): void
+    {
+        $client = static::createClient();
+        $alice = $this->createUser();
+        $account = $this->createAccount($client, $alice, ['openingBalance' => '500.00']);
+        $category = $this->createCategory($client, $alice, 'Casa');
+        $this->createExpense($client, $alice, $account, $category, ['amount' => '100.00', 'date' => '2026-02-01']);
+        $this->createExpense($client, $alice, $account, $category, ['amount' => '50.00', 'date' => '2099-01-01']);
+
+        self::assertEquals([$account => '400.00'], $this->listedBalances($client, $alice));
+        self::assertEquals([$account => '350.00'], $this->listedBalances($client, $alice, '?asOf=2099-01-01'));
+
+        $this->requestAs($client, $alice, 'GET', "/api/v1/accounts/$account");
+        $shown = self::json($client);
+        self::assertSame(['400.00', '400.00', 2, '2026-02-01'], [$shown['balance'], $shown['available'], $shown['transactionCount'], $shown['lastTransactionDate']]);
+
+        $this->requestAs($client, $alice, 'GET', '/api/v1/dashboard');
+        self::assertSame('400.00', self::json($client)['totalBalance']);
+    }
 }

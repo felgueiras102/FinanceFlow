@@ -1,11 +1,15 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { storedTheme, THEME_KEY, ThemeContext, type Theme } from './theme'
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setTheme] = useState<Theme>(storedTheme)
+  const [theme, setThemeState] = useState<Theme>(storedTheme)
+  // só se guarda o que foi escolhido, para o tema de origem poder mudar
+  const setTheme = useCallback((next: Theme) => {
+    localStorage.setItem(THEME_KEY, next)
+    setThemeState(next)
+  }, [])
 
   useEffect(() => {
-    localStorage.setItem(THEME_KEY, theme)
     const systemDark = window.matchMedia('(prefers-color-scheme: dark)')
     const apply = () =>
       document.documentElement.classList.toggle(

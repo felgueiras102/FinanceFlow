@@ -20,8 +20,8 @@ export function budgetTotals(budgets: Budget[], categories: Category[]) {
     limit: fromCents(limit),
     spent: fromCents(spent),
     available: fromCents(limit - spent),
-    /** Do total orçamentado, quanto já foi gasto. */
-    percent: limit > 0 ? Math.round((spent * 100) / limit) : 0,
+    /** Do total orçamentado, quanto já foi gasto. Arredondado para baixo, como a API. */
+    percent: limit > 0 ? Math.floor((spent * 100) / limit) : 0,
   }
 }
 

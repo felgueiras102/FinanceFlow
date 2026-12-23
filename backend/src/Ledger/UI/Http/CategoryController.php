@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Ledger\UI\Http;
 
+use App\Audit\Application\AuditLogger;
 use App\Identity\Domain\User;
 use App\Ledger\Application\Category\ArchiveCategory;
 use App\Ledger\Application\Category\ArchiveCategoryInput;
@@ -34,7 +35,7 @@ final class CategoryController extends AbstractController
     }
 
     #[Route('', methods: ['GET'], name: 'category_list')]
-    public function list(#[CurrentUser] User $user, #[MapQueryParameter] bool $includeArchived = false): JsonResponse
+    public function list(#[CurrentUser] User $user, #[MapQueryParameter(validationFailedStatusCode: 422)] bool $includeArchived = false): JsonResponse
     {
         return $this->json(array_map(CategoryOutput::from(...), $this->categories->listFor($user, $includeArchived)));
     }
@@ -81,6 +82,20 @@ final class CategoryController extends AbstractController
         $target = null === $in->reassignToCategoryId ? null : $this->get(Uuid::fromString($in->reassignToCategoryId), $user);
 
         return $this->json(['archived' => true, 'movedTransactions' => $archive($category, $target, $user)]);
+    }
+
+    #[Route('/{id}/unarchive', methods: ['POST'], requirements: ['id' => Requirement::UUID], name: 'category_unarchive')]
+    public function unarchive(Uuid $id, #[CurrentUser] User $user, AuditLogger $audit): JsonResponse
+    {
+        $category = $this->get($id, $user);
+        if ($category->isArchived()) {
+            $category->unarchive();
+            $this->assertNameFree($category, $user);   // o nome pode ter sido usado entretanto
+            $audit->record($user, 'category.unarchived', 'category', $category->getId());
+            $this->em->flush();
+        }
+
+        return $this->json(CategoryOutput::from($category));
     }
 
     /** Two active categories with the same name side by side cannot be told apart in the lists. */

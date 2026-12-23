@@ -4,6 +4,7 @@ import { Indicator } from '@/components/Indicator'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Notice } from '@/features/auth/Notice'
+import { inAccount } from './messages'
 import type { ImportBatch } from './types'
 
 type Props = { batch: ImportBatch; accountName: string }
@@ -13,6 +14,9 @@ const transactions = (n: number) =>
 
 /** O porquê das linhas que ficaram de fora: "3 duplicadas · 1 com erro". */
 function leftOutCaption({ duplicate, skipped, invalid }: ImportBatch['summary']) {
+  // só duplicadas: basta dizer porquê, o número já está em cima
+  if (duplicate > 0 && skipped + invalid === 0)
+    return duplicate === 1 ? 'já existia' : 'já existiam'
   const parts = [
     duplicate > 0 && `${duplicate} ${duplicate === 1 ? 'duplicada' : 'duplicadas'}`,
     skipped > 0 && `${skipped} por escolha tua`,
@@ -28,10 +32,10 @@ export function DoneStep({ batch, accountName }: Props) {
   return (
     <div className="space-y-4">
       <Card className="items-center gap-0 px-6 py-10 text-center">
-        <span className="flex size-12 items-center justify-center rounded-full bg-accent text-accent-foreground">
-          <Check aria-hidden="true" className="size-5" />
+        <span className="flex size-14 items-center justify-center rounded-full bg-sucesso-fundo text-sucesso-texto">
+          <Check aria-hidden="true" className="size-6" />
         </span>
-        <h2 className="mt-4 font-heading text-xl font-semibold">
+        <h2 className="mt-4 font-heading text-[1.625rem] leading-tight font-semibold">
           {transactions(summary.imported)}
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -42,7 +46,8 @@ export function DoneStep({ batch, accountName }: Props) {
             <Link to="/imports/new">Importar outro ficheiro</Link>
           </Button>
           <Button asChild>
-            <Link to={`/transactions?accountId=${batch.accountId}`}>Ver transações</Link>
+            {/* sem period=all, a lista abria só no mês atual e escondia as linhas dos outros */}
+            <Link to={`/transactions?accountId=${batch.accountId}&period=all`}>Ver transações</Link>
           </Button>
         </div>
       </Card>
@@ -55,7 +60,7 @@ export function DoneStep({ batch, accountName }: Props) {
         <Indicator
           label="Importadas"
           value={String(summary.imported)}
-          caption={`em ${accountName}`}
+          caption={inAccount(accountName)}
         />
         <Indicator label="Ignoradas" value={String(left)} caption={leftOutCaption(summary)} />
       </dl>

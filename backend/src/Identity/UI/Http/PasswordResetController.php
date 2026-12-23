@@ -10,7 +10,9 @@ use App\Identity\Application\ResetRequestInput;
 use App\Identity\Application\SessionRevoker;
 use App\Identity\Domain\User;
 use App\Identity\Domain\UserRepository;
+use App\Identity\Infrastructure\Doctrine\DoctrineResetPasswordRequestRepository;
 use App\Identity\Infrastructure\Mail\PasswordResetEmailSender;
+use App\Shared\Application\AfterResponse;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
@@ -31,24 +33,31 @@ final readonly class PasswordResetController
     ) {
     }
 
-    // Responde sempre 202, para não revelar se a conta existe.
+    // Responde sempre 202, e antes de procurar a conta: nem a resposta nem o tempo revelam se existe.
     #[Route('/api/v1/auth/password-reset/request', name: 'auth_password_reset_request', methods: ['POST'])]
     #[RateLimit('password_reset')]
     public function request(
         #[MapRequestPayload] ResetRequestInput $in,
         PasswordResetEmailSender $sender,
         LoggerInterface $logger,
+        AfterResponse $afterResponse,
     ): JsonResponse {
-        $response = new JsonResponse(null, 202);
-        $user = $this->users->findOneByEmail($in->email);
+        $afterResponse->run(fn () => $this->sendLink($in->email, $sender, $logger));
+
+        return new JsonResponse(null, 202);
+    }
+
+    private function sendLink(string $email, PasswordResetEmailSender $sender, LoggerInterface $logger): void
+    {
+        $user = $this->users->findOneByEmail($email);
         if (null === $user) {
-            return $response;
+            return;
         }
 
         try {
             $token = $this->resetHelper->generateResetToken($user)->getToken();
         } catch (ResetPasswordExceptionInterface) {
-            return $response;   // pedido repetido dentro do throttle_limit
+            return;   // pedido repetido dentro do throttle_limit
         }
 
         try {
@@ -58,8 +67,6 @@ final readonly class PasswordResetController
             $this->resetHelper->removeResetRequest($token);
             $logger->error('Password reset email could not be sent.', ['userId' => (string) $user->getId(), 'exception' => $e]);
         }
-
-        return $response;
     }
 
     #[Route('/api/v1/auth/password-reset/confirm', name: 'auth_password_reset_confirm', methods: ['POST'])]
@@ -67,17 +74,22 @@ final readonly class PasswordResetController
     public function confirm(
         #[MapRequestPayload] ResetConfirmInput $in,
         UserPasswordHasherInterface $hasher,
+        DoctrineResetPasswordRequestRepository $requests,
         SessionRevoker $sessions,
         AuditLogger $audit,
     ): JsonResponse {
         try {
             $user = $this->resetHelper->validateTokenAndFetchUser($in->token);
-            $this->resetHelper->removeResetRequest($in->token);   // uso único; remove todos os pedidos do utilizador
         } catch (ResetPasswordExceptionInterface $e) {
             throw new BadRequestHttpException('Invalid or expired token.', $e);
         }
+        if (!$requests->claim($in->token)) {
+            throw new BadRequestHttpException('Invalid or expired token.');   // outro pedido usou-o entretanto
+        }
+        $requests->removeRequests($user);   // os outros links do utilizador também deixam de servir
 
         $user->setPasswordHash($hasher->hashPassword($user, $in->password));
+        $user->markEmailVerified(new \DateTimeImmutable());   // o link chegou por email
         $audit->record($user, 'password.changed', 'user', $user->getId());
         $this->users->save($user);
         $sessions->revokeAllFor($user);

@@ -266,4 +266,21 @@ final class ListTransactionsTest extends LedgerTestCase
 
         self::assertResponseStatusCodeSame(401);
     }
+
+    /** A original e a compensatória têm tipos diferentes: com o filtro de tipo só uma delas entrava na soma. */
+    public function testNetIgnoresReversalsWhenFilteredByType(): void
+    {
+        $client = static::createClient();
+        $alice = $this->createUser();
+        $account = $this->createAccount($client, $alice);
+        $home = $this->createCategory($client, $alice, 'Casa');
+        $this->createExpense($client, $alice, $account, $home, ['amount' => '10.00']);
+        $reversed = $this->createExpense($client, $alice, $account, $home, ['amount' => '18.00']);
+        $this->requestAs($client, $alice, 'POST', "/api/v1/transactions/$reversed/reversal");
+        self::assertResponseStatusCodeSame(201);
+
+        self::assertSame('-10.00', $this->listAs($client, $alice)['net']);
+        self::assertSame('-10.00', $this->listAs($client, $alice, ['type' => 'EXPENSE'])['net']);
+        self::assertSame('0.00', $this->listAs($client, $alice, ['type' => 'INCOME'])['net']);
+    }
 }

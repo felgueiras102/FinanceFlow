@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueryClient } from '@tanstack/react-query'
 import { useForm, useWatch } from 'react-hook-form'
@@ -28,8 +29,10 @@ import type { SavingsGoal } from './types'
 
 type Props = {
   goal?: SavingsGoal
-  /** As contas ativas (useAccounts(false)), com o reservado e o disponível da #48. */
+  /** As contas ativas, com o reservado e o disponível da #48. */
   accounts: Account[]
+  /** Em vez do formulário, enquanto faltam as contas (ver o dataFallback). */
+  fallback?: ReactNode
   locale: string
   /** Hoje (YYYY-MM-DD) no fuso do utilizador: a data por defeito. */
   today: string
@@ -38,7 +41,13 @@ type Props = {
   onCloseAutoFocus?: (event: Event) => void
 }
 
-export function ContributeDialog({ open, onOpenChange, onCloseAutoFocus, ...props }: Props) {
+export function ContributeDialog({
+  open,
+  onOpenChange,
+  onCloseAutoFocus,
+  fallback,
+  ...props
+}: Props) {
   const { goal, locale } = props
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -53,13 +62,16 @@ export function ContributeDialog({ open, onOpenChange, onCloseAutoFocus, ...prop
           )}
         </DialogHeader>
         {/* Só é montado com o diálogo aberto, por isso cada abertura começa com os valores iniciais. */}
-        {goal && <ContributeForm {...props} goal={goal} onDone={() => onOpenChange(false)} />}
+        {goal &&
+          (fallback ?? (
+            <ContributeForm {...props} goal={goal} onDone={() => onOpenChange(false)} />
+          ))}
       </DialogContent>
     </Dialog>
   )
 }
 
-type FormProps = Omit<Props, 'open' | 'onOpenChange' | 'onCloseAutoFocus' | 'goal'> & {
+type FormProps = Omit<Props, 'open' | 'onOpenChange' | 'onCloseAutoFocus' | 'fallback' | 'goal'> & {
   goal: SavingsGoal
   onDone: () => void
 }

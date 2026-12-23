@@ -16,34 +16,43 @@ type Props = {
   locale: string
   /** YYYY-MM-DD no fuso do utilizador: trocar de unidade vai para o mês, trimestre ou ano de hoje. */
   today: string
+  /** Só o botão, com o nome curto; a unidade escolhe-se lá dentro (telemóvel e tablet). */
+  compact?: boolean
 }
 
 /**
  * Mês, Trimestre ou Ano, e qual (Figma "Seletor de período"). Com datas escritas à mão no
  * endereço, nenhuma unidade fica marcada e o botão mostra as datas.
  */
-export function PeriodSelector({ value, onChange, locale, today }: Props) {
+export function PeriodSelector({ value, onChange, locale, today, compact = false }: Props) {
   const unit = unitOf(value)
   const title = periodTitle(value, locale)
+  // "Março" em vez de "Março 2026", quando o ano é o de hoje
+  const year = ` ${today.slice(0, 4)}`
+  const shortTitle = unit && title.endsWith(year) ? title.slice(0, -year.length) : title
+  const units = (
+    <SegmentedRadio
+      label="Período"
+      size="sm"
+      options={UNITS}
+      value={unit}
+      onValueChange={(next) => onChange(currentPeriod(next, today))}
+    />
+  )
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <SegmentedRadio
-        label="Período"
-        size="sm"
-        options={UNITS}
-        value={unit}
-        onValueChange={(next) => onChange(currentPeriod(next, today))}
-      />
+      {!compact && units}
       <Popover>
         <PopoverTrigger asChild>
           <Button variant="outline" className="px-3 font-medium" aria-label={`Período: ${title}`}>
             <CalendarDays aria-hidden="true" className="text-muted-foreground" />
-            {title}
+            {compact ? shortTitle : title}
             <ChevronDown aria-hidden="true" className="text-muted-foreground" />
           </Button>
         </PopoverTrigger>
         <PopoverContent align="end" aria-label="Escolher período" className="w-64 p-3">
+          {compact && units}
           {unit ? (
             <div className="flex items-center justify-between gap-2">
               <Button

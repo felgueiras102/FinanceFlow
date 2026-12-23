@@ -37,4 +37,11 @@ final class BudgetProgressTest extends TestCase
         $this->expectException(\Brick\Money\Exception\MoneyMismatchException::class);
         BudgetProgress::of(Money::of('10.00', 'EUR'), Money::of('1.00', 'USD'));
     }
+
+    public function testPercentNeverOverflows(): void
+    {
+        $progress = BudgetProgress::of(Money::of('0.01', 'EUR'), Money::of('999999999999999', 'EUR'));
+
+        self::assertSame(999999, $progress->percent);
+    }
 }

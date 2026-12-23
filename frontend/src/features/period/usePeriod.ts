@@ -1,24 +1,29 @@
 import { useSearchParams } from 'react-router'
 import { useSession } from '@/features/auth/useSession'
 import { today as todayIn } from '@/lib/format'
+import { dateParam } from '@/lib/search-params'
 import { currentPeriod, type Period } from './period'
 
-/** Uma data válida YYYY-MM-DD; qualquer outra coisa escrita à mão no endereço é ignorada. */
-const date = (value: string | null) =>
-  value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) ? value : undefined
+/** Os limites dos relatórios na API (PeriodRules): desde 1900 e menos de 5 anos seguidos. */
+const EARLIEST = '1900-01-01'
+const MAX_YEARS = 5
+
+function accepted({ from, to }: Period) {
+  const limit = String(Number(from.slice(0, 4)) + MAX_YEARS).padStart(4, '0') + from.slice(4)
+  return from >= EARLIEST && to < limit
+}
 
 /**
  * O período vive no endereço (`?from=&to=`, as mesmas chaves das Transações): recarregar,
- * partilhar ou mudar de página mantém-no. Sem as duas datas, é o mês atual no fuso do utilizador.
+ * partilhar ou mudar de página mantém-no. Sem as duas datas, ou com um período que a API recusa, é o mês atual no fuso do utilizador.
  */
 export function usePeriod(): [Period, (period: Period) => void] {
   const [params, setParams] = useSearchParams()
   const { data: me } = useSession()
-  const [from, to] = [date(params.get('from')), date(params.get('to'))]
+  const [from, to] = [dateParam(params.get('from')), dateParam(params.get('to'))]
 
-  let period: Period
-  if (from && to) period = from <= to ? { from, to } : { from: to, to: from }
-  else period = currentPeriod('month', todayIn(me?.timezone))
+  const asked = from && to ? (from <= to ? { from, to } : { from: to, to: from }) : null
+  const period = asked && accepted(asked) ? asked : currentPeriod('month', todayIn(me?.timezone))
 
   const setPeriod = (next: Period) =>
     setParams((prev) => {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Ledger\Application\Transaction;
 
+use App\Audit\Application\AuditLogger;
 use App\Identity\Application\UserClock;
 use App\Identity\Domain\User;
 use App\Ledger\Domain\Transaction;
@@ -17,7 +18,7 @@ use Symfony\Component\Uid\Uuid;
 
 final readonly class ReverseTransaction
 {
-    public function __construct(private TransactionRepository $transactions, private EntityManagerInterface $em, private UserClock $clock)
+    public function __construct(private TransactionRepository $transactions, private EntityManagerInterface $em, private UserClock $clock, private AuditLogger $audit)
     {
     }
 
@@ -30,11 +31,12 @@ final readonly class ReverseTransaction
         $today = $this->clock->today($user);
 
         try {
-            return $this->em->wrapInTransaction(function () use ($original, $today): Transaction {
+            return $this->em->wrapInTransaction(function () use ($original, $user, $today): Transaction {
                 // espera por estornos e edições em curso e relê a linha já com o resultado deles
                 $this->em->refresh($original, LockMode::PESSIMISTIC_WRITE);
                 $reversal = $original->reverse($today);
                 $this->em->persist($reversal);
+                $this->audit->record($user, 'transaction.reversed', 'transaction', $original->getId(), ['reversalId' => (string) $reversal->getId()]);
 
                 return $reversal;
             });

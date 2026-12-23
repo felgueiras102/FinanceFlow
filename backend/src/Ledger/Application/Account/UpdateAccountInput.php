@@ -22,6 +22,10 @@ final readonly class UpdateAccountInput
         #[Assert\Iban(message: 'This IBAN is not valid.')] public ?string $iban = null,
         /** Só nos cartões: os 4 últimos dígitos, nunca o número completo. */
         #[Assert\Regex('/^(\d{4})?$/D', message: 'Use the last 4 digits of the card.')] public ?string $cardLastDigits = null,
+        // Só existem para serem rejeitados: sem estas propriedades, os campos seriam ignorados em silêncio.
+        #[Assert\IsNull(message: 'This field cannot be changed.')] public mixed $openingBalance = null,
+        #[Assert\IsNull(message: 'This field cannot be changed.')] public mixed $openingDate = null,
+        #[Assert\IsNull(message: 'This field cannot be changed.')] public mixed $currency = null,
     ) {
     }
 

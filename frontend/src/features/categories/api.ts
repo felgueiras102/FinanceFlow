@@ -1,6 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { apiFetch } from '@/lib/api'
+import { apiFetch, type Problem } from '@/lib/api'
 import type { Category } from './tree'
 
 type CreateCategoryBody = Pick<Category, 'name' | 'kind' | 'parentId'>
@@ -15,35 +15,69 @@ export function useCategories(includeArchived = false) {
   })
 }
 
-function useOnCategorySaved(message: string) {
-  const qc = useQueryClient()
-  return () => {
-    toast.success(message)
-    void qc.invalidateQueries({ queryKey: ['categories'] })
-  }
+/** Onde aparecem o nome de uma categoria, a mãe dela e o que lhe pertence. */
+const CATEGORY_KEYS = [
+  'categories',
+  'transactions',
+  'budgets',
+  'dashboard',
+  'reports',
+  'recurrence-rules',
+]
+
+const invalidateCategories = (qc: QueryClient) => {
+  for (const key of CATEGORY_KEYS) void qc.invalidateQueries({ queryKey: [key] })
 }
 
 export function useCreateCategory() {
-  const onSuccess = useOnCategorySaved('Categoria criada')
+  const qc = useQueryClient()
   return useMutation({
     mutationFn: (body: CreateCategoryBody) =>
       apiFetch<Category>('/categories', { method: 'POST', body: JSON.stringify(body) }),
-    onSuccess,
+    onSuccess: () => {
+      toast.success('Categoria criada.')
+      // uma categoria nova ainda não tem nada
+      void qc.invalidateQueries({ queryKey: ['categories'] })
+    },
   })
 }
 
 export function useUpdateCategory() {
-  const onSuccess = useOnCategorySaved('Categoria atualizada')
+  const qc = useQueryClient()
   return useMutation({
     mutationFn: ({ id, ...body }: UpdateCategoryBody) =>
       apiFetch<Category>(`/categories/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
-    onSuccess,
+    onSuccess: () => {
+      toast.success('Categoria atualizada.')
+      invalidateCategories(qc)
+    },
   })
 }
 
 const archivedMessage = (moved: number) => {
-  if (moved === 0) return 'Categoria arquivada'
-  return `Categoria arquivada; ${moved} ${moved === 1 ? 'transação movida' : 'transações movidas'}`
+  if (moved === 0) return 'Categoria arquivada.'
+  return `Categoria arquivada; ${moved} ${moved === 1 ? 'transação movida' : 'transações movidas'}.`
+}
+
+const unarchiveError = (problem: Problem) => {
+  if (problem.code === 'CATEGORY_NAME_TAKEN') {
+    return 'Já existe uma categoria com este nome. Muda o nome de uma delas e tenta de novo.'
+  }
+  if (problem.detail === 'Parent is archived.') return 'Reativa primeiro a categoria-mãe.'
+  return 'Não foi possível reativar a categoria. Tenta novamente.'
+}
+
+export function useUnarchiveCategory() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) =>
+      apiFetch<Category>(`/categories/${id}/unarchive`, { method: 'POST' }),
+    onSuccess: () => {
+      toast.success('Categoria reativada.')
+      invalidateCategories(qc)
+    },
+    onError: (e) => toast.error(unarchiveError(e.problem)),
+  })
 }
 
 /** O erro é mostrado por quem chama, dentro do diálogo. */
@@ -57,10 +91,8 @@ export function useArchiveCategory() {
       }),
     onSuccess: ({ movedTransactions }) => {
       toast.success(archivedMessage(movedTransactions))
-      // As transações podem ter mudado de categoria, e com elas os orçamentos e os relatórios.
-      for (const key of ['categories', 'transactions', 'budgets', 'dashboard', 'reports']) {
-        void qc.invalidateQueries({ queryKey: [key] })
-      }
+      // as transações e as recorrências podem ter mudado de categoria
+      invalidateCategories(qc)
     },
   })
 }

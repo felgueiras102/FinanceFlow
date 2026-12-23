@@ -10,11 +10,12 @@ use App\Ledger\Application\Account\AccountOutput;
 use App\Ledger\Application\Account\CreateAccount;
 use App\Ledger\Application\Account\CreateAccountInput;
 use App\Ledger\Application\Account\UpdateAccountInput;
+use App\Ledger\Application\Recurrence\PauseRules;
 use App\Ledger\Domain\Account;
 use App\Ledger\Domain\AccountType;
 use App\Ledger\Infrastructure\AccountBalances;
 use App\Ledger\Infrastructure\AccountRepository;
-use App\Ledger\Infrastructure\AccountSummary;
+use App\Shared\Domain\Money\MoneyFactory;
 use Brick\Money\Money;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -45,7 +46,7 @@ final class AccountController extends AbstractController
     #[Route('', methods: ['GET'], name: 'account_list')]
     public function list(
         #[CurrentUser] User $user,
-        #[MapQueryParameter] bool $includeArchived = false,
+        #[MapQueryParameter(validationFailedStatusCode: 422)] bool $includeArchived = false,
         #[MapQueryParameter] ?string $asOf = null,
     ): JsonResponse {
         // duas queries fixas para todas as contas: saldos e alocações
@@ -63,8 +64,7 @@ final class AccountController extends AbstractController
     {
         $account = $create($user, $in);
 
-        // uma conta nova ainda não tem transações
-        return $this->json(AccountOutput::from($account, new AccountSummary($account->getOpeningBalance(), 0)), 201);
+        return $this->json($this->output($account), 201);
     }
 
     #[Route('/{id}', methods: ['GET'], requirements: ['id' => Requirement::UUID], name: 'account_show')]
@@ -88,7 +88,7 @@ final class AccountController extends AbstractController
             $account->changeType(AccountType::from($in->type));
         }
         if (null !== $in->creditLimit) {
-            $account->changeCreditLimit('' === $in->creditLimit ? null : Money::of($in->creditLimit, $account->getCurrency()));
+            $account->changeCreditLimit('' === $in->creditLimit ? null : MoneyFactory::fromInput($in->creditLimit, $account->getCurrency()));
         }
         if (null !== $in->institution || null !== $in->iban || null !== $in->cardLastDigits) {
             $account->changeBankDetails($in->institution ?? $account->getInstitution(), $in->iban ?? $account->getIban(),
@@ -100,9 +100,21 @@ final class AccountController extends AbstractController
     }
 
     #[Route('/{id}/archive', methods: ['POST'], requirements: ['id' => Requirement::UUID], name: 'account_archive')]
-    public function archive(Uuid $id, #[CurrentUser] User $user): JsonResponse
+    public function archive(Uuid $id, #[CurrentUser] User $user, PauseRules $pauseRules): JsonResponse
     {
-        $this->get($id, $user)->archive();
+        $account = $this->get($id, $user);
+        $account->archive();
+        $pauseRules->forAccount($account);
+        $this->em->flush();
+
+        return new JsonResponse(null, 204);
+    }
+
+    /** As recorrências que ficaram em pausa não se retomam sozinhas: o utilizador escolhe quais. */
+    #[Route('/{id}/unarchive', methods: ['POST'], requirements: ['id' => Requirement::UUID], name: 'account_unarchive')]
+    public function unarchive(Uuid $id, #[CurrentUser] User $user): JsonResponse
+    {
+        $this->get($id, $user)->unarchive();
         $this->em->flush();
 
         return new JsonResponse(null, 204);
@@ -134,7 +146,7 @@ final class AccountController extends AbstractController
             return null;
         }
         $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $asOf);
-        if (false === $date || $date->format('Y-m-d') !== $asOf) {
+        if (false === $date || $date->format('Y-m-d') !== $asOf || str_starts_with($asOf, '0000')) {   // o Postgres não tem ano 0
             throw new UnprocessableEntityHttpException('asOf must be a date in YYYY-MM-DD format.');
         }
 

@@ -4,18 +4,20 @@ declare(strict_types=1);
 
 namespace App\Tests\Identity\UI\Http;
 
+use App\Tests\Support\RegistersUsers;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 final class LoginLogoutTest extends WebTestCase
 {
+    use RegistersUsers;
+
     private const PASSWORD = 'Teste-Segura-123!';
 
     private static function registerUser(KernelBrowser $client): string
     {
         $email = 'login-'.bin2hex(random_bytes(4)).'@example.test';
-        $client->jsonRequest('POST', '/api/v1/auth/register', ['email' => $email, 'password' => self::PASSWORD]);
-        self::assertResponseStatusCodeSame(201);
+        self::registerVerified($client, $email, self::PASSWORD);
 
         return $email;
     }

@@ -35,17 +35,19 @@ export async function csrf(page: Page): Promise<string> {
   return (await (await page.request.get('/api/v1/auth/csrf')).json()).token
 }
 
-/** Regista e inicia sessão pela API (rápido). Com `verified`, também confirma o email. */
-export async function newUser(page: Page, { verified = false } = {}) {
+/** Regista, confirma o email (sem isso o login é recusado) e inicia sessão, tudo pela API (rápido). */
+export async function newUser(page: Page) {
   const email = uniqueEmail()
   const register = await page.request.post('/api/v1/auth/register', {
     data: { email, password: PASSWORD, timezone: 'Europe/Lisbon', locale: 'pt-PT' },
   })
-  expect(register.status(), await register.text()).toBe(201)
-  if (verified) {
-    await page.goto(await getVerificationLink(page.request, email))
-    await expect(page.getByRole('heading', { name: 'Email confirmado' })).toBeVisible()
-  }
+  expect(register.status(), await register.text()).toBe(202)
+  const link = new URL(await getVerificationLink(page.request, email))
+  const verify = await page.request.post('/api/v1/auth/verify-email', {
+    headers: { 'X-CSRF-Token': await csrf(page) },
+    data: { query: link.search.slice(1) },
+  })
+  expect(verify.status(), await verify.text()).toBe(204)
   const login = await page.request.post('/api/v1/auth/login', {
     data: { email, password: PASSWORD },
   })

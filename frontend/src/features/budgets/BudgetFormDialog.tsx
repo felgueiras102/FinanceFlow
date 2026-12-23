@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm, useWatch } from 'react-hook-form'
 import { LockedField } from '@/components/LockedField'
@@ -28,6 +29,7 @@ import { Notice } from '@/features/auth/Notice'
 import { applyApiErrors } from '@/features/auth/apply-api-errors'
 import { CategoryOptions } from '@/features/categories/CategoryOptions'
 import type { Category } from '@/features/categories/tree'
+import { toCents } from '@/features/transfers/types'
 import { apiAmount } from '@/lib/amount-field'
 import { ApiError } from '@/lib/api'
 import { amountExample, amountInput, currencySymbol, money, parseAmount } from '@/lib/format'
@@ -46,6 +48,8 @@ type Props = {
   /** Os orçamentos do mês: as categorias que já têm um não aparecem na lista. */
   budgets: Budget[]
   categories: Category[]
+  /** Em vez do formulário de criação, enquanto faltam as categorias (ver o dataFallback). */
+  fallback?: ReactNode
   locale: string
   currency: string
   open: boolean
@@ -53,7 +57,13 @@ type Props = {
   onCloseAutoFocus?: (event: Event) => void
 }
 
-export function BudgetFormDialog({ open, onOpenChange, onCloseAutoFocus, ...props }: Props) {
+export function BudgetFormDialog({
+  open,
+  onOpenChange,
+  onCloseAutoFocus,
+  fallback,
+  ...props
+}: Props) {
   const { budget, month, locale } = props
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -65,7 +75,8 @@ export function BudgetFormDialog({ open, onOpenChange, onCloseAutoFocus, ...prop
           <DialogDescription>{monthLabel(budget?.month ?? month, locale, true)}</DialogDescription>
         </DialogHeader>
         {/* Só é montado com o diálogo aberto, por isso cada abertura começa com os valores iniciais. */}
-        <BudgetForm {...props} onDone={() => onOpenChange(false)} />
+        {/* Ao editar, a categoria não muda: não são precisas as outras. */}
+        {(!budget && fallback) || <BudgetForm {...props} onDone={() => onOpenChange(false)} />}
       </DialogContent>
     </Dialog>
   )
@@ -79,12 +90,12 @@ function previewWith(budget: Budget, limit: string | null): Budget | null {
     ...budget,
     limit,
     remaining: remaining.toFixed(2),
-    // como a API: arredondado ao inteiro
-    percent: Math.round((Number(budget.spent) * 100) / Number(limit)),
+    // como a API: arredondado para baixo, em cêntimos inteiros
+    percent: Math.floor((toCents(budget.spent) * 100) / toCents(limit)),
   }
 }
 
-type FormProps = Omit<Props, 'open' | 'onOpenChange' | 'onCloseAutoFocus'> & {
+type FormProps = Omit<Props, 'open' | 'onOpenChange' | 'onCloseAutoFocus' | 'fallback'> & {
   onDone: () => void
 }
 

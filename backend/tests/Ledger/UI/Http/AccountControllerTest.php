@@ -257,4 +257,35 @@ final class AccountControllerTest extends IsolationTestCase
 
         self::assertResponseStatusCodeSame(401);
     }
+
+    /** Eram ignorados em silêncio: quem os enviava ficava a pensar que tinham mudado. */
+    public function testFieldsFixedAtCreationAreRejectedOnUpdate(): void
+    {
+        $client = static::createClient();
+        $alice = $this->createUser();
+        $id = $this->createAccount($client, $alice);
+
+        foreach (['openingBalance' => '5.00', 'openingDate' => '2026-02-01', 'currency' => 'USD'] as $field => $value) {
+            $this->requestAs($client, $alice, 'PATCH', "/api/v1/accounts/$id", [$field => $value]);
+            self::assertResponseStatusCodeSame(422, $field);
+            self::assertArrayHasKey($field, (array) self::json($client)['errors']);
+        }
+    }
+
+    public function testUnarchiveMakesTheAccountUsableAgain(): void
+    {
+        $client = static::createClient();
+        $alice = $this->createUser();
+        $account = $this->createAccount($client, $alice);
+        $this->requestAs($client, $alice, 'POST', "/api/v1/accounts/$account/archive");
+
+        foreach ([1, 2] as $_) {   // idempotente
+            $this->requestAs($client, $alice, 'POST', "/api/v1/accounts/$account/unarchive");
+            self::assertResponseStatusCodeSame(204);
+        }
+
+        $this->requestAs($client, $alice, 'GET', "/api/v1/accounts/$account");
+        $shown = self::json($client);
+        self::assertSame([false, null], [$shown['archived'], $shown['archivedAt']]);
+    }
 }

@@ -57,7 +57,7 @@ const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1
 /** "1.º trimestre" */
 const quarterName = (period: Period) => `${Math.floor(parts(period.from)[1] / 3) + 1}.º trimestre`
 
-/** "Março 2026", "1.º trimestre 2026" ou "2026"; com datas à mão, "01–15 mar 2026". */
+/** "Março 2026", "1.º trimestre 2026" ou "2026"; com datas à mão, "1–15 mar 2026". */
 export function periodTitle(period: Period, locale: string) {
   const year = period.from.slice(0, 4)
   switch (unitOf(period)) {
@@ -85,6 +85,16 @@ export function periodPhrase(period: Period, locale: string) {
     default:
       return periodLabel(period, locale)
   }
+}
+
+/**
+ * Os `n` meses que acabam em `end`, para usar numa frase: "últimos 12 meses" se acabam no mês atual,
+ * senão "12 meses até março de 2026". Um só mês é dito pelo nome: "março de 2026".
+ */
+export function trailingMonths(n: number, end: string, today: string, locale: string) {
+  const month = `${monthName(end, locale, 'long')} de ${end.slice(0, 4)}`
+  if (n === 1) return month
+  return end.slice(0, 7) === today.slice(0, 7) ? `últimos ${n} meses` : `${n} meses até ${month}`
 }
 
 /** "mês", "trimestre", "ano" ou "período", como em "Receitas do mês". */

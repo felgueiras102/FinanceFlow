@@ -1,9 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useForm, useWatch, type Control } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useQueryClient } from '@tanstack/react-query'
-import { Link } from 'react-router'
-import { apiFetch, ApiError } from '@/lib/api'
+import { useMutation } from '@tanstack/react-query'
+import { apiFetch, ApiError, waitText } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { SelectItem } from '@/components/ui/select'
 import { SelectField } from '@/components/SelectField'
@@ -15,7 +14,13 @@ import { PasswordStrength } from './PasswordStrength'
 import { TextField } from '@/components/TextField'
 import { applyApiErrors } from './apply-api-errors'
 import { registerSchema, type RegisterValues } from './schemas'
-import { startSession } from './useSession'
+
+/**
+ * O idioma do browser, só se for simples ("pt", "pt-PT", "es-419"). A API recusa os outros
+ * ("C", "pt-PT-u-hc-h12"), e o campo não aparece na página: não havia como o corrigir.
+ */
+const browserLocale = () =>
+  /^[a-z]{2,3}(-([a-z]{2}|\d{3}))?$/i.test(navigator.language) ? navigator.language : 'pt-PT'
 
 /**
  * A força da palavra-passe, a cada tecla. Num componente à parte: assim só ele se volta a desenhar,
@@ -25,9 +30,49 @@ function WatchedStrength({ control }: { control: Control<RegisterValues> }) {
   return <PasswordStrength password={useWatch({ control, name: 'password' })} />
 }
 
+const register = (values: RegisterValues) =>
+  apiFetch<unknown>('/auth/register', { method: 'POST', body: JSON.stringify(values) })
+
+/**
+ * Depois do registo. A API responde o mesmo a um email novo e a um que já tem conta: só o email
+ * recebido o diz. Registar outra vez os mesmos dados volta a enviar o link.
+ */
+function CheckYourEmail({ values }: { values: RegisterValues }) {
+  const resend = useMutation({ mutationFn: () => register(values) })
+  const error = resend.error
+
+  return (
+    <AuthLayout
+      title="Confirma o teu email"
+      description={`Enviámos um email para ${values.email}. Abre o link que lá está para poderes entrar.`}
+    >
+      <Notice tone="info">
+        O link serve durante 1 hora. Se não o vires, procura também no spam.
+      </Notice>
+      {error && (
+        <Notice tone="error">
+          {error.problem.status === 429
+            ? `Já pediste vários emails. ${waitText(error.retryAfter)}`
+            : 'Não foi possível enviar o email. Tenta de novo.'}
+        </Notice>
+      )}
+      <Button
+        variant="outline"
+        className="w-full"
+        disabled={resend.isPending || resend.isSuccess}
+        onClick={() => resend.mutate()}
+      >
+        {resend.isSuccess ? 'Email enviado' : 'Enviar outra vez'}
+      </Button>
+      <p className="text-center text-[0.8125rem] text-muted-foreground">
+        Já confirmaste? <AuthLink to="/login">Entrar</AuthLink>
+      </p>
+    </AuthLayout>
+  )
+}
+
 export function RegisterPage() {
-  const [registeredEmail, setRegisteredEmail] = useState<string | null>(null)
-  const qc = useQueryClient()
+  const [registered, setRegistered] = useState<RegisterValues | null>(null)
   const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone
   // os ~400 itens criados uma vez: a página volta a desenhar-se a cada tecla da palavra-passe
   const zoneItems = useMemo(
@@ -46,23 +91,17 @@ export function RegisterPage() {
       email: '',
       password: '',
       timezone: browserZone,
-      locale: navigator.language,
+      locale: browserLocale(),
     },
   })
 
   const onSubmit = form.handleSubmit(async (values) => {
     try {
-      await apiFetch('/auth/register', { method: 'POST', body: JSON.stringify(values) })
-      // a API já abriu a sessão: falta o token CSRF novo e o utilizador em cache
-      await startSession(qc).catch(() => {
-        /* se falhar, o painel pede o login */
-      })
-      setRegisteredEmail(values.email)
+      await register(values)
+      setRegistered(values)
     } catch (e) {
       const status = e instanceof ApiError ? e.problem.status : null
-      if (status === 409) {
-        form.setError('email', { message: 'Já existe uma conta com este email.' })
-      } else if (status === 429) {
+      if (status === 429) {
         form.setError('root', { message: 'Demasiados pedidos. Tenta novamente mais tarde.' })
       } else {
         applyApiErrors(form, e)
@@ -70,24 +109,7 @@ export function RegisterPage() {
     }
   })
 
-  if (registeredEmail) {
-    return (
-      <AuthLayout
-        title="Confirma o teu email"
-        description={`Enviámos um link para ${registeredEmail}. Abre-o para confirmares que o email é teu.`}
-      >
-        <Notice tone="info">
-          Já podes usar a FinanceFlow. Só precisas do email confirmado para importar extratos e
-          exportar dados.
-        </Notice>
-        <Button asChild className="w-full">
-          <Link to="/" replace>
-            Continuar para o painel
-          </Link>
-        </Button>
-      </AuthLayout>
-    )
-  }
+  if (registered) return <CheckYourEmail values={registered} />
 
   const { root, locale, ...fieldErrors } = form.formState.errors
   // O locale não tem campo, por isso o erro dele aparece no aviso geral.
@@ -101,13 +123,17 @@ export function RegisterPage() {
     >
       <form onSubmit={onSubmit} noValidate className="space-y-4">
         {formError ? (
-          <Notice tone="error">{formError}</Notice>
+          <Notice tone="error">
+            <span className="font-medium">{formError}</span>
+          </Notice>
         ) : (
           invalidFields > 0 && (
             <Notice tone="error">
-              {invalidFields === 1
-                ? 'Corrige o campo assinalado.'
-                : `Corrige os ${invalidFields} campos assinalados.`}
+              <span className="font-medium">
+                {invalidFields === 1
+                  ? 'Corrige o campo assinalado.'
+                  : `Corrige os ${invalidFields} campos assinalados.`}
+              </span>
             </Notice>
           )
         )}

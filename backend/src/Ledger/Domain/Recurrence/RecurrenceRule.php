@@ -108,6 +108,12 @@ class RecurrenceRule implements UserOwned
         if (RecurrenceStatus::PAUSED !== $this->status) {
             throw new InvalidRecurrenceTransition('Only paused rules can be resumed.');
         }
+        if ($this->account->isArchived()) {
+            throw new \DomainException('Account is archived.');
+        }
+        if ($this->category->isArchived()) {
+            throw new \DomainException('Category is archived.');
+        }
         $this->status = RecurrenceStatus::ACTIVE;
         $this->moveTo($calc->firstOnOrAfter($this->schedule(), $today));
     }

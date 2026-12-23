@@ -82,7 +82,9 @@ let accounts: Account[]
 /** API em memória: guarda as alterações para a lista seguinte já as trazer. */
 function fakeApi(path: string, init: RequestInit = {}): unknown {
   if (path === '/me') return { timezone: 'Europe/Lisbon', locale: 'pt-PT', baseCurrency: 'EUR' }
-  if (path === '/accounts?includeArchived=false') return accounts
+  if (path.startsWith('/accounts?')) {
+    return path.endsWith('=true') ? accounts : accounts.filter((a) => !a.archived)
+  }
   if (!init.method && path === '/savings-goals') return goals
   const body = init.body ? JSON.parse(init.body as string) : {}
   const id = path.split('/')[2]
@@ -323,4 +325,38 @@ test('recovers from an error', async () => {
   vi.mocked(apiFetch).mockImplementation(async (path, init) => fakeApi(path, init) as never)
   await userEvent.click(retry)
   expect(await screen.findAllByRole('listitem')).toHaveLength(4)
+})
+
+test('the reserved total also counts archived accounts, but contributing does not offer them', async () => {
+  accounts = accounts.map((a) => (a.id === 'a-cart' ? { ...a, archived: true } : a))
+  renderPage()
+  expect(
+    await screen.findByText('4 objetivos · 4 900,00 € reservados nas tuas contas'),
+  ).toBeInTheDocument()
+
+  await userEvent.click(screen.getByRole('button', { name: 'Contribuir para Fundo de emergência' }))
+  await userEvent.click(await screen.findByRole('combobox', { name: 'Conta' }))
+  const options = await screen.findAllByRole('option')
+  expect(options.map((option) => option.textContent)).toEqual(['Poupança', 'Conta à ordem'])
+})
+
+test('if the accounts failed, there is no total of zero and contributing waits for them', async () => {
+  vi.mocked(apiFetch).mockImplementation(async (path, init) => {
+    if (path.startsWith('/accounts')) throw new ApiError({ title: 'Error', status: 500 })
+    return fakeApi(path, init) as never
+  })
+  renderPage()
+  expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar as contas')
+  expect(screen.getByText('4 objetivos')).toBeInTheDocument()
+  expect(screen.queryByText(/reservados nas tuas contas/)).toBeNull()
+
+  await userEvent.click(screen.getByRole('button', { name: 'Contribuir para Fundo de emergência' }))
+  const dialog = within(await screen.findByRole('dialog', { name: 'Contribuir' }))
+  expect(dialog.getByRole('alert')).toBeInTheDocument()
+  expect(dialog.queryByText(/Precisas de uma conta ativa/)).toBeNull()
+
+  vi.mocked(apiFetch).mockImplementation(async (path, init) => fakeApi(path, init) as never)
+  await userEvent.click(dialog.getByRole('button', { name: 'Tentar de novo' }))
+  // a conta com mais dinheiro livre vem escolhida, como quando as contas já lá estavam
+  expect(await dialog.findByRole('combobox', { name: 'Conta' })).toHaveTextContent('Conta à ordem')
 })

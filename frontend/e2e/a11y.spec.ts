@@ -3,20 +3,14 @@ import { test, expect, type Page } from '@playwright/test'
 import { createAccount, csrf, newUser } from './helpers.ts'
 
 const PUBLIC = ['/login', '/register', '/forgot-password']
+/**
+ * Em grupos, e não num só teste: o axe demora 2 a 3 s por página, e as 13 juntas passavam os 30 s
+ * de limite. Um teste por página criava um utilizador para cada uma (o registo tem limite por IP).
+ */
 const PRIVATE = [
-  '/',
-  '/transactions',
-  '/accounts',
-  '/transfers',
-  '/budgets',
-  '/recurrences',
-  '/goals',
-  '/reports',
-  '/imports',
-  '/imports/new',
-  '/settings',
-  '/profile',
-  '/pagina-que-nao-existe',
+  ['/', '/transactions', '/accounts', '/transfers'],
+  ['/budgets', '/recurrences', '/goals', '/reports'],
+  ['/imports', '/imports/new', '/settings', '/profile', '/pagina-que-nao-existe'],
 ]
 
 /** As regras WCAG 2.1 A e AA. */
@@ -64,8 +58,10 @@ async function withData(page: Page) {
 
 for (const colorScheme of ['light', 'dark'] as const) {
   test.describe(`acessibilidade (tema ${colorScheme === 'light' ? 'claro' : 'escuro'})`, () => {
-    // o tema por omissão segue o sistema
-    test.use({ colorScheme })
+    // o tema de origem é o claro: escolhe-se antes de a app arrancar
+    test.beforeEach(({ page }) =>
+      page.addInitScript((theme) => localStorage.setItem('theme', theme), colorScheme),
+    )
 
     for (const path of PUBLIC) {
       test(`${path} sem violações`, async ({ page }) => {
@@ -75,16 +71,18 @@ for (const colorScheme of ['light', 'dark'] as const) {
       })
     }
 
-    test('páginas privadas sem violações', async ({ page }) => {
-      await withData(page)
-      for (const path of PRIVATE) {
-        await page.goto(path)
-        await page.getByRole('heading', { level: 1 }).waitFor()
-        // espera que os dados cheguem: o axe numa página com esqueletos não prova nada
-        await expect(page.getByText('A carregar…')).toHaveCount(0)
-        await expectNoSeriousViolations(page, path)
-      }
-    })
+    for (const paths of PRIVATE) {
+      test(`páginas privadas sem violações: ${paths.join(', ')}`, async ({ page }) => {
+        await withData(page)
+        for (const path of paths) {
+          await page.goto(path)
+          await page.getByRole('heading', { level: 1 }).waitFor()
+          // espera que os dados cheguem: o axe numa página com esqueletos não prova nada
+          await expect(page.getByText('A carregar…')).toHaveCount(0)
+          await expectNoSeriousViolations(page, path)
+        }
+      })
+    }
 
     test('diálogos abertos sem violações', async ({ page }) => {
       await withData(page)

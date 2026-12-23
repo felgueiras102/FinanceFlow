@@ -30,7 +30,7 @@ import { Notice } from '@/features/auth/Notice'
 import { money, monthName } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { AccountFormDialog } from './AccountFormDialog'
-import { useArchiveAccount } from './api'
+import { useArchiveAccount, useUnarchiveAccount } from './api'
 import { CreditUsage } from './CreditUsage'
 import { accountActivity, accountSubtitle } from './describe'
 import { ACCOUNT_TYPE_LABEL, type Account, type AccountType } from './types'
@@ -66,6 +66,7 @@ export function AccountCard({ account, locale, today }: Props) {
   const [openDialog, setOpenDialog] = useState<'edit' | 'archive' | null>(null)
   const menuButton = useRef<HTMLButtonElement>(null)
   const archive = useArchiveAccount()
+  const unarchive = useUnarchiveAccount()
   const Icon = ICONS[account.type]
   const subtitle = accountSubtitle(account)
   const closeDialog = (open: boolean) => !open && setOpenDialog(null)
@@ -110,7 +111,11 @@ export function AccountCard({ account, locale, today }: Props) {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem onSelect={() => setOpenDialog('edit')}>Editar</DropdownMenuItem>
-            {!account.archived && (
+            {account.archived ? (
+              <DropdownMenuItem onSelect={() => unarchive.mutate(account.id)}>
+                Reativar
+              </DropdownMenuItem>
+            ) : (
               <DropdownMenuItem onSelect={() => setOpenDialog('archive')}>
                 Arquivar
               </DropdownMenuItem>
@@ -149,7 +154,8 @@ export function AccountCard({ account, locale, today }: Props) {
             </p>
             <AlertDialogDescription>
               A conta deixa de aparecer nos formulários e não recebe novas transações. As que já tem
-              ficam guardadas.
+              ficam guardadas. As recorrências desta conta ficam em pausa. Podes reativá-la mais
+              tarde.
             </AlertDialogDescription>
           </AlertDialogHeader>
           {/* só avisa: arquivar com saldo é permitido */}

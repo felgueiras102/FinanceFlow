@@ -13,7 +13,7 @@ import type {
   UploadResult,
 } from './types'
 import { discardError, importConflict, rowActionError } from './messages'
-import { isUuid } from './steps'
+import { isUuid } from '@/lib/search-params'
 
 /** O caminho de um lote, com o id codificado. */
 const batchPath = (id: string) => `/imports/${encodeURIComponent(id)}`
@@ -132,7 +132,7 @@ export function useDiscardImport() {
       void qc.invalidateQueries({ queryKey: ['imports', 'list'] })
       // o lote aberto no assistente é tirado da cache por quem navega para fora dele
       qc.removeQueries({ queryKey: ['imports', id], type: 'inactive' })
-      toast.success('Importação descartada')
+      toast.success('Importação descartada.')
     },
     onError: (e: ApiError) => {
       toast.error(discardError(e))

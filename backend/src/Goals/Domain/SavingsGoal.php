@@ -25,6 +25,9 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\Index(name: 'idx_goal_user', columns: ['user_id'])]
 class SavingsGoal implements UserOwned
 {
+    /** Um alvo de 0,01 com uma contribuição enorme não cabia num inteiro. */
+    private const int MAX_PERCENT = 999_999;
+
     #[ORM\Id, ORM\Column(type: UuidType::NAME)] private Uuid $id;
     #[ORM\ManyToOne, ORM\JoinColumn(nullable: false)] private User $user;
     #[ORM\Column(length: 100)] private string $name;
@@ -126,12 +129,13 @@ class SavingsGoal implements UserOwned
         return $remaining->isNegative() ? Money::zero($this->currency) : $remaining;
     }
 
-    /** floor(contribuído × 100 / alvo); pode passar de 100 se o alvo baixar. */
+    /** floor(contribuído × 100 / alvo); pode passar de 100 se o alvo baixar, até ao MAX_PERCENT. */
     public function progressPercent(): int
     {
-        return $this->totalContributed()->getAmount()->multipliedBy(100)
-            ->dividedBy($this->getTarget()->getAmount(), 0, RoundingMode::Down)
-            ->toInt();
+        $percent = $this->totalContributed()->getAmount()->multipliedBy(100)
+            ->dividedBy($this->getTarget()->getAmount(), 0, RoundingMode::Down);
+
+        return $percent->isGreaterThan(self::MAX_PERCENT) ? self::MAX_PERCENT : $percent->toInt();
     }
 
     private function refreshStatus(): void

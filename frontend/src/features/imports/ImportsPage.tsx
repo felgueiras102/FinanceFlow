@@ -18,6 +18,7 @@ import { useFormat } from '@/lib/useFormat'
 import { TABLE_FRAME, TABLE_HEAD_ROW } from '@/features/transactions/tableStyles'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { today as todayIn } from '@/lib/format'
+import { pageParam } from '@/lib/search-params'
 import { cn } from '@/lib/utils'
 import { useImports } from './api'
 import { DiscardImportDialog } from './DiscardImportDialog'
@@ -41,11 +42,11 @@ function RowActions({ item, onDiscard }: { item: ImportListItem; onDiscard: () =
   if (item.status === 'EXPIRED') return <span className="text-muted-foreground">—</span>
   const label = item.status === 'CONFIRMED' ? 'Ver' : 'Continuar'
   return (
-    <div className="flex items-center gap-3 whitespace-nowrap">
+    <div className="flex items-center gap-x-3 gap-y-1 whitespace-nowrap md:max-xl:flex-col md:max-xl:items-start">
       <Link
         to={`/imports/${item.id}`}
         aria-label={`${label}: ${item.filename}`}
-        className="font-medium text-texto-destaque hover:underline"
+        className="font-semibold text-texto-destaque hover:underline"
       >
         {label}
       </Link>
@@ -54,7 +55,7 @@ function RowActions({ item, onDiscard }: { item: ImportListItem; onDiscard: () =
           type="button"
           aria-label={`Descartar: ${item.filename}`}
           onClick={onDiscard}
-          className="rounded-sm font-medium text-destructive outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="rounded-sm font-semibold text-destructive outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           Descartar
         </button>
@@ -67,8 +68,7 @@ function RowActions({ item, onDiscard }: { item: ImportListItem; onDiscard: () =
 export function ImportsPage() {
   const isMobile = useIsMobile()
   const [search, setSearch] = useSearchParams()
-  const pageParam = Number(search.get('page'))
-  const page = Number.isInteger(pageParam) && pageParam > 0 ? pageParam : 1
+  const page = pageParam(search.get('page'))
   const { data, isError, isFetching, isPlaceholderData, refetch } = useImports(page)
   const accounts = useAccounts(true)
   const [discarding, setDiscarding] = useState<string | null>(null)
@@ -81,7 +81,7 @@ export function ImportsPage() {
     item.status === 'CONFIRMED' ? String(item.imported) : '—'
 
   const newButton = (variant?: 'outline') => (
-    <Button variant={variant} asChild>
+    <Button className="max-md:w-full" variant={variant} asChild>
       <Link to="/imports/new">{NEW}</Link>
     </Button>
   )
@@ -101,6 +101,20 @@ export function ImportsPage() {
             title="Ainda não importaste nenhum extrato"
             description="Descarrega o CSV no site do teu banco e revê as linhas antes de as gravar."
             action={newButton('outline')}
+          />
+        </div>
+      )
+    }
+    if (data.items.length === 0) {
+      return (
+        <div className="rounded-xl bg-card px-4 ring-1 ring-foreground/10">
+          <EmptyState
+            title="Esta página já não tem importações"
+            action={
+              <Button variant="outline" onClick={() => setSearch({})}>
+                Ir para a primeira página
+              </Button>
+            }
           />
         </div>
       )
@@ -129,8 +143,12 @@ export function ImportsPage() {
               <TableCaption className="sr-only">Os extratos que carregaste</TableCaption>
               <TableHeader className="bg-muted">
                 <TableRow className={cn(TABLE_HEAD_ROW, '*:px-2 xl:*:px-3')}>
-                  <TableHead scope="col">Ficheiro</TableHead>
-                  <TableHead scope="col">Conta</TableHead>
+                  <TableHead scope="col" className="w-[35%]">
+                    Ficheiro
+                  </TableHead>
+                  <TableHead scope="col" className="max-xl:hidden">
+                    Conta
+                  </TableHead>
                   <TableHead scope="col">Carregado</TableHead>
                   <TableHead scope="col" className="text-right">
                     Linhas
@@ -149,11 +167,15 @@ export function ImportsPage() {
                   <TableRow key={item.id} className="*:px-2 *:py-2.5 xl:*:px-3">
                     <TableCell className="font-medium">
                       {/* nomes longos cortados; o nome inteiro fica na dica */}
-                      <span title={item.filename} className="block max-w-48 truncate xl:max-w-80">
+                      <span title={item.filename} className="block max-w-36 truncate xl:max-w-80">
                         {item.filename}
                       </span>
+                      {/* sem largura para a coluna "Conta", a conta vem aqui */}
+                      <span className="block max-w-36 truncate text-xs font-normal text-muted-foreground xl:hidden">
+                        {accountName(item.accountId)}
+                      </span>
                     </TableCell>
-                    <TableCell>{accountName(item.accountId)}</TableCell>
+                    <TableCell className="max-xl:hidden">{accountName(item.accountId)}</TableCell>
                     <TableCell>{when(item)}</TableCell>
                     <TableCell className="text-right tabular-nums">{item.totalRows}</TableCell>
                     <TableCell className="text-right tabular-nums">{imported(item)}</TableCell>

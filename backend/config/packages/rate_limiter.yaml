@@ -4,13 +4,25 @@ rate_limiter:
         policy: sliding_window
         limit: 50
         interval: '15 minutes'
-    login_email: # tentativas para o mesmo email, venham de onde vierem
+    login_email_ip: # tentativas para o mesmo email a partir do mesmo IP
+        policy: sliding_window
+        limit: 5
+        interval: '15 minutes'
+    login_email: # tentativas para o mesmo email, de todos os IPs (ataques distribuídos)
+        policy: sliding_window
+        limit: 50
+        interval: '15 minutes'
+    login_device: # num browser onde a conta já entrou: não gasta os dois de cima, nem é bloqueado por eles
         policy: sliding_window
         limit: 5
         interval: '15 minutes'
     register: # por IP
         policy: sliding_window
         limit: 5
+        interval: '1 hour'
+    register_email: # emails que o registo envia para a mesma conta; acima disto responde igual, mas não envia
+        policy: sliding_window
+        limit: 3
         interval: '1 hour'
     password_reset: # por IP, contado em separado no pedido e na confirmação
         policy: sliding_window
@@ -20,6 +32,10 @@ rate_limiter:
         policy: sliding_window
         limit: 3
         interval: '1 hour'
+    account_delete: # por utilizador; tentativas de palavra-passe para apagar a conta
+        policy: sliding_window
+        limit: 5
+        interval: '15 minutes'
     csv_upload: # por utilizador; usado na importação CSV (#54)
         policy: sliding_window
         limit: 20

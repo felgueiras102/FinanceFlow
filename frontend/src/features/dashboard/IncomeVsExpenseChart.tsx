@@ -9,6 +9,7 @@ import {
 } from '@/components/ui/chart'
 import { Skeleton } from '@/components/ui/skeleton'
 import { monthLabel } from '@/features/budgets/month'
+import { trailingMonths } from '@/features/period/period'
 import { money, monthName } from '@/lib/format'
 import type { Cashflow } from './types'
 
@@ -25,17 +26,21 @@ type Props = {
   cashflow?: Cashflow
   isError: boolean
   onRetry: () => void
+  /** O fim do período (YYYY-MM-DD): o gráfico mostra os 6 meses que acabam nele. */
+  end: string
+  today: string
   locale: string
 }
 
-/** Barras de receitas e despesas dos últimos 6 meses, com uma tabela para leitores de ecrã. */
-export function IncomeVsExpenseChart({ cashflow, isError, onRetry, locale }: Props) {
+/** Barras de receitas e despesas de 6 meses, com uma tabela para leitores de ecrã. */
+export function IncomeVsExpenseChart({ end, today, ...props }: Props) {
+  const months = trailingMonths(6, end, today, props.locale)
   return (
     <Card className="min-w-0 gap-4 px-5 py-5 xl:col-span-2">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div>
           <h2 className="font-heading text-lg font-semibold">Receitas vs. despesas</h2>
-          <p className="text-xs text-muted-foreground">Últimos 6 meses</p>
+          <p className="text-xs text-muted-foreground">{capitalize(months)}</p>
         </div>
         <ul aria-hidden="true" className="flex gap-4 text-xs text-muted-foreground">
           {SERIES.map((key) => (
@@ -48,12 +53,14 @@ export function IncomeVsExpenseChart({ cashflow, isError, onRetry, locale }: Pro
           ))}
         </ul>
       </div>
-      <Body cashflow={cashflow} isError={isError} onRetry={onRetry} locale={locale} />
+      <Body {...props} months={months} />
     </Card>
   )
 }
 
-function Body({ cashflow, isError, onRetry, locale }: Props) {
+type BodyProps = Omit<Props, 'end' | 'today'> & { months: string }
+
+function Body({ cashflow, isError, onRetry, months, locale }: BodyProps) {
   if (!cashflow) {
     return isError ? (
       <div
@@ -79,7 +86,7 @@ function Body({ cashflow, isError, onRetry, locale }: Props) {
   if (data.every((item) => item.income === 0 && item.expense === 0)) {
     return (
       <p className="flex h-[260px] items-center justify-center text-sm text-muted-foreground">
-        Sem movimentos nos últimos 6 meses
+        Sem movimentos nos {months}
       </p>
     )
   }
@@ -96,7 +103,7 @@ function Body({ cashflow, isError, onRetry, locale }: Props) {
             tickLine={false}
             axisLine={false}
             tickMargin={8}
-            tick={{ fontSize: 11 }}
+            tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}
             tickFormatter={(value: string) => capitalize(monthName(value, locale))}
           />
           <ChartTooltip
@@ -133,7 +140,7 @@ function Body({ cashflow, isError, onRetry, locale }: Props) {
         </BarChart>
       </ChartContainer>
       <table className="sr-only">
-        <caption>Receitas e despesas nos últimos 6 meses</caption>
+        <caption>Receitas e despesas nos {months}</caption>
         <thead>
           <tr>
             <th scope="col">Mês</th>

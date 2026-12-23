@@ -94,10 +94,16 @@ test('on mobile the menu opens over the page and closes after choosing one', asy
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 })
 
+test('on mobile the header names the import wizard', () => {
+  window.innerWidth = 375
+  renderLayout('/imports/new')
+  expect(within(screen.getByRole('banner')).getByText('Importar extrato')).toBeInTheDocument()
+})
+
 test('the user menu changes the theme', async () => {
   renderLayout('/')
   await userEvent.click(await screen.findByRole('button', { name: /ana\.silva@example\.test/ }))
-  expect(await screen.findByRole('menuitemradio', { name: 'Sistema' })).toBeChecked()
+  expect(await screen.findByRole('menuitemradio', { name: 'Claro' })).toBeChecked()
 
   await userEvent.click(screen.getByRole('menuitemradio', { name: 'Escuro' }))
   expect(document.documentElement).toHaveClass('dark')

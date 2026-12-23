@@ -19,18 +19,19 @@ final readonly class DashboardQueries
     /**
      * As categorias de despesa com mais gasto no período, agregadas pela categoria-mãe
      * (a hierarquia tem no máximo 2 níveis). As mesmas regras do PeriodTotalsQuery.
+     * As transações sem categoria (ex.: importadas) vêm numa linha com o id e o nome a null.
      *
-     * @return list<array{category_id: string, name: string, total: numeric-string}>
+     * @return list<array{category_id: ?string, name: ?string, total: numeric-string}>
      */
     public function topExpenseCategories(User $user, ReportPeriod $period, int $limit): array
     {
-        /** @var list<array{category_id: string, name: string, total: numeric-string}> $rows */
+        /** @var list<array{category_id: ?string, name: ?string, total: numeric-string}> $rows */
         $rows = $this->conn->fetchAllAssociative(
             <<<'SQL'
                 SELECT root.id AS category_id, root.name, SUM(t.amount) AS total
                   FROM transaction t
-                  JOIN category c    ON c.id = t.category_id
-                  JOIN category root ON root.id = COALESCE(c.parent_id, c.id)
+                  LEFT JOIN category c    ON c.id = t.category_id
+                  LEFT JOIN category root ON root.id = COALESCE(c.parent_id, c.id)
                  WHERE t.user_id = :user
                    AND t.currency = :currency
                    AND t.type = 'EXPENSE'

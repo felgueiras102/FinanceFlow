@@ -110,7 +110,7 @@ export function UploadStep({ onForbidden }: Props) {
       <Card className="gap-4 px-5 py-5">
         <div>
           <h2 className="font-heading text-lg font-semibold">Para que conta?</h2>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-[0.8125rem] text-muted-foreground">
             Todas as transações do ficheiro entram nesta conta.
           </p>
         </div>
@@ -125,7 +125,7 @@ export function UploadStep({ onForbidden }: Props) {
       <Card className="gap-4 px-5 py-5">
         <div>
           <h2 className="font-heading text-lg font-semibold">Ficheiro</h2>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-[0.8125rem] text-muted-foreground">
             {problem ? 'Nada foi guardado.' : 'Descarrega o extrato em CSV no site do teu banco.'}
           </p>
         </div>
@@ -184,7 +184,7 @@ function AccountField({ accounts, active, value, onChange, disabled }: AccountFi
     )
   }
   return (
-    <Field className="max-w-sm gap-1.5">
+    <Field className="max-w-[26.25rem] gap-1.5">
       <FieldLabel htmlFor="import-account" className="text-xs text-muted-foreground">
         Conta
       </FieldLabel>
@@ -234,15 +234,15 @@ function Dropzone({ onFile, again, disabled }: DropzoneProps) {
         over && 'border-acento bg-accent/50',
       )}
     >
-      <Upload aria-hidden="true" className="mb-1 size-5 text-acento" />
-      <p className="font-heading text-lg font-semibold">
+      <Upload aria-hidden="true" className="mb-1 size-7 text-texto-destaque" />
+      <p className="font-heading text-xl font-semibold">
         {again
           ? 'Escolhe outro ficheiro'
           : isMobile
             ? 'Escolhe o ficheiro'
             : 'Arrasta o ficheiro para aqui'}
       </p>
-      <p id={`${id}-help`} className="text-xs text-muted-foreground">
+      <p id={`${id}-help`} className="text-[0.8125rem] text-muted-foreground">
         CSV do banco, até 5 MB e 10 000 linhas
       </p>
       <input
@@ -276,17 +276,18 @@ type FileChipProps = { name: string; size: string; onRemove: () => void; disable
 function FileChip({ name, size, onRemove, disabled }: FileChipProps) {
   return (
     <div className="flex items-center gap-3 rounded-xl border px-4 py-3">
-      <span className="rounded-md bg-accent p-1.5 text-accent-foreground">
+      <span className="grid size-[2.125rem] shrink-0 place-items-center rounded-[9px] bg-accent text-accent-foreground">
         <FileText aria-hidden="true" className="size-4" />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">{name}</p>
+        <p className="truncate text-sm font-semibold">{name}</p>
         <p className="text-xs text-muted-foreground">{size}</p>
       </div>
       <Button
         type="button"
         variant="ghost"
         size="sm"
+        className="text-muted-foreground"
         aria-label={`Retirar ${name}`}
         disabled={disabled}
         onClick={onRemove}

@@ -109,7 +109,7 @@ test('without the option, only the transaction is created', async () => {
   await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
   expect(callsTo('/transactions')).toHaveLength(1)
   expect(callsTo('/recurrence-rules')).toEqual([])
-  expect(toast.success).toHaveBeenCalledWith('Transação criada')
+  expect(toast.success).toHaveBeenCalledWith('Transação guardada.')
 })
 
 test('if the rule fails, retrying does not create another transaction', async () => {

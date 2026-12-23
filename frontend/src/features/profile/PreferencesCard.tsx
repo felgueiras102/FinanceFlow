@@ -29,9 +29,9 @@ export function PreferencesCard({ me }: { me: Me }) {
           </>
         }
       />
-      <dl className="divide-y border-t text-sm">
+      <dl className="divide-y border-t text-[0.8125rem]">
         {rows.map(([label, value]) => (
-          <div key={label} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+          <div key={label} className="flex flex-wrap items-center justify-between gap-2 py-3">
             <dt className="text-muted-foreground">{label}</dt>
             <dd className="font-medium">{value}</dd>
           </div>

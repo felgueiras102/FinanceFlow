@@ -42,8 +42,10 @@ beforeEach(() => {
       if (path === '/me') return me() as never
       if (path.startsWith('/accounts')) return accounts as never
       if (init.method === 'DELETE') return onDelete(path) as never
-      if (path === '/imports?page=1') {
-        return { items, page: 1, limit: 20, total: items.length } as never
+      if (path.startsWith('/imports?page=')) {
+        const page = Number(path.split('=')[1])
+        const slice = items.slice((page - 1) * 20, page * 20)
+        return { items: slice, page, limit: 20, total: items.length } as never
       }
       throw new Error(`Unexpected request: ${path}`)
     })
@@ -66,7 +68,7 @@ test('lists the imports with their status and what can be done with each', async
   const row = async (name: RegExp) => within(await screen.findByRole('row', { name }))
 
   const confirmed = await row(/extrato_cgd_marco_2026/)
-  expect(confirmed.getByText('Conta à ordem')).toBeInTheDocument()
+  expect(confirmed.getByRole('cell', { name: 'Conta à ordem' })).toBeInTheDocument()
   expect(confirmed.getByText('Confirmada')).toBeInTheDocument()
   expect(confirmed.getByText('39')).toBeInTheDocument()
   expect(confirmed.getByRole('link', { name: 'Ver: extrato_cgd_marco_2026.csv' })).toHaveAttribute(
@@ -112,7 +114,7 @@ test('discards a pending import after confirming, and it leaves the list', async
   await waitFor(() => expect(screen.queryByRole('row', { name: /visa_fevereiro/ })).toBeNull())
   expect(screen.getByRole('row', { name: /extrato_cgd_marco_2026/ })).toBeInTheDocument()
   expect(apiFetch).toHaveBeenCalledWith('/imports/visa_fevereiro.csv', { method: 'DELETE' })
-  expect(toast.success).toHaveBeenCalledWith('Importação descartada')
+  expect(toast.success).toHaveBeenCalledWith('Importação descartada.')
 })
 
 test('cancelling the dialog keeps the import', async () => {
@@ -167,4 +169,39 @@ test('shows an error with a retry', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Não foi possível carregar as importações',
   )
+})
+
+test('a page past the end offers to go back to the first one', async () => {
+  items = Array.from({ length: 21 }, (_, i) => item(`extrato_${i + 1}.csv`))
+  renderImports('/imports?page=99')
+  expect(await screen.findByText('Esta página já não tem importações')).toBeInTheDocument()
+  expect(screen.queryByRole('table')).toBeNull()
+  expect(screen.queryByText(/Página 99/)).toBeNull()
+
+  await userEvent.click(screen.getByRole('button', { name: 'Ir para a primeira página' }))
+  expect(await screen.findByRole('row', { name: /extrato_1\.csv/ })).toBeInTheDocument()
+  expect(screen.getByTestId('location')).toHaveTextContent(/^\/imports$/)
+})
+
+test('a page number that the API would reject opens the first one', async () => {
+  items = [item('extrato.csv')]
+  renderImports('/imports?page=9999999')
+  expect(await screen.findByRole('row', { name: /extrato\.csv/ })).toBeInTheDocument()
+})
+
+test('discarding the only import of the last page does not leave an empty table', async () => {
+  items = Array.from({ length: 21 }, (_, i) =>
+    item(`extrato_${i + 1}.csv`, i === 20 ? { status: 'VALIDATED', imported: 0 } : {}),
+  )
+  onDelete = () => {
+    items = items.slice(0, 20)
+    return undefined
+  }
+  renderImports('/imports?page=2')
+  await userEvent.click(await screen.findByRole('button', { name: 'Descartar: extrato_21.csv' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Descartar' }))
+  expect(
+    await screen.findByRole('button', { name: 'Ir para a primeira página' }),
+  ).toBeInTheDocument()
+  expect(screen.queryByRole('table')).toBeNull()
 })

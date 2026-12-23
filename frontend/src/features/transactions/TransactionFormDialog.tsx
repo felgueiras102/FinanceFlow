@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { SegmentedRadio } from '@/components/SegmentedRadio'
@@ -52,6 +52,8 @@ type Props = {
   transaction?: Transaction
   accounts: Account[]
   categories: Category[]
+  /** Em vez do formulário, enquanto faltam as contas ou as categorias (ver o dataFallback). */
+  fallback?: ReactNode
   open: boolean
   onOpenChange: (open: boolean) => void
   onCloseAutoFocus: (event: Event) => void
@@ -61,6 +63,7 @@ export function TransactionFormDialog({
   transaction,
   accounts,
   categories,
+  fallback,
   open,
   onOpenChange,
   onCloseAutoFocus,
@@ -137,7 +140,7 @@ export function TransactionFormDialog({
         // Na criação não há descrição: cada campo tem a sua ajuda.
         {...(!transaction && { 'aria-describedby': undefined })}
         onCloseAutoFocus={onCloseAutoFocus}
-        className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 sm:max-w-135"
+        className="p-6 sm:max-w-135"
       >
         <DialogHeader>
           <DialogTitle className="text-xl">
@@ -181,6 +184,8 @@ export function TransactionFormDialog({
               />
             }
           />
+        ) : fallback ? (
+          fallback
         ) : transaction || accounts.some((a) => !a.archived) ? (
           <TransactionForm
             // um formulário novo ao voltar da transferência, já com o tipo escolhido

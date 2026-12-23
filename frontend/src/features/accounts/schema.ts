@@ -46,3 +46,18 @@ export const accountSchema = (locale: string, today?: string) =>
   })
 
 export type AccountValues = z.input<ReturnType<typeof accountSchema>>
+
+/**
+ * Os valores com os campos que o tipo de conta não mostra vazios: um erro neles não se via, e o
+ * botão não fazia nada. O formulário guarda o que foi escrito, para o caso de o tipo voltar atrás.
+ */
+export function blankHidden(values: AccountValues): AccountValues {
+  const { type } = values
+  const isCard = type === 'CREDIT_CARD'
+  return {
+    ...values,
+    ...(!isCard && { creditLimit: '', cardLastDigits: '' }),
+    ...(type !== 'CHECKING' && type !== 'SAVINGS' && { iban: '' }),
+    ...(type === 'CASH' && { institution: '' }),
+  }
+}

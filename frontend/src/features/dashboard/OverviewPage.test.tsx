@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useLocation } from 'react-router'
-import { beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Account } from '@/features/accounts/types'
 import { renderWithProviders } from '@/features/auth/test-utils'
 import type { Budget } from '@/features/budgets/types'
@@ -74,6 +74,8 @@ const dashboard = (period: { from: string; to: string }): Dashboard => ({
       categoryId: 'c-tra',
       categoryName: 'Transportes',
     }),
+    // a API manda 10: o painel só mostra as 3 primeiras
+    recent({ id: 't-4', date: '2026-03-08', description: 'Netflix' }),
   ],
   goals: [],
 })
@@ -161,6 +163,11 @@ const text = (element: Element) => element.textContent?.replace(/\s/g, ' ')
 
 const indicator = (label: string) => screen.getByText(label).closest('[data-slot=card]')!
 
+const desktopWidth = window.innerWidth
+afterEach(() => {
+  window.innerWidth = desktopWidth
+})
+
 beforeEach(() => {
   accounts = [account('a-1', 'Conta à ordem'), account('a-2', 'Cartão de crédito')]
   emptyCashflow = false
@@ -225,8 +232,9 @@ test('shows the indicators with the change, the chart, the budgets and the lates
 
   // o gráfico: 6 meses a acabar em março, também numa tabela para leitores de ecrã
   const chart = await screen.findByRole('table', {
-    name: 'Receitas e despesas nos últimos 6 meses',
+    name: 'Receitas e despesas nos 6 meses até março de 2026',
   })
+  expect(screen.getByText('6 meses até março de 2026')).toBeInTheDocument()
   const rows = within(chart).getAllByRole('row').slice(1)
   expect(rows.map(text)).toEqual(
     MONTHS.map((month, i) => {
@@ -266,6 +274,60 @@ test('shows the indicators with the change, the chart, the budgets and the lates
   expect(within(latest).getByRole('link', { name: 'Ver todas as transações' })).toHaveAttribute(
     'href',
     `/transactions${MARCH}`,
+  )
+})
+
+test('on mobile: the balance first, the budgets at risk and a floating button', async () => {
+  window.innerWidth = 375
+  renderPage()
+
+  expect(await screen.findByText('Março de 2026')).toBeInTheDocument()
+  const balance = (await screen.findByText('Saldo total')).parentElement!
+  expect(balance).toHaveClass('bg-fundo-inverso')
+  expect(balance).toHaveTextContent(eur('12480.35'))
+  expect(screen.getByText('Receitas', { selector: 'dt' })).toBeInTheDocument()
+  expect(screen.queryByText('Taxa de poupança')).toBeNull()
+
+  // só os que passaram dos 80 %
+  const risk = screen
+    .getByRole('heading', { name: 'Orçamentos em risco' })
+    .closest('[data-slot=card]') as HTMLElement
+  await within(risk).findByText('Transportes')
+  expect(
+    within(risk)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent?.split(/\d/)[0]),
+  ).toEqual(['Transportes', 'Restauração'])
+
+  const latest = screen.getByRole('region', { name: 'Últimas transações' })
+  expect(within(latest).getAllByRole('listitem')).toHaveLength(3)
+  expect(within(latest).getByText('Supermercado · 12 mar')).toBeInTheDocument()
+
+  await userEvent.click(screen.getByRole('button', { name: 'Adicionar transação' }))
+  expect(await screen.findByRole('dialog', { name: 'Nova transação' })).toBeInTheDocument()
+})
+
+test('on mobile the unit of the period is chosen inside the period button', async () => {
+  window.innerWidth = 375
+  renderPage()
+  expect(screen.queryByRole('radio', { name: 'Trimestre' })).toBeNull()
+  await userEvent.click(await screen.findByRole('button', { name: 'Período: Março 2026' }))
+  await userEvent.click(await screen.findByRole('radio', { name: 'Ano' }))
+  expect(screen.getByRole('status', { name: 'endereço' })).toHaveTextContent(
+    /\?from=\d{4}-01-01&to=\d{4}-12-31/,
+  )
+})
+
+test('on a tablet: three indicators in one row and the budgets at risk', async () => {
+  window.innerWidth = 768
+  renderPage()
+  expect(await screen.findByText('Resumo de março de 2026')).toBeInTheDocument()
+  await screen.findByText('Saldo total')
+  expect(screen.getByText('Despesas', { selector: 'dt' })).toBeInTheDocument()
+  expect(screen.queryByText('Taxa de poupança')).toBeNull()
+  expect(screen.getByRole('heading', { name: 'Orçamentos em risco' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Adicionar transação' })).toHaveTextContent(
+    'Adicionar transação',
   )
 })
 
@@ -350,7 +412,9 @@ test('without movements: no savings rate and an empty chart', async () => {
     return fakeApi(path) as never
   })
   renderPage()
-  expect(await screen.findByText('Sem movimentos nos últimos 6 meses')).toBeInTheDocument()
+  expect(
+    await screen.findByText('Sem movimentos nos 6 meses até março de 2026'),
+  ).toBeInTheDocument()
   expect(indicator('Taxa de poupança')).toHaveTextContent(/^Taxa de poupança—$/)
   expect(indicator('Receitas do mês')).toHaveTextContent(new RegExp(`^Receitas do mês${eur('0')}$`))
   expect(screen.getByText('Ainda não tens transações.')).toBeInTheDocument()
@@ -368,4 +432,25 @@ test('recovers from an error, with the title still there', async () => {
   vi.mocked(apiFetch).mockImplementation(async (path) => fakeApi(path) as never)
   await userEvent.click(retry)
   expect(await screen.findByText('Saldo total')).toBeInTheDocument()
+})
+
+test('if the categories failed, the new transaction dialog says so', async () => {
+  vi.mocked(apiFetch).mockImplementation(async (path) => {
+    if (path.startsWith('/categories')) throw new ApiError({ title: 'Error', status: 500 })
+    return fakeApi(path) as never
+  })
+  renderPage()
+  await userEvent.click(await screen.findByRole('button', { name: 'Adicionar transação' }))
+  const dialog = within(await screen.findByRole('dialog', { name: 'Nova transação' }))
+  expect(await dialog.findByRole('alert')).toHaveTextContent(
+    'Não foi possível carregar as contas e as categorias',
+  )
+})
+
+test('in the current month, the chart shows the last 6 months', async () => {
+  renderPage('')
+  expect(await screen.findByText('Últimos 6 meses')).toBeInTheDocument()
+  expect(
+    await screen.findByRole('table', { name: 'Receitas e despesas nos últimos 6 meses' }),
+  ).toBeInTheDocument()
 })

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Identity\UI\Http;
 
 use App\Audit\Application\AuditLogger;
-use App\Identity\Application\HasTransactionsQuery;
+use App\Identity\Application\HasFinancialDataQuery;
 use App\Identity\Application\UpdateMeInput;
 use App\Identity\Domain\User;
 use App\Identity\Domain\UserRepository;
@@ -19,7 +19,7 @@ final readonly class MeController
 {
     public function __construct(
         private UserRepository $users,
-        private HasTransactionsQuery $hasTransactions,
+        private HasFinancialDataQuery $hasFinancialData,
         private AuditLogger $audit,
     ) {
     }
@@ -27,15 +27,15 @@ final readonly class MeController
     #[Route('/api/v1/me', name: 'me_show', methods: ['GET'])]
     public function show(#[CurrentUser] User $user): JsonResponse
     {
-        return new JsonResponse(MeOutput::from($user, !$this->hasTransactions->forUser($user)));
+        return new JsonResponse(MeOutput::from($user, !$this->hasFinancialData->forUser($user)));
     }
 
     #[Route('/api/v1/me', name: 'me_update', methods: ['PATCH'])]
     public function update(#[CurrentUser] User $user, #[MapRequestPayload] UpdateMeInput $in): JsonResponse
     {
         if (null !== $in->baseCurrency && strtoupper($in->baseCurrency) !== $user->getBaseCurrency()
-            && $this->hasTransactions->forUser($user)) {
-            throw new UnprocessableEntityHttpException('Base currency cannot change after transactions exist.');
+            && $this->hasFinancialData->forUser($user)) {
+            throw new UnprocessableEntityHttpException('Base currency cannot change after accounts, budgets or goals exist.');
         }
 
         $before = self::preferences($user);
@@ -55,7 +55,7 @@ final readonly class MeController
         }
         $this->users->save($user);
 
-        return new JsonResponse(MeOutput::from($user, !$this->hasTransactions->forUser($user)));
+        return new JsonResponse(MeOutput::from($user, !$this->hasFinancialData->forUser($user)));
     }
 
     /** @return array{name: ?string, timezone: string, locale: string, baseCurrency: string} */

@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { toast } from 'sonner'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { renderWithProviders } from '@/features/auth/test-utils'
 import { apiFetch, ApiError } from '@/lib/api'
@@ -31,6 +32,8 @@ function fakeApi(path: string, init: RequestInit = {}): unknown {
     categories = [...categories, { ...category('new', ''), ...body }]
   } else if (init.method === 'PATCH') {
     categories = categories.map((c) => (c.id === id ? { ...c, ...body } : c))
+  } else if (path.endsWith('/unarchive')) {
+    categories = categories.map((c) => (c.id === id ? { ...c, archived: false } : c))
   } else if (path.endsWith('/archive')) {
     categories = categories.map((c) => (c.id === id ? { ...c, archived: true } : c))
     return { archived: true, movedTransactions: 2 }
@@ -154,7 +157,9 @@ test('a category with children cannot move, and the API error stays in the form'
     new ApiError({ title: 'Unprocessable', status: 422, detail: 'Maximum depth is 2.' }),
   )
   await userEvent.click(dialog.getByRole('button', { name: 'Guardar' }))
-  expect(await dialog.findByText('Maximum depth is 2.')).toBeInTheDocument()
+  expect(
+    await dialog.findByText('Uma subcategoria não pode ter subcategorias.'),
+  ).toBeInTheDocument()
   expect(calls('PATCH')).toEqual([['/categories/home', { name: 'Casa' }]])
 })
 
@@ -163,7 +168,7 @@ test('archives and moves the transactions to another category of the same kind',
   const dialog = await openDialog('Arquivar: Renda')
   await userEvent.click(dialog.getByRole('combobox', { name: 'Mover transações para…' }))
   expect(await optionNames()).toEqual([
-    'Não mover (as transações ficam na categoria arquivada)',
+    'Não mover (as transações ficam aqui e as recorrências em pausa)',
     'Casa',
     'Lazer',
   ])
@@ -181,4 +186,29 @@ test('explains why a category with active children cannot be archived', async ()
   await userEvent.click(dialog.getByRole('button', { name: 'Arquivar' }))
   expect(await dialog.findByText('Arquiva ou move primeiro as subcategorias.')).toBeInTheDocument()
   expect(calls('POST')).toEqual([['/categories/home/archive', {}]])
+})
+
+test('an archived category can be reactivated', async () => {
+  renderWithProviders(<CategoryManager />)
+  await userEvent.click(await screen.findByRole('switch', { name: 'Mostrar arquivadas' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Reativar: Antiga' }))
+
+  expect(await screen.findByRole('button', { name: 'Arquivar: Antiga' })).toBeInTheDocument()
+  expect(screen.queryByText('Arquivada')).toBeNull()
+  expect(vi.mocked(apiFetch)).toHaveBeenCalledWith('/categories/old/unarchive', { method: 'POST' })
+})
+
+test.each([
+  [
+    { status: 409, code: 'CATEGORY_NAME_TAKEN' },
+    'Já existe uma categoria com este nome. Muda o nome de uma delas e tenta de novo.',
+  ],
+  [{ status: 422, detail: 'Parent is archived.' }, 'Reativa primeiro a categoria-mãe.'],
+])('says why a category cannot be reactivated (%o)', async (problem, text) => {
+  const error = vi.spyOn(toast, 'error')
+  renderWithProviders(<CategoryManager />)
+  await userEvent.click(await screen.findByRole('switch', { name: 'Mostrar arquivadas' }))
+  vi.mocked(apiFetch).mockRejectedValueOnce(new ApiError({ title: 'Error', ...problem }))
+  await userEvent.click(screen.getByRole('button', { name: 'Reativar: Antiga' }))
+  await waitFor(() => expect(error).toHaveBeenCalledWith(text))
 })

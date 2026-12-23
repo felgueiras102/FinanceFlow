@@ -22,7 +22,7 @@ final class VerifyEmailTest extends WebTestCase
     {
         $email = 'verify-'.bin2hex(random_bytes(4)).'@example.test';
         $client->jsonRequest('POST', '/api/v1/auth/register', ['email' => $email, 'password' => self::PASSWORD]);
-        self::assertResponseStatusCodeSame(201);
+        self::assertResponseStatusCodeSame(202);
 
         return $email;
     }
@@ -65,8 +65,9 @@ final class VerifyEmailTest extends WebTestCase
 
     private static function login(KernelBrowser $client, string $email): void
     {
-        $client->jsonRequest('POST', '/api/v1/auth/login', ['email' => $email, 'password' => self::PASSWORD]);
-        self::assertResponseIsSuccessful();
+        $user = self::getContainer()->get(UserRepository::class)->findOneByEmail($email);
+        self::assertNotNull($user);
+        $client->loginUser($user, 'api');   // uma sessão aberta antes de o login exigir o email confirmado
     }
 
     private static function verifiedAt(string $email): ?\DateTimeImmutable

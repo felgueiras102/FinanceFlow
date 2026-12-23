@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { dataFallback } from '@/components/data-fallback'
+import { FloatingAddButton } from '@/components/FloatingAddButton'
 import { ErrorState, RefreshError } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -11,6 +13,7 @@ import { lastMonthsOf, periodPhrase } from '@/features/period/period'
 import { PeriodSelector } from '@/features/period/PeriodSelector'
 import { usePeriod } from '@/features/period/usePeriod'
 import { TransactionFormDialog } from '@/features/transactions/TransactionFormDialog'
+import { useMinWidth } from '@/hooks/use-min-width'
 import { addDays, today as todayIn } from '@/lib/format'
 import { useReturnFocus } from '@/lib/use-return-focus'
 import { cn } from '@/lib/utils'
@@ -20,13 +23,23 @@ import { IncomeVsExpenseChart } from './IncomeVsExpenseChart'
 import { KpiCards } from './KpiCards'
 import { NewUserState } from './NewUserState'
 import { RecentTransactions } from './RecentTransactions'
+import type { DashboardLayout } from './types'
 
-function DashboardSkeleton() {
+const ADD = 'Adicionar transação'
+
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+
+function DashboardSkeleton({ layout }: { layout: DashboardLayout }) {
   return (
     <div role="status" className="space-y-6">
       <span className="sr-only">A carregar…</span>
-      <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
-        {Array.from({ length: 4 }, (_, i) => (
+      <div
+        className={cn(
+          'grid gap-4',
+          layout === 'desktop' ? 'sm:grid-cols-2 xl:grid-cols-4' : 'grid-cols-3',
+        )}
+      >
+        {Array.from({ length: layout === 'desktop' ? 4 : 3 }, (_, i) => (
           <Skeleton key={i} className="h-28 rounded-xl" />
         ))}
       </div>
@@ -63,10 +76,20 @@ export function OverviewPage() {
   const isCurrent = period.from <= today && today <= period.to
   const balanceBefore = useTotalBalanceAsOf(isCurrent ? addDays(period.from, -1) : null)
   const [creating, setCreating] = useState(false)
+  const isTablet = useMinWidth(768)
+  const isDesktop = useMinWidth(1024)
+  const layout: DashboardLayout = isDesktop ? 'desktop' : isTablet ? 'tablet' : 'mobile'
   const { opener, onCloseAutoFocus } = useReturnFocus<HTMLButtonElement>()
 
   const isNewUser = accounts.data?.length === 0
   const search = new URLSearchParams(period).toString()
+
+  function subtitle() {
+    if (isNewUser) return 'Ainda não há nada para resumir.'
+    const phrase = periodPhrase(period, locale)
+    if (layout === 'mobile') return capitalize(phrase)
+    return layout === 'tablet' ? `Resumo de ${phrase}` : `Este é o resumo de ${phrase}.`
+  }
 
   function content() {
     if (isNewUser) return <NewUserState />
@@ -81,13 +104,40 @@ export function OverviewPage() {
           }}
         />
       ) : (
-        <DashboardSkeleton />
+        <DashboardSkeleton layout={layout} />
       )
     }
+    const chart = (
+      <IncomeVsExpenseChart
+        cashflow={cashflow.data}
+        isError={cashflow.isError}
+        onRetry={() => void cashflow.refetch()}
+        end={period.to}
+        today={today}
+        locale={locale}
+      />
+    )
+    const budgets = (
+      <BudgetsCard
+        month={period.to.slice(0, 7)}
+        locale={locale}
+        today={today}
+        atRisk={layout !== 'desktop'}
+      />
+    )
+    const recent = (
+      <RecentTransactions
+        transactions={dashboard.data.recentTransactions}
+        locale={locale}
+        today={today}
+        allHref={`/transactions?${search}`}
+      />
+    )
     return (
       <div
         className={cn(
-          'space-y-6 transition-opacity',
+          'transition-opacity',
+          layout === 'desktop' ? 'space-y-6' : 'space-y-3.5',
           (dashboard.isPlaceholderData || summary.isPlaceholderData) && 'opacity-60',
         )}
       >
@@ -101,44 +151,55 @@ export function OverviewPage() {
               ? null
               : percentChange(Number(dashboard.data.totalBalance), balanceBefore.data)
           }
+          layout={layout}
           locale={locale}
         />
-        <div className="grid gap-4 xl:grid-cols-3">
-          <IncomeVsExpenseChart
-            cashflow={cashflow.data}
-            isError={cashflow.isError}
-            onRetry={() => void cashflow.refetch()}
-            locale={locale}
-          />
-          <BudgetsCard month={period.to.slice(0, 7)} locale={locale} today={today} />
-        </div>
-        <RecentTransactions
-          transactions={dashboard.data.recentTransactions}
-          locale={locale}
-          today={today}
-          allHref={`/transactions?${search}`}
-        />
+        {layout === 'mobile' ? (
+          // o que pede atenção vem primeiro; o gráfico, que é para analisar, fica no fim
+          <>
+            {budgets}
+            {recent}
+            {chart}
+          </>
+        ) : (
+          <>
+            <div className="grid gap-4 xl:grid-cols-3">
+              {chart}
+              {budgets}
+            </div>
+            {recent}
+          </>
+        )}
       </div>
     )
   }
 
   return (
-    <section className="space-y-6">
+    // em telemóvel, o espaço em baixo deixa o botão flutuante fora do conteúdo
+    <section className={cn('space-y-6', layout === 'mobile' && 'space-y-4 pb-20')}>
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-semibold">{greeting ? `Olá, ${greeting}` : 'Painel'}</h1>
-          <p className="text-sm text-muted-foreground">
-            {isNewUser
-              ? 'Ainda não há nada para resumir.'
-              : `Este é o resumo de ${periodPhrase(period, locale)}.`}
-          </p>
+          <h1 className="text-2xl font-semibold lg:text-3xl">
+            {greeting ? `Olá, ${greeting}` : 'Painel'}
+          </h1>
+          <p className="text-sm text-muted-foreground">{subtitle()}</p>
         </div>
         {!isNewUser && (
           <div className="flex flex-wrap items-center gap-2">
-            <PeriodSelector value={period} onChange={setPeriod} locale={locale} today={today} />
-            <Button ref={opener} onClick={() => setCreating(true)}>
-              Adicionar transação
-            </Button>
+            <PeriodSelector
+              value={period}
+              onChange={setPeriod}
+              locale={locale}
+              today={today}
+              compact={layout !== 'desktop'}
+            />
+            {layout === 'mobile' ? (
+              <FloatingAddButton ref={opener} label={ADD} onClick={() => setCreating(true)} />
+            ) : (
+              <Button ref={opener} onClick={() => setCreating(true)}>
+                {ADD}
+              </Button>
+            )}
           </div>
         )}
       </header>
@@ -149,6 +210,7 @@ export function OverviewPage() {
       <TransactionFormDialog
         accounts={accounts.data ?? []}
         categories={categories.data ?? []}
+        fallback={dataFallback('as contas e as categorias', accounts, categories)}
         open={creating}
         onOpenChange={setCreating}
         onCloseAutoFocus={onCloseAutoFocus}

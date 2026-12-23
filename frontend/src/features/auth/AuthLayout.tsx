@@ -55,8 +55,10 @@ export function AuthLayout({ title, description, children }: Props) {
             <Logo />
           </div>
           <div className="space-y-2">
-            <h1 className="text-[2rem] leading-tight font-semibold">{title}</h1>
-            {description && <p className="wrap-anywhere text-muted-foreground">{description}</p>}
+            <h1 className="text-[2.125rem] leading-tight font-semibold">{title}</h1>
+            {description && (
+              <p className="text-[0.9375rem] wrap-anywhere text-muted-foreground">{description}</p>
+            )}
           </div>
           {children}
         </div>

@@ -45,7 +45,7 @@ const budget = (categoryId: string, limit: string, spent: string, month = '2026-
   limit,
   spent,
   remaining: (Number(limit) - Number(spent)).toFixed(2),
-  percent: Math.round((Number(spent) * 100) / Number(limit)),
+  percent: Math.floor((Number(spent) * 100) / Number(limit)),
   currency: 'EUR',
 })
 
@@ -117,7 +117,7 @@ test('shows the totals, the warning and the rows by percent used', async () => {
 
   const indicator = (label: string) => screen.getByText(label).closest('[data-slot=card]')!
   expect(indicator('Orçamentado')).toHaveTextContent(`${eur('1750')}6 categorias`)
-  expect(indicator('Gasto até hoje')).toHaveTextContent(`${eur('1201')}69 % do total`)
+  expect(indicator('Gasto até hoje')).toHaveTextContent(`${eur('1201')}68 % do total`)
   expect(indicator('Disponível')).toHaveTextContent(`${eur('549')}Mês terminado`)
 
   const warning = screen.getByRole('status')
@@ -134,7 +134,7 @@ test('shows the totals, the warning and the rows by percent used', async () => {
   ])
   expect(rows[0]).toHaveTextContent('168 € de 150 €Excedido em 18 €')
   expect(rows[1]).toHaveTextContent('92 % · restam 16 € · Perto do limite')
-  expect(rows[5]).toHaveTextContent('11 % · restam 179 €')
+  expect(rows[5]).toHaveTextContent('10 % · restam 179 €')
   expect(
     within(rows[0]).getByRole('progressbar', { name: 'Transportes: 112 % do orçamento usado' }),
   ).toHaveAttribute('aria-valuenow', '100')
@@ -165,10 +165,12 @@ test('a negative available total is shown in red', async () => {
 test('the empty state creates the first budget, with only expense categories left', async () => {
   budgets = [budget('c-laz', '200.00', '96.00', '2026-04')]
   renderPage()
-  expect(await screen.findByText('Ainda não tens orçamentos para este mês')).toBeInTheDocument()
+  expect(await screen.findByText('Março ainda não tem orçamentos')).toBeInTheDocument()
   expect(screen.queryByText('Orçamentado')).toBeNull()
+  // o do cabeçalho está sempre lá (Figma "Mês sem orçamentos")
+  expect(screen.getByRole('button', { name: 'Novo orçamento' })).toBeInTheDocument()
 
-  await userEvent.click(screen.getByRole('button', { name: 'Novo orçamento' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Criar o primeiro' }))
   const dialog = await screen.findByRole('dialog', { name: 'Novo orçamento' })
   expect(dialog).toHaveAccessibleDescription('Março de 2026')
   const form = within(dialog)
@@ -245,16 +247,16 @@ test('clicking a row edits only the limit, and the focus returns to the row', as
   expect(await form.findByText('Escreve um valor maior que zero.')).toBeInTheDocument()
 
   await userEvent.clear(limit)
-  await userEvent.type(limit, '100')
+  await userEvent.type(limit, '99,10')
   // antes de guardar, mostra como fica e o limite que tinha
   expect(form.getByText(/^Era 200,00\s€\.$/)).toBeInTheDocument()
   const preview = within(form.getByRole('region', { name: 'Com este limite' }))
-  expect(preview.getByText(/^96 % · restam 4\s€/)).toBeInTheDocument()
+  expect(preview.getByText(/^96 % · restam 3,10\s€/)).toBeInTheDocument()
   await userEvent.click(form.getByRole('button', { name: 'Guardar' }))
 
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-  expect(calls('PATCH')).toEqual([['/budgets/b-c-laz', { limit: '100' }]])
-  expect(await screen.findByText('96 € de 100 €')).toBeInTheDocument()
+  expect(calls('PATCH')).toEqual([['/budgets/b-c-laz', { limit: '99.10' }]])
+  expect(await screen.findByText('96 € de 99,10 €')).toBeInTheDocument()
   await waitFor(() =>
     expect(screen.getByRole('button', { name: 'Editar orçamento de Lazer' })).toHaveFocus(),
   )
@@ -307,12 +309,12 @@ test('the month lives in the address and the picker moves between months', async
   await userEvent.click(screen.getByRole('button', { name: 'Mês anterior' }))
   await userEvent.click(screen.getByRole('button', { name: 'Mês anterior' }))
   expect(await screen.findByRole('button', { name: 'Mês: Fevereiro 2026' })).toBeInTheDocument()
-  expect(await screen.findByText('Ainda não tens orçamentos para este mês')).toBeInTheDocument()
+  expect(await screen.findByText('Fevereiro ainda não tem orçamentos')).toBeInTheDocument()
 })
 
 test('without a valid month in the address, shows the current one', async () => {
   renderPage('?month=2026-13')
-  await screen.findByText('Ainda não tens orçamentos para este mês')
+  await screen.findByText(/ ainda não tem orçamentos$/)
   const month = today('Europe/Lisbon').slice(0, 7)
   expect(vi.mocked(apiFetch).mock.calls.map(([path]) => path)).toContain(`/budgets?month=${month}`)
 })
@@ -328,4 +330,48 @@ test('recovers from an error', async () => {
   vi.mocked(apiFetch).mockImplementation(async (path, init) => fakeApi(path, init) as never)
   await userEvent.click(retry)
   expect(await screen.findAllByRole('listitem')).toHaveLength(6)
+})
+
+test('while the categories load or fail, the dialog does not say they all have a budget', async () => {
+  let fail = () => {}
+  vi.mocked(apiFetch).mockImplementation(async (path, init) => {
+    if (path.startsWith('/categories')) {
+      await new Promise<void>((_, reject) => {
+        fail = () => reject(new ApiError({ title: 'Error', status: 500 }))
+      })
+    }
+    return fakeApi(path, init) as never
+  })
+  renderPage()
+  await userEvent.click(await screen.findByRole('button', { name: 'Novo orçamento' }))
+  const dialog = within(await screen.findByRole('dialog', { name: 'Novo orçamento' }))
+  expect(dialog.getByRole('status')).toHaveTextContent('A carregar…')
+  expect(dialog.queryByText(/Todas as categorias de despesa já têm/)).toBeNull()
+
+  fail()
+  expect(await dialog.findByRole('alert')).toHaveTextContent(
+    'Não foi possível carregar as categorias',
+  )
+
+  vi.mocked(apiFetch).mockImplementation(async (path, init) => fakeApi(path, init) as never)
+  await userEvent.click(dialog.getByRole('button', { name: 'Tentar de novo' }))
+  expect(await dialog.findByRole('combobox', { name: 'Categoria' })).toBeInTheDocument()
+})
+
+test('without the categories there are no totals: a subcategory would count twice', async () => {
+  budgets = [budget('c-casa', '600.00', '420.00'), budget('c-renda', '400.00', '400.00')]
+  vi.mocked(apiFetch).mockImplementation(async (path, init) => {
+    if (path.startsWith('/categories')) throw new ApiError({ title: 'Error', status: 500 })
+    return fakeApi(path, init) as never
+  })
+  renderPage()
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Não foi possível carregar as categorias',
+  )
+  expect(screen.queryByText('Orçamentado')).toBeNull()
+  expect(screen.getAllByRole('listitem')).toHaveLength(2)
+
+  // editar não precisa delas
+  await userEvent.click(screen.getByRole('button', { name: /Renda/ }))
+  expect(await screen.findByLabelText('Limite do mês')).toBeInTheDocument()
 })

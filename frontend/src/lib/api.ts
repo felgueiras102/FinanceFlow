@@ -54,8 +54,50 @@ export const setCsrfToken = (token: string | null) => {
   csrfToken = token
 }
 
-/** O pedido com cookies e CSRF; uma resposta de erro passa a ApiError (Problem Details). */
+/** De quem são os dados que a app mostra (o useSession atualiza-o), ou null sem sessão. */
+let sessionUser: string | null = null
+export const setSessionUser = (id: string | null) => {
+  sessionUser = id
+}
+
+/** Um token novo; pedidos que falham ao mesmo tempo esperam todos pelo mesmo. */
+let renewing: Promise<void> | null = null
+const renewCsrfToken = () =>
+  (renewing ??= refreshCsrfToken().finally(() => {
+    renewing = null
+  }))
+
+/**
+ * O pedido. A API verifica o CSRF antes da sessão: com a sessão terminada, ou com um login noutro
+ * separador, uma gravação dá 403 CSRF_INVALID. Esse pedido não chegou a ser processado, por isso
+ * repete-se uma vez com um token novo; sem sessão, a repetição já dá o 401 verdadeiro.
+ *
+ * Se entretanto outra pessoa entrou noutro separador, não se repete: gravava na conta dela.
+ */
 async function request(path: string, init: RequestInit, accept: string): Promise<Response> {
+  try {
+    return await send(path, init, accept)
+  } catch (error) {
+    if (problemCode(error) !== 'CSRF_INVALID') throw error
+    try {
+      await renewCsrfToken()
+    } catch {
+      throw error
+    }
+    await assertSameUser()
+    return send(path, init, accept)
+  }
+}
+
+/** Com a sessão de outra pessoa, o mesmo 401 de uma sessão terminada: a app volta ao login. */
+async function assertSameUser() {
+  if (sessionUser === null) return
+  const me = (await (await send('/me', {}, 'application/json')).json()) as { id: string }
+  if (me.id !== sessionUser) throw new ApiError({ title: 'Unauthorized', status: 401 })
+}
+
+/** Um envio com cookies e CSRF; uma resposta de erro passa a ApiError (Problem Details). */
+async function send(path: string, init: RequestInit, accept: string): Promise<Response> {
   const method = (init.method ?? 'GET').toUpperCase()
   const headers = new Headers(init.headers)
   headers.set('Accept', accept)

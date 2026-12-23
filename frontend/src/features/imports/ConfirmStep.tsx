@@ -7,7 +7,7 @@ import { money } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useConfirmImport } from './api'
 import { dateRangePhrase } from './format'
-import { confirmError } from './messages'
+import { confirmError, toAccount } from './messages'
 import type { ImportBatch } from './types'
 
 type Props = {
@@ -16,7 +16,7 @@ type Props = {
   currency: string
   locale: string
   onBack: () => void
-  /** Volta à revisão com as linhas sem categoria à vista. */
+  /** Volta à revisão, só com as linhas válidas: é entre elas que estão as sem categoria. */
   onReviewCategories: () => void
   onConfirmed: () => void
 }
@@ -64,15 +64,15 @@ export function ConfirmStep({
       : ''
 
   return (
-    <Card className="mx-auto w-full max-w-lg gap-4 px-5 py-5">
+    <Card className="mx-auto w-full max-w-[40rem] gap-4 px-5 py-5">
       <div>
         <h2 className="font-heading text-lg font-semibold">Vais importar {transactions(count)}</h2>
-        <p className="text-xs text-muted-foreground">
-          Para a conta {accountName}
+        <p className="text-[0.8125rem] text-muted-foreground">
+          Para {toAccount(accountName)}
           {range}.
         </p>
       </div>
-      <dl className="divide-y border-t text-sm *:flex *:items-center *:justify-between *:gap-4 *:py-3">
+      <dl className="divide-y border-t text-[0.8125rem] *:flex *:items-center *:justify-between *:gap-4 *:py-3">
         <div>
           <dt className="text-muted-foreground">Entradas</dt>
           <dd className="font-semibold text-sucesso-texto tabular-nums">
@@ -111,7 +111,7 @@ export function ConfirmStep({
             <dd>
               <Button
                 variant="link"
-                className="h-auto p-0 text-texto-destaque"
+                className="h-auto p-0 text-[0.8125rem] text-texto-destaque"
                 onClick={onReviewCategories}
               >
                 Rever categorias

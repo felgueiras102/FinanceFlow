@@ -116,7 +116,7 @@ export function MonthlyTable({ cashflow, isError, onRetry, phrase, locale }: Pro
                   <TableCell className="text-right">
                     <Amount value={item.net} currency={currency} locale={locale} />
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">
+                  <TableCell className="text-right font-medium tabular-nums">
                     {/* sem receitas não há taxa */}
                     {rate === null ? '—' : percentText(rate, locale)}
                   </TableCell>

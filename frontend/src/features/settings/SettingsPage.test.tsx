@@ -128,21 +128,23 @@ test('sends only what changed, and the new formats apply to the whole app', asyn
   await waitFor(() => expect(save()).toBeDisabled())
 })
 
-test('the base currency is locked, with the reason, when there are transactions', async () => {
+test('the base currency is locked, with the reason, when there is data in it', async () => {
   me.canChangeBaseCurrency = false
   renderSettings()
   // bloqueada: um campo de texto desativado, com cadeado, e não uma lista
   const currency = await screen.findByRole('textbox', { name: 'Moeda base' })
   expect(currency).toHaveValue('EUR · Euro (€)')
   expect(currency).toBeDisabled()
-  expect(currency).toHaveAccessibleDescription('Já não pode mudar: tens transações registadas.')
+  expect(currency).toHaveAccessibleDescription(
+    'Já não pode mudar: tens contas, transações, orçamentos ou objetivos.',
+  )
 })
 
 test('a value refused by the API shows next to the field', async () => {
   patchFailure = new ApiError({
     title: 'Unprocessable Content',
     status: 422,
-    errors: { timezone: ['Escolhe um fuso horário válido.'] },
+    errors: { timezone: ['This value is not a valid timezone.'] },
   })
   renderSettings()
   await choose('Fuso horário', 'Europe/Madrid')

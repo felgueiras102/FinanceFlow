@@ -12,6 +12,7 @@ use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\Persistence\ManagerRegistry;
 use Symfony\Bridge\Doctrine\Types\UuidType;
+use Symfony\Component\Uid\Uuid;
 
 /** @extends ServiceEntityRepository<RecurrenceRule> */
 final class RecurrenceRuleRepository extends ServiceEntityRepository
@@ -48,18 +49,17 @@ final class RecurrenceRuleRepository extends ServiceEntityRepository
      *
      * Só para o gerador (job de sistema): é o único sítio onde se lê sem filtrar por utilizador, de propósito.
      *
-     * @return list<RecurrenceRule>
+     * @return list<Uuid>
      */
-    public function findDue(\DateTimeImmutable $horizon): array
+    public function findDueIds(\DateTimeImmutable $horizon): array
     {
-        /** @var list<RecurrenceRule> $rules */
-        $rules = $this->createQueryBuilder('r')
-            ->addSelect('u', 'a')->join('r.user', 'u')->join('r.account', 'a')
+        /** @var list<string> $ids */
+        $ids = $this->createQueryBuilder('r')->select('r.id')
             ->andWhere('r.status = :active')->setParameter('active', RecurrenceStatus::ACTIVE)
             ->andWhere('r.nextOccurrenceDate <= :horizon')->setParameter('horizon', $horizon, Types::DATE_IMMUTABLE)
             ->addOrderBy('r.id', 'ASC')
-            ->getQuery()->getResult();
+            ->getQuery()->getSingleColumnResult();
 
-        return $rules;
+        return array_map(Uuid::fromString(...), $ids);
     }
 }

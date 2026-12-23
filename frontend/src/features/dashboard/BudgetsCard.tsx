@@ -9,6 +9,7 @@ import { byPercentDesc } from '@/features/budgets/summary'
 import { monthName } from '@/lib/format'
 
 const SHOWN = 4
+const SHOWN_AT_RISK = 3
 
 type Props = {
   /** YYYY-MM: o mês em que o período termina. */
@@ -16,10 +17,12 @@ type Props = {
   locale: string
   /** YYYY-MM-DD: o ano só aparece no título quando não é o atual. */
   today: string
+  /** Em telemóvel e tablet: só os que chegaram aos 80 % (Figma "Orçamentos em risco"). */
+  atRisk?: boolean
 }
 
 /** Os 4 orçamentos mais usados do mês, com as barras dos Orçamentos. */
-export function BudgetsCard({ month, locale, today }: Props) {
+export function BudgetsCard({ month, locale, today, atRisk = false }: Props) {
   const { data, isError, refetch } = useBudgets(month)
   const year = month.slice(0, 4)
   const name = `${monthName(`${month}-01`, locale, 'long')}${year === today.slice(0, 4) ? '' : ` de ${year}`}`
@@ -52,17 +55,25 @@ export function BudgetsCard({ month, locale, today }: Props) {
         </div>
       )
     }
+    const sorted = byPercentDesc(data)
+    const shown = atRisk
+      ? sorted
+          .filter((b) => budgetStatus(b.percent, b.remaining).level !== 'ok')
+          .slice(0, SHOWN_AT_RISK)
+      : sorted.slice(0, SHOWN)
     return (
       <>
-        <ul className="space-y-4">
-          {byPercentDesc(data)
-            .slice(0, SHOWN)
-            .map((budget) => (
+        {shown.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Nenhum orçamento chegou aos 80 %.</p>
+        ) : (
+          <ul className="space-y-4">
+            {shown.map((budget) => (
               <li key={budget.id}>
                 <BudgetRow budget={budget} locale={locale} />
               </li>
             ))}
-        </ul>
+          </ul>
+        )}
         <Link
           to={link}
           className="mt-auto self-start text-sm font-medium text-texto-destaque hover:underline"
@@ -77,8 +88,10 @@ export function BudgetsCard({ month, locale, today }: Props) {
   return (
     <Card className="min-w-0 gap-4 px-5 py-5">
       <div>
-        <h2 className="font-heading text-lg font-semibold">Orçamentos de {name}</h2>
-        {!!data?.length && (
+        <h2 className="font-heading text-lg font-semibold">
+          {atRisk ? 'Orçamentos em risco' : `Orçamentos de ${name}`}
+        </h2>
+        {!atRisk && !!data?.length && (
           <p className="text-xs text-muted-foreground">
             {within} de {data.length} dentro do limite
           </p>

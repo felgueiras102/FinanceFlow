@@ -6,6 +6,7 @@ namespace App\Tests\Audit;
 
 use App\Audit\Domain\AuditEvent;
 use App\Identity\Domain\UserRepository;
+use App\Tests\Support\RegistersUsers;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -13,14 +14,15 @@ use Symfony\Component\Mime\Email;
 
 final class AuditEventsTest extends WebTestCase
 {
+    use RegistersUsers;
+
     private const PASSWORD = 'Antiga-Segura-123!';
     private const NEW_PASSWORD = 'Nova-Segura-456!!';
 
     private static function register(KernelBrowser $client): string
     {
         $email = 'audit-'.bin2hex(random_bytes(4)).'@example.test';
-        $client->jsonRequest('POST', '/api/v1/auth/register', ['email' => $email, 'password' => self::PASSWORD]);
-        self::assertResponseStatusCodeSame(201);
+        self::registerVerified($client, $email, self::PASSWORD);
 
         return $email;
     }
@@ -73,16 +75,16 @@ final class AuditEventsTest extends WebTestCase
     {
         $client = static::createClient();
         $email = self::register($client);
-        // o registo já abre a sessão: também conta como entrada
-        self::assertCount(1, self::events($email, 'auth.login'));
+        // o registo não abre sessão
+        self::assertCount(0, self::events($email, 'auth.login'));
 
         self::login($client, $email, 'errada-errada-1');
         self::assertResponseStatusCodeSame(401);
-        self::assertCount(1, self::events($email, 'auth.login'));
+        self::assertCount(0, self::events($email, 'auth.login'));
 
         self::login($client, $email);
         self::assertResponseIsSuccessful();
-        self::assertCount(2, self::events($email, 'auth.login'));
+        self::assertCount(1, self::events($email, 'auth.login'));
         self::assertCount(0, self::events($email, 'auth.logout'));
 
         self::send($client, 'POST', '/api/v1/auth/logout');

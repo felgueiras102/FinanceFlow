@@ -11,16 +11,13 @@ import { lastMonths, periodPresets, type Period } from '@/features/transactions/
 import { useIsMobile } from '@/hooks/use-mobile'
 import { today as todayIn } from '@/lib/format'
 import { useReturnFocus } from '@/lib/use-return-focus'
+import { dateParam, pageParam, uuidParam } from '@/lib/search-params'
 import { cn } from '@/lib/utils'
 import { useTransfers } from './api'
 import { TransferDialog } from './TransferDialog'
 import { TransfersList, TransfersTable } from './TransfersTable'
 
 const NEW = 'Nova transferência'
-
-/** Uma data válida YYYY-MM-DD; qualquer outra coisa escrita à mão no endereço é ignorada. */
-const date = (value: string | null) =>
-  value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) ? value : undefined
 
 /**
  * Os filtros vivem no endereço. Sem período no endereço, são os últimos 3 meses;
@@ -29,15 +26,15 @@ const date = (value: string | null) =>
 function useTransferFilters(today: string) {
   const [params, setParams] = useSearchParams()
   const recent = lastMonths(today, 3)
-  const [from, to] = [date(params.get('from')), date(params.get('to'))]
+  const [from, to] = [dateParam(params.get('from')), dateParam(params.get('to'))]
   const period: Period =
     params.get('period') === 'all'
       ? {}
       : from || to
         ? { from, to }
         : { from: recent.from, to: recent.to }
-  const page = Math.max(1, Math.trunc(Number(params.get('page'))) || 1)
-  const accountId = params.get('accountId') || undefined
+  const page = pageParam(params.get('page'))
+  const accountId = uuidParam(params.get('accountId'))
 
   /** Qualquer filtro novo volta à página 1. */
   const update = (patch: { accountId?: string; period?: Period; page?: number }) =>
@@ -175,7 +172,7 @@ export function TransfersPage() {
             Movimentos entre as tuas contas. Não contam como receita nem como despesa.
           </p>
         </div>
-        <Button ref={opener} onClick={() => setCreating(true)}>
+        <Button ref={opener} className="max-md:w-full" onClick={() => setCreating(true)}>
           {NEW}
         </Button>
       </header>

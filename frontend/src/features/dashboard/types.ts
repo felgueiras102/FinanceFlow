@@ -38,7 +38,8 @@ export type Dashboard = {
   income: string
   expense: string
   net: string
-  topCategories: { categoryId: string; name: string; total: string }[]
+  /** Com `categoryId` e `name` a null, as despesas sem categoria. */
+  topCategories: { categoryId: string | null; name: string | null; total: string }[]
   /** Sempre do mês atual, com percent ≥ 80. */
   budgetsAtRisk: Budget[]
   /** As últimas 10, de qualquer tipo e estado; não dependem do período. */
@@ -66,3 +67,6 @@ export type Cashflow = {
   period: Period
   items: ({ period: string } & Totals)[]
 }
+
+/** O painel muda de conteúdo, e não só de colunas: telemóvel, tablet (768 a 1023 px) e computador. */
+export type DashboardLayout = 'mobile' | 'tablet' | 'desktop'

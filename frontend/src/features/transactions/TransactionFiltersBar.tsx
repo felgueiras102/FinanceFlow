@@ -136,7 +136,7 @@ function SearchBox({ value, onChange }: { value: string; onChange: (q: string) =
   }, [text, value, onChange])
 
   return (
-    <div className="relative w-full xl:w-72">
+    <div className="relative w-full xl:w-80">
       <Search
         aria-hidden="true"
         className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-texto-suave"
@@ -144,7 +144,7 @@ function SearchBox({ value, onChange }: { value: string; onChange: (q: string) =
       <Input
         type="search"
         aria-label="Pesquisar descrição"
-        placeholder="Pesquisar descrição"
+        placeholder="Pesquisar descrição ou nota"
         maxLength={100}
         value={text}
         onChange={(event) => setText(event.target.value)}

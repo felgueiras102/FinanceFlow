@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import { translateProblem } from '@/features/auth/api-messages'
 import { apiFetch } from '@/lib/api'
 import { invalidateLedger } from '@/lib/invalidate-ledger'
 import type { Transaction, TransactionFilters, TransactionPage } from './types'
@@ -46,14 +47,14 @@ export function useCreateTransaction() {
     mutationFn: ({ quiet: _quiet, ...body }: CreateTransactionBody & { quiet?: boolean }) =>
       apiFetch<Transaction>('/transactions', { method: 'POST', body: JSON.stringify(body) }),
     onSuccess: (_transaction, { quiet }) => {
-      if (!quiet) toast.success('Transação criada')
+      if (!quiet) toast.success('Transação guardada.')
       void invalidateLedger(qc)
     },
   })
 }
 
 export function useUpdateTransaction() {
-  const onSuccess = useOnLedgerChanged('Transação atualizada')
+  const onSuccess = useOnLedgerChanged('Transação atualizada.')
   return useMutation({
     mutationFn: ({ id, changes }: { id: string; changes: TransactionChanges }) =>
       apiFetch<Transaction>(`/transactions/${id}`, {
@@ -66,13 +67,19 @@ export function useUpdateTransaction() {
 
 export function useReverseTransaction() {
   const qc = useQueryClient()
-  const onSuccess = useOnLedgerChanged('Transação estornada')
   return useMutation({
-    mutationFn: (id: string) =>
+    mutationFn: ({ id }: { id: string; accountName?: string }) =>
       apiFetch<Transaction>(`/transactions/${id}/reversal`, { method: 'POST' }),
-    onSuccess,
+    onSuccess: (_reversal, { accountName }) => {
+      toast.success(
+        `Transação estornada.${accountName ? ` O saldo da ${accountName} foi atualizado.` : ''}`,
+      )
+      void invalidateLedger(qc)
+    },
     onError: (e) => {
-      if (e.problem.status !== 409) return void toast.error(e.message)
+      if (e.problem.status !== 409) {
+        return void toast.error(translateProblem(e.problem) ?? 'Algo correu mal. Tenta novamente.')
+      }
       // estornada noutro separador: a lista que se está a ver já não é a atual
       toast.error('Esta transação já tinha sido estornada.')
       void invalidateLedger(qc)

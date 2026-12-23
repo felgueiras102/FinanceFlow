@@ -350,4 +350,14 @@ final class ReportApiTest extends LedgerTestCase
         self::assertCount(60, (array) $this->get('/api/v1/reports/cashflow?from=2022-01-01&to=2026-12-31')['items']);
         self::assertCount(53, (array) $this->get('/api/v1/reports/cashflow?from=2026-01-01&to=2026-12-31&granularity=week')['items']);
     }
+
+    public function testEmptyOrVeryOldDatesReturn422(): void
+    {
+        foreach (['/api/v1/dashboard', '/api/v1/reports/summary', '/api/v1/reports/cashflow', '/api/v1/reports/categories'] as $uri) {
+            foreach (['from=&to=', 'from=0001-01-01&to=0001-01-31'] as $query) {
+                $this->requestAs($this->client, $this->alice, 'GET', "$uri?$query");
+                self::assertResponseStatusCodeSame(422, "$uri?$query");
+            }
+        }
+    }
 }

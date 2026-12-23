@@ -10,7 +10,7 @@ use Symfony\Component\HttpKernel\KernelEvents;
 
 /**
  * Cabeçalhos de segurança nas respostas da API (#67). Aqui, e não só no Nginx, para se poderem
- * testar. O Nginx de produção junta os da SPA (docker/prod/security-headers.conf).
+ * testar. O Caddy de produção junta os da SPA (docker/prod/security-headers.conf).
  *
  * Corre depois do NelmioCorsBundle (prioridade 0), para ver os cabeçalhos CORS que ele pôs.
  */

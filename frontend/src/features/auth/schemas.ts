@@ -22,6 +22,10 @@ export const registerSchema = z.object({
   locale: z.string().min(2),
 })
 
+export const deleteAccountSchema = z.object({
+  password: z.string().min(1, 'Indica a palavra-passe.'),
+})
+
 export const forgotSchema = z.object({ email })
 
 export const resetSchema = z
@@ -33,5 +37,6 @@ export const resetSchema = z
 
 export type LoginValues = z.infer<typeof loginSchema>
 export type RegisterValues = z.infer<typeof registerSchema>
+export type DeleteAccountValues = z.infer<typeof deleteAccountSchema>
 export type ForgotValues = z.infer<typeof forgotSchema>
 export type ResetValues = z.infer<typeof resetSchema>

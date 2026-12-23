@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { toast } from 'sonner'
 import { useLocation } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { renderWithProviders } from '@/features/auth/test-utils'
@@ -12,10 +13,13 @@ vi.mock('@/lib/api', async (importOriginal) => ({
   apiFetch: vi.fn(),
 }))
 
+const A1 = '0193f0a0-1c2d-7e3f-8a4b-5c6d7e8f9a01'
+const A2 = '0193f0a0-1c2d-7e3f-8a4b-5c6d7e8f9a02'
+
 const transaction = (id: string, rest: Partial<Transaction> = {}): Transaction => ({
   id,
   type: 'EXPENSE',
-  accountId: 'a1',
+  accountId: A1,
   categoryId: 'c1',
   amount: '12.50',
   currency: 'EUR',
@@ -36,9 +40,9 @@ function fakeApi(path: string, init: RequestInit = {}): unknown {
   if (path === '/me') return { timezone: 'Europe/Lisbon', locale: 'pt-PT', baseCurrency: 'EUR' }
   if (path === '/accounts?includeArchived=true') {
     return [
-      { id: 'a1', name: 'Conta à ordem', type: 'CHECKING', currency: 'EUR', archived: false },
+      { id: A1, name: 'Conta à ordem', type: 'CHECKING', currency: 'EUR', archived: false },
       // arquivada: a lista mostra o nome dela, e os formulários continuam com uma só conta
-      { id: 'a2', name: 'Poupança', type: 'SAVINGS', currency: 'EUR', archived: true },
+      { id: A2, name: 'Poupança', type: 'SAVINGS', currency: 'EUR', archived: true },
     ]
   }
   if (path === '/categories?includeArchived=true') {
@@ -118,19 +122,21 @@ afterEach(() => {
 })
 
 test('the filters come from the URL, so reloading keeps them', async () => {
-  renderPage('?type=EXPENSE&q=super&accountId=a1&from=2026-03-01&to=2026-03-31&page=2&sort=amount')
+  renderPage(
+    `?type=EXPENSE&q=super&accountId=${A1}&from=2026-03-01&to=2026-03-31&page=2&sort=amount`,
+  )
   await screen.findByRole('table')
   expect(lastListUrl()).toBe(
-    '/transactions?page=2&sort=amount&accountId=a1&type=EXPENSE&from=2026-03-01&to=2026-03-31&q=super',
+    `/transactions?page=2&sort=amount&accountId=${A1}&type=EXPENSE&from=2026-03-01&to=2026-03-31&q=super`,
   )
   expect(screen.getByRole('searchbox')).toHaveValue('super')
   expect(screen.getByRole('combobox', { name: 'Tipo: Despesa' })).toBeInTheDocument()
   expect(await screen.findByRole('combobox', { name: 'Conta: Conta à ordem' })).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Período: 01–31 mar 2026' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Período: 1–31 mar 2026' })).toBeInTheDocument()
 })
 
 test('ignores values in the URL that the API would reject', async () => {
-  renderPage('?page=abc&sort=foo&direction=up&type=X&from=2026-13-45')
+  renderPage('?page=1000001&sort=foo&direction=up&type=X&from=2026-02-31&accountId=a1&categoryId=x')
   await screen.findByRole('table')
   // sem período no endereço, o mês atual
   expect(lastListUrl()).toMatch(/^\/transactions\?page=1&from=\d{4}-\d{2}-01&to=\d{4}-\d{2}-\d{2}$/)
@@ -192,8 +198,12 @@ test('sorts by clicking the headers', async () => {
 
 test('clears the filters when nothing matches, including the search box', async () => {
   transactions = []
-  renderPage('?q=ginásio')
-  expect(await screen.findByText(/Nada corresponde a «ginásio»/)).toBeInTheDocument()
+  renderPage('?q=ginásio&from=2025-03-01&to=2025-03-31')
+  expect(
+    await screen.findByText(
+      'Nada corresponde a "ginásio" entre 1 e 31 de março de 2025. Experimenta outro período ou menos filtros.',
+    ),
+  ).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Limpar filtros' }))
   expect(url()).toBe('')
   expect(screen.getByRole('searchbox')).toHaveValue('')
@@ -221,7 +231,7 @@ test('creates an expense', async () => {
       '/transactions',
       {
         type: 'EXPENSE',
-        accountId: 'a1',
+        accountId: A1,
         categoryId: 'c1',
         amount: '12.5',
         date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
@@ -270,6 +280,7 @@ test('a date before the opening of the account is shown on the date field', asyn
 })
 
 test('reverses after confirmation; neither side can be changed again', async () => {
+  const success = vi.spyOn(toast, 'success')
   renderPage()
   await userEvent.click(
     (await row(/Pingo Doce/)).getByRole('button', { name: 'Estornar: Pingo Doce' }),
@@ -285,6 +296,9 @@ test('reverses after confirmation; neither side can be changed again', async () 
   expect(original.getAllByText('Estornada')).not.toHaveLength(0)
   expect(screen.queryByRole('button', { name: /^(Editar|Estornar|Ações)/ })).toBeNull()
   expect(calls('POST')).toEqual([['/transactions/Pingo Doce/reversal', undefined]])
+  expect(success).toHaveBeenCalledWith(
+    'Transação estornada. O saldo da Conta à ordem foi atualizado.',
+  )
 })
 
 test('transfer legs have no actions', async () => {
@@ -307,7 +321,7 @@ test('shows the API error next to the field', async () => {
     new ApiError({ title: 'Unprocessable', status: 422, errors: { amount: ['Too small.'] } }),
   )
   await userEvent.click(dialog.getByRole('button', { name: 'Guardar alterações' }))
-  expect(await dialog.findByText('Too small.')).toBeInTheDocument()
+  expect(await dialog.findByText('Valor inválido.')).toBeInTheDocument()
   expect(dialog.getByLabelText('Montante')).toHaveAttribute('aria-invalid', 'true')
 })
 
@@ -329,7 +343,7 @@ test('the new transaction dialog also creates transfers', async () => {
     if (path === '/accounts?includeArchived=true') {
       return [
         {
-          id: 'a1',
+          id: A1,
           name: 'Conta à ordem',
           type: 'CHECKING',
           currency: 'EUR',
@@ -337,7 +351,7 @@ test('the new transaction dialog also creates transfers', async () => {
           balance: '10.00',
         },
         {
-          id: 'a2',
+          id: A2,
           name: 'Poupança',
           type: 'SAVINGS',
           currency: 'EUR',
@@ -366,10 +380,7 @@ test('the new transaction dialog also creates transfers', async () => {
 
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   expect(calls('POST')).toEqual([
-    [
-      '/transfers',
-      expect.objectContaining({ fromAccountId: 'a1', toAccountId: 'a2', amount: '5' }),
-    ],
+    ['/transfers', expect.objectContaining({ fromAccountId: A1, toAccountId: A2, amount: '5' })],
   ])
 
   // e volta a abrir numa despesa
@@ -425,15 +436,15 @@ test('a transfer is one row with both accounts, in the order the money moves', a
       type: 'TRANSFER_OUT',
       categoryId: null,
       transferId: 't1',
-      counterpartAccountId: 'a2',
+      counterpartAccountId: A2,
     }),
     // filtrada por conta, a lista traz a perna de entrada: o sentido mantém-se
     transaction('Devolução', {
       type: 'TRANSFER_IN',
-      accountId: 'a1',
+      accountId: A1,
       categoryId: null,
       transferId: 't2',
-      counterpartAccountId: 'a2',
+      counterpartAccountId: A2,
     }),
   ]
   renderPage()
@@ -461,4 +472,72 @@ test('the reversal dialog says which transaction it is', async () => {
   expect(text(dialog.getByText(/^Café Avenida · 7 de março/))).toBe(
     'Café Avenida · 7 de março · − 4,60 €',
   )
+})
+
+test('while the accounts load, the dialog does not say there are none', async () => {
+  let deliver = () => {}
+  vi.mocked(apiFetch).mockImplementation(async (path, init) => {
+    if (path.startsWith('/accounts')) await new Promise<void>((resolve) => (deliver = resolve))
+    return fakeApi(path, init) as never
+  })
+  renderPage()
+  await userEvent.click(await screen.findByRole('button', { name: 'Adicionar transação' }))
+  const dialog = within(await screen.findByRole('dialog', { name: 'Nova transação' }))
+  expect(dialog.getByRole('status')).toHaveTextContent('A carregar…')
+  expect(dialog.queryByText(/ainda não tens nenhuma ativa/)).toBeNull()
+
+  deliver()
+  // a única conta ativa vem escolhida, mesmo tendo chegado depois de abrir
+  expect(await dialog.findByRole('combobox', { name: 'Conta' })).toHaveTextContent('Conta à ordem')
+})
+
+test('if the accounts or the categories failed, the dialog says so and retries', async () => {
+  vi.mocked(apiFetch).mockImplementation(async (path, init) => {
+    if (path.startsWith('/categories')) throw new ApiError({ title: 'Error', status: 500 })
+    return fakeApi(path, init) as never
+  })
+  renderPage()
+  await userEvent.click(await screen.findByRole('button', { name: 'Adicionar transação' }))
+  const dialog = within(await screen.findByRole('dialog', { name: 'Nova transação' }))
+  expect(await dialog.findByRole('alert')).toHaveTextContent(
+    'Não foi possível carregar as contas e as categorias',
+  )
+
+  vi.mocked(apiFetch).mockImplementation(async (path, init) => fakeApi(path, init) as never)
+  await userEvent.click(dialog.getByRole('button', { name: 'Tentar de novo' }))
+  expect(await dialog.findByLabelText('Montante')).toBeInTheDocument()
+})
+
+test('editing also waits for the accounts and the categories', async () => {
+  vi.mocked(apiFetch).mockImplementation(async (path, init) => {
+    if (path.startsWith('/categories')) throw new ApiError({ title: 'Error', status: 500 })
+    return fakeApi(path, init) as never
+  })
+  renderPage()
+  await userEvent.click(
+    (await row(/Pingo Doce/)).getByRole('button', { name: 'Editar: Pingo Doce' }),
+  )
+  const dialog = within(await screen.findByRole('dialog', { name: 'Editar transação' }))
+  expect(await dialog.findByRole('alert')).toBeInTheDocument()
+})
+
+test('a search in the URL longer than the API accepts is cut', async () => {
+  renderPage(`?period=all&q=${'a'.repeat(400)}`)
+  await screen.findByRole('table')
+  expect(lastListUrl()).toBe(`/transactions?page=1&q=${'a'.repeat(100)}`)
+})
+
+test('an error of the API when reversing is shown in Portuguese', async () => {
+  const error = vi.spyOn(toast, 'error')
+  renderPage()
+  await userEvent.click(
+    (await row(/Pingo Doce/)).getByRole('button', { name: 'Estornar: Pingo Doce' }),
+  )
+  vi.mocked(apiFetch).mockRejectedValueOnce(
+    new ApiError({ title: 'Not Found', status: 404, detail: 'Transaction not found.' }),
+  )
+  await userEvent.click(
+    within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Estornar' }),
+  )
+  await waitFor(() => expect(error).toHaveBeenCalledWith('Já não existe. Recarrega a página.'))
 })

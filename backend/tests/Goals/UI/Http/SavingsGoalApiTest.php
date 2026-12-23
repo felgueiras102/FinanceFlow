@@ -273,4 +273,43 @@ final class SavingsGoalApiTest extends LedgerTestCase
         yield 'alvo negativo' => [['targetAmount' => '-10']];
         yield 'data inválida' => [['targetDate' => '31-12-2027']];
     }
+
+    public function testEmptyTargetDateReturns422(): void
+    {
+        $client = static::createClient();
+        $alice = $this->createUser();
+        $this->requestAs($client, $alice, 'POST', '/api/v1/savings-goals', ['name' => 'Férias', 'targetAmount' => '100.00', 'targetDate' => '']);
+        self::assertResponseStatusCodeSame(422);
+
+        $this->requestAs($client, $alice, 'POST', '/api/v1/savings-goals', ['name' => 'Férias', 'targetAmount' => '100.00', 'targetDate' => '2030-01-01']);
+        $id = self::json($client)['id'];
+        self::assertIsString($id);
+        $this->requestAs($client, $alice, 'PATCH', "/api/v1/savings-goals/$id", ['targetDate' => '']);
+        self::assertResponseStatusCodeSame(422);
+    }
+
+    /** As contas, os orçamentos e os objetivos ficam na moeda em que nasceram. */
+    public function testBaseCurrencyIsLockedOnceThereIsAGoalABudgetOrAnAccount(): void
+    {
+        $client = static::createClient();
+        $create = [
+            'conta' => fn (User $user): string => $this->createAccount($client, $user),
+            'orçamento' => function (User $user) use ($client): void {
+                $category = $this->createCategory($client, $user, 'Casa');
+                $this->requestAs($client, $user, 'POST', '/api/v1/budgets', ['categoryId' => $category, 'month' => '2026-12', 'limit' => '10.00']);
+            },
+            'objetivo' => fn (User $user) => $this->requestAs($client, $user, 'POST', '/api/v1/savings-goals', ['name' => 'Férias', 'targetAmount' => '100.00']),
+        ];
+
+        foreach ($create as $what => $make) {
+            $user = $this->createUser();
+            $make($user);
+            self::assertResponseStatusCodeSame(201, $what);
+
+            $this->requestAs($client, $user, 'PATCH', '/api/v1/me', ['baseCurrency' => 'USD']);
+            self::assertResponseStatusCodeSame(422, $what);
+            $this->requestAs($client, $user, 'GET', '/api/v1/me');
+            self::assertFalse(self::json($client)['canChangeBaseCurrency'], $what);
+        }
+    }
 }

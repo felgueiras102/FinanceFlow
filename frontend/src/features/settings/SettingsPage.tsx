@@ -68,7 +68,12 @@ function SettingsContent({ me }: { me: Me }) {
           <h1 className="text-3xl font-semibold">Definições</h1>
           <p className="text-sm text-muted-foreground">Região, aspeto e categorias</p>
         </div>
-        <Button type="submit" form={FORM_ID} disabled={!isDirty || saving}>
+        <Button
+          type="submit"
+          form={FORM_ID}
+          className="max-md:w-full"
+          disabled={!isDirty || saving}
+        >
           {saving ? 'A guardar…' : 'Guardar definições'}
         </Button>
       </header>
@@ -124,8 +129,8 @@ function RegionCard({ me, form, onSubmit }: { me: Me; form: Form; onSubmit: () =
           label="Moeda base"
           help={
             locked
-              ? 'Já não pode mudar: tens transações registadas.'
-              : 'A moeda das contas e dos relatórios. Só muda antes da primeira transação.'
+              ? 'Já não pode mudar: tens contas, transações, orçamentos ou objetivos.'
+              : 'A moeda das contas e dos relatórios. Só muda antes de criares contas, orçamentos ou objetivos.'
           }
           disabled={locked}
           options={currencies(me.baseCurrency).map((code) => ({

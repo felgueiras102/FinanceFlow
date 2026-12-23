@@ -177,10 +177,10 @@ test('shows the top 5 categories, "Outras" and the 12-month chart', async () => 
   // o gráfico: o saldo no fim dos 12 meses que acabam em março, também numa tabela
   const chart = await card('Saldo no fim de cada mês')
   const table = await within(chart).findByRole('table', {
-    name: 'Saldo no fim de cada um dos últimos 12 meses',
+    name: 'Saldo no fim de cada um dos 12 meses até março de 2026',
   })
   expect(within(chart).getByRole('figure')).toHaveAccessibleName(
-    /^Saldo de todas as contas no fim de cada um dos últimos 12 meses/,
+    /^Saldo de todas as contas no fim de cada um dos 12 meses até março de 2026/,
   )
   const rows = within(table).getAllByRole('row').slice(1)
   expect(rows).toHaveLength(12)
@@ -284,7 +284,7 @@ test('without movements: empty categories, an empty chart and months at zero', a
   })
   renderPage()
 
-  expect(await screen.findByText('Sem saldo nos últimos 12 meses')).toBeInTheDocument()
+  expect(await screen.findByText('Sem saldo nos 12 meses até março de 2026')).toBeInTheDocument()
   expect(await screen.findAllByText('Sem despesas neste período.')).toHaveLength(2)
   // sem valor anterior não há variação; sem receitas não há percentagem
   expect(indicator('Receitas')).toHaveTextContent(new RegExp(`^Receitas${eur('0')}$`))
@@ -316,6 +316,21 @@ test('an invalid date in the address falls back to the current month', async () 
   expect(screen.getByRole('radio', { name: 'Mês' })).toBeChecked()
 })
 
+test.each([
+  '?from=2026-02-31&to=2026-03-31',
+  '?from=0001-01-01&to=9999-12-31',
+  '?from=1899-01-01&to=1899-01-31',
+  '?from=2020-01-01&to=2025-01-01',
+])('a period that the API would reject falls back to the current month (%s)', async (search) => {
+  renderPage(search)
+  await waitFor(() => expect(reportRequests().length).toBeGreaterThan(0))
+  expect(reportRequests().find((path) => path.startsWith('/reports/summary?'))).toMatch(
+    /^\/reports\/summary\?from=\d{4}-\d{2}-01&to=\d{4}-\d{2}-\d{2}$/,
+  )
+  expect(requested().join()).not.toMatch(/1899|0001|9999|2020/)
+  expect(screen.getByRole('radio', { name: 'Mês' })).toBeChecked()
+})
+
 test('recovers from an error, with the title still there', async () => {
   vi.mocked(apiFetch).mockImplementation(async (path) => {
     if (path.startsWith('/reports/summary?')) throw new ApiError({ title: 'Error', status: 500 })
@@ -342,4 +357,30 @@ test('a failed category report only affects its card', async () => {
   ).toBeInTheDocument()
   expect(screen.getByText('Poupado')).toBeInTheDocument()
   expect(indicator('Maior categoria')).toHaveTextContent(/^Maior categoria—$/)
+})
+
+test('in the current month, the balance chart shows the last 12 months', async () => {
+  renderPage('')
+  const chart = await card('Saldo no fim de cada mês')
+  expect(within(chart).getByText('Últimos 12 meses')).toBeInTheDocument()
+  expect(
+    await within(chart).findByRole('table', {
+      name: 'Saldo no fim de cada um dos últimos 12 meses',
+    }),
+  ).toBeInTheDocument()
+})
+
+test.each([
+  ['2026-03-12', 'Últimos 3 meses', 'Saldo no fim de cada um dos últimos 3 meses'],
+  ['2026-01-10', 'Janeiro de 2026', 'Saldo no fim de janeiro de 2026'],
+])('in the current year, on %s, only the months that started count', async (day, title, table) => {
+  vi.useFakeTimers({ now: new Date(`${day}T12:00:00Z`), toFake: ['Date'] })
+  try {
+    renderPage('?from=2026-01-01&to=2026-12-31')
+    const chart = await card('Saldo no fim de cada mês')
+    expect(within(chart).getByText(title)).toBeInTheDocument()
+    expect(await within(chart).findByRole('table', { name: table })).toBeInTheDocument()
+  } finally {
+    vi.useRealTimers()
+  }
 })

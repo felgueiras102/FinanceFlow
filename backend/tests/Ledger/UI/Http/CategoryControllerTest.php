@@ -47,7 +47,7 @@ final class CategoryControllerTest extends IsolationTestCase
         $client = static::createClient();
         $email = 'seed-'.bin2hex(random_bytes(4)).'@example.test';
         $client->jsonRequest('POST', '/api/v1/auth/register', ['email' => $email, 'password' => 'Teste-Segura-123!']);
-        self::assertResponseStatusCodeSame(201);
+        self::assertResponseStatusCodeSame(202);
         $user = self::getContainer()->get(UserRepository::class)->findOneByEmail($email);
         self::assertNotNull($user);
 

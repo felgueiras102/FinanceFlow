@@ -114,6 +114,7 @@ test('shows every row with its result, the reason for errors and the counts in t
   const date = await row(/PAG SERVICOS MEO/)
   expect(date.getByText('Com erro')).toBeInTheDocument()
   expect(date.getByText('A data 31/02/2026 não existe.')).toBeInTheDocument()
+  expect(date.getByText('− 42,99 €')).toBeInTheDocument() // só a data está errada: o valor lê-se bem
   expect(date.queryByRole('button')).toBeNull()
   expect(date.queryByRole('combobox')).toBeNull()
 
@@ -274,6 +275,13 @@ test('on mobile each row is a card with the reason and the actions', async () =>
   window.innerWidth = 375
   renderImports('/imports/0193f0a0-1c2d-7e3f-8a4b-5c6d7e8f9a01')
   expect(await screen.findByText('Passo 3 de 4 · Rever')).toBeInTheDocument()
+  // sem o caminho e só com os três filtros do Figma, que cabem sem deslizar
+  expect(screen.queryByRole('navigation', { name: 'Caminho' })).toBeNull()
+  expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+    'Todas',
+    'Com erro',
+    'Duplicadas',
+  ])
   expect(screen.getByRole('progressbar', { name: 'Passo 3 de 4' })).toBeInTheDocument()
   expect(screen.queryByRole('table')).toBeNull()
 
@@ -283,4 +291,13 @@ test('on mobile each row is a card with the reason and the actions', async () =>
   const error = within(screen.getByText('PAG SERVICOS MEO').closest('li')!)
   expect(error.getByText('A data 31/02/2026 não existe.')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Continuar com 2' })).toBeEnabled()
+})
+
+test('on mobile a filter from the address still shows its tab', async () => {
+  window.innerWidth = 375
+  renderImports('/imports/0193f0a0-1c2d-7e3f-8a4b-5c6d7e8f9a01?status=VALID')
+  expect(await screen.findByRole('tab', { name: 'Válidas' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
 })

@@ -38,7 +38,7 @@ function ReportsSkeleton() {
 
 /**
  * Relatórios (Figma "Relatórios"): os totais do período comparados com o anterior, as despesas
- * por categoria, o saldo dos últimos 12 meses e as tabelas por mês e por categoria.
+ * por categoria, o saldo de cada mês e as tabelas por mês e por categoria.
  *
  * O período vem do endereço (`usePeriod`), partilhado com o Painel e as Transações. Um `from`
  * depois do `to` escrito à mão não chega aqui: o `usePeriod` troca as duas datas.
@@ -53,7 +53,8 @@ export function ReportsPage() {
   // a tabela usa os meses do período; o gráfico, os 12 meses que acabam no fim dele
   const months = useCashflow(period)
   // o gráfico: o saldo no fim de cada um dos 12 meses que acabam no fim do período (até hoje)
-  const balances = useTotalBalancesAsOf(monthEnds(lastMonthsOf(12, period), today))
+  const ends = monthEnds(lastMonthsOf(12, period), today)
+  const balances = useTotalBalancesAsOf(ends)
   const expenses = useCategoryReport(period, 'EXPENSE')
   // com "Despesas", é o mesmo pedido (e a mesma cache) que o de cima
   const detail = useCategoryReport(period, type)
@@ -79,7 +80,8 @@ export function ReportsPage() {
           period={period}
           locale={locale}
         />
-        <div className="grid gap-4 lg:grid-cols-2">
+        {/* cada cartão com a sua altura, como no Figma */}
+        <div className="grid items-start gap-4 lg:grid-cols-2">
           <CategoryBars
             report={expenses.data}
             isError={expenses.isError}
@@ -93,6 +95,10 @@ export function ReportsPage() {
             currency={summary.data.currency}
             isError={balances.isError}
             onRetry={balances.refetch}
+            // num período todo no futuro não há nenhum
+            count={ends.length || 12}
+            end={ends.at(-1) ?? period.to}
+            today={today}
             locale={locale}
           />
         </div>

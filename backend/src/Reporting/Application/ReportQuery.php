@@ -12,8 +12,8 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
 final readonly class ReportQuery
 {
     public function __construct(
-        #[Assert\Date] public ?string $from = null,
-        #[Assert\Date] public ?string $to = null,
+        #[Assert\NotBlank(allowNull: true), Assert\Date] public ?string $from = null,
+        #[Assert\NotBlank(allowNull: true), Assert\Date] public ?string $to = null,
         // só o /reports/cashflow a usa
         #[Assert\Choice(choices: ['month', 'week'])] public string $granularity = 'month',
         // só o /reports/categories a usa

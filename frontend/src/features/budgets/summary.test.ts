@@ -45,6 +45,10 @@ describe('budgetTotals', () => {
     expect(budgetTotals(budgets.slice(1), categories)).toMatchObject({ limit: 650, spent: 496 })
   })
 
+  it('rounds the percentage down, like the API', () => {
+    expect(budgetTotals([budget('a', '100.00', '79.90', 79)], []).percent).toBe(79)
+  })
+
   it('the available amount can be negative', () => {
     expect(budgetTotals([budget('a', '150.00', '168.00', 112)], []).available).toBe(-18)
   })
@@ -83,6 +87,7 @@ describe('month helpers', () => {
     expect(isMonth('2026-12')).toBe(true)
     expect(isMonth('2026-13')).toBe(false)
     expect(isMonth('ontem')).toBe(false)
+    expect(isMonth('0000-01')).toBe(false)
     expect(shiftMonth('2026-12', 1)).toBe('2027-01')
     expect(shiftMonth('2026-01', -1)).toBe('2025-12')
   })

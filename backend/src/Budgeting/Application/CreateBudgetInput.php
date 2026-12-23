@@ -8,7 +8,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 
 final readonly class CreateBudgetInput
 {
-    public const string MONTH_PATTERN = '/^\d{4}-(0[1-9]|1[0-2])$/D';
+    public const string MONTH_PATTERN = '/^(?!0000)\d{4}-(0[1-9]|1[0-2])$/D';
 
     public function __construct(
         #[Assert\NotBlank, Assert\Uuid] public string $categoryId,
