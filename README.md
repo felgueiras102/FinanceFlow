@@ -109,7 +109,7 @@ One server with Docker runs everything, with automatic HTTPS. An optional file a
 
 A walkthrough of the main features (2:40, no sound, captions in English):
 
-https://github.com/user-attachments/assets/cf70ad96-f1a6-4577-9c03-67784c26cca1
+https://github.com/user-attachments/assets/42aa93af-41dc-484a-802e-821a9067c885
 
 ## Screenshots
 
