@@ -105,6 +105,12 @@ npx playwright test                # end to end, needs the Docker services runni
 
 One server with Docker runs everything, with automatic HTTPS. An optional file adds a public demo that resets every day. See the [deployment guide](docs/deploy.md) (in Portuguese).
 
+## Demo video
+
+A walkthrough of the main features (2:40, no sound, captions in English):
+
+https://github.com/user-attachments/assets/cf70ad96-f1a6-4577-9c03-67784c26cca1
+
 ## Screenshots
 
 | Light | Dark |
@@ -118,3 +124,7 @@ One server with Docker runs everything, with automatic HTTPS. An optional file a
 ## Status
 
 A portfolio project. Out of scope: connections to real banks, payments and currency conversion.
+
+## License
+
+[MIT](LICENSE)
