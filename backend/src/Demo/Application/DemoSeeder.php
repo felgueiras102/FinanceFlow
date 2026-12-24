@@ -86,13 +86,6 @@ final readonly class DemoSeeder
         return null !== $this->users->findOneByEmail(self::EMAIL);
     }
 
-    public function demoUserCreatedSince(\DateTimeImmutable $moment): bool
-    {
-        $user = $this->users->findOneByEmail(self::EMAIL);
-
-        return null !== $user && $user->getCreatedAt() >= $moment;
-    }
-
     /**
      * Substitui a conta de demonstração, se já existir. Se falhar a meio, fica tudo como estava.
      *

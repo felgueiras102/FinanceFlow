@@ -2,11 +2,6 @@
 {
 	email {$ACME_EMAIL}
 	admin off
-	# só o Tailscale da demonstração chega por aqui (docker-compose.tailscale.yml): é ele que diz o IP do
-	# visitante e que o pedido veio por HTTPS. De outra origem, estes cabeçalhos são ignorados.
-	servers {
-		trusted_proxies static 127.0.0.1/32
-	}
 }
 
 {$DOMAIN} {

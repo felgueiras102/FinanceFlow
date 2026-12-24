@@ -103,7 +103,7 @@ npx playwright test                # end to end, needs the Docker services runni
 
 ## Deployment
 
-One server with Docker runs everything, with automatic HTTPS. An optional file adds a public demo that resets every day, which can also run for free on Cloudflare Pages, Render, Neon and Brevo. See the [deployment guide](docs/deploy.md) (in Portuguese).
+One server with Docker runs everything, with automatic HTTPS. An optional file adds a public demo that resets every day. See the [deployment guide](docs/deploy.md) (in Portuguese).
 
 ## Demo video
 

@@ -45,21 +45,3 @@ RUN sed -n 's/^add_header \([^ ]*\) \(".*"\) always;$/\1 \2/p' /tmp/security-hea
     && rm /tmp/security-headers.conf \
     && DOMAIN=localhost ACME_EMAIL=build@localhost caddy validate --config /etc/caddy/Caddyfile
 COPY --from=spa /app/dist /srv
-
-FROM caddy:2-alpine AS caddy-bin
-# a cópia perde a permissão especial para portas abaixo de 1024, que aqui não é precisa
-RUN cp /usr/bin/caddy /caddy
-
-# A API num só container, para o Render (render.yaml). Tem de ser a última: o Render constrói sempre o
-# último passo deste ficheiro. O docker-compose.prod.yml escolhe os seus pelo nome.
-FROM api AS render
-COPY --from=caddy-bin /caddy /usr/local/bin/caddy
-ENV XDG_DATA_HOME=/tmp XDG_CONFIG_HOME=/tmp
-COPY docker/prod/render/Caddyfile /etc/caddy/Caddyfile
-COPY docker/prod/render/php.conf /usr/local/etc/php-fpm.d/zzz-render.conf
-# --chmod: a permissão de execução não pode depender do que o Git guardou
-COPY --chmod=755 docker/prod/render/start.sh /usr/local/bin/start-render
-RUN PROXY_SECRET=build DOMAIN=localhost caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
-# o php-fpm pede SIGQUIT para parar; aqui quem recebe o sinal é o start.sh
-STOPSIGNAL SIGTERM
-CMD ["start-render"]
