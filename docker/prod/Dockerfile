@@ -57,7 +57,8 @@ COPY --from=caddy-bin /caddy /usr/local/bin/caddy
 ENV XDG_DATA_HOME=/tmp XDG_CONFIG_HOME=/tmp
 COPY docker/prod/render/Caddyfile /etc/caddy/Caddyfile
 COPY docker/prod/render/php.conf /usr/local/etc/php-fpm.d/zzz-render.conf
-COPY docker/prod/render/start.sh /usr/local/bin/start-render
+# --chmod: a permissão de execução não pode depender do que o Git guardou
+COPY --chmod=755 docker/prod/render/start.sh /usr/local/bin/start-render
 RUN PROXY_SECRET=build DOMAIN=localhost caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 # o php-fpm pede SIGQUIT para parar; aqui quem recebe o sinal é o start.sh
 STOPSIGNAL SIGTERM
